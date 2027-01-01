@@ -41,8 +41,8 @@ public class ExactLimitTests
             _ => Fn.Log(x * x + x) - Fn.Log(x),
         };
         var r = Limits.Limit(f, x, Rational.Zero, LimitDirection.Right);
-        Assert.True(r.IsFinite && r.IsExact, r.Method);
-        Assert.True(Rational.Abs(r.Value!.Value - expected) < new Rational(1, 1_000_000), $"{r.Value} by {r.Method}");
+        Assert.True(r.IsFinite && r.IsExact, r.Description);
+        Assert.True(Rational.Abs(r.Value!.Value - expected) < new Rational(1, 1_000_000), $"{r.Value} by {r.Description}");
     }
 
     // ln x - ln(2x) + 1/x = -ln 2 + 1/x: the logarithms cancel up to the constant -ln 2 and 1/x -> +∞ at 0+.
@@ -51,7 +51,7 @@ public class ExactLimitTests
     {
         var x = Expression.Variable("x");
         var r = Limits.Limit(Fn.Log(x) - Fn.Log(2 * x) + 1 / x, x, Rational.Zero, LimitDirection.Right);
-        Assert.True(r.Exists, r.Method);
+        Assert.True(r.Exists, r.Description);
         Assert.Equal(1, r.Infinity);
     }
 }

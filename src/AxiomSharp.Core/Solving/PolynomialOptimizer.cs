@@ -19,7 +19,9 @@ internal sealed class PolynomialOptimizer : IProblemOptimizer
 {
     private const int MaxUnknowns = 4, MaxSystems = 100, MaxDegree = 8;
 
-    public string Name => "Critical points and boundary";
+    public string Name => Method.Describe();
+
+    public SolutionMethod Method => SolutionMethod.CriticalPointsAndBoundary;
 
     // g <= 0
     private sealed record Limit(Poly G, bool Strict);

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace AxiomSharp.GraphTheory;
 
 /// <summary>A tree decomposition: bags of vertices and the edges of a tree on the bag indices.</summary>
-public sealed record TreeDecomposition<TVertex>(IReadOnlyList<HashSet<TVertex>> Bags, IReadOnlyList<(int First, int Second)> Edges) where TVertex : IEquatable<TVertex>
+public sealed partial record TreeDecomposition<TVertex>(IReadOnlyList<HashSet<TVertex>> Bags, IReadOnlyList<(int First, int Second)> Edges) where TVertex : IEquatable<TVertex>
 {
     /// <summary>The size of a largest bag minus 1 ($-1$ without bags).</summary>
     public int Width => Bags.Count == 0 ? -1 : Bags.Max(b => b.Count) - 1;

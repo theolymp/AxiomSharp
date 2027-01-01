@@ -24,7 +24,12 @@ public static class MultipleIntegration
         /// <summary>Number of integrand evaluations.</summary>
         public int FunctionEvaluations { get; set; }
         /// <summary>Name of the method used.</summary>
-        public string Method { get; set; } = string.Empty;
+        public QuadratureMethod Method { get; set; }
+
+        /// <summary>The rule with its parameters as readable text.</summary>
+        public string Description { get => _description ?? Method.ToString(); set => _description = value; }
+
+        private string? _description;
         /// <summary><c>true</c> if the requested accuracy was reached.</summary>
         public bool Converged { get; set; } = true;
     }
@@ -67,7 +72,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = evaluations,
-            Method = $"Rectangular rule ({nx}×{ny})",
+            Method = QuadratureMethod.Rectangular,
+            Description = $"Rectangular rule ({nx}×{ny})",
             ErrorEstimate = EstimateDoubleIntegralError(f, a, b, c, d, nx, ny)
         };
     }
@@ -105,7 +111,8 @@ public static class MultipleIntegration
             return new MultipleIntegrationResult
             {
                 Value = Rational.Zero,
-                Method = "Monte Carlo (no points in region)",
+                Method = QuadratureMethod.MonteCarlo,
+                Description = "Monte Carlo (no points in region)",
                 FunctionEvaluations = sampleCount,
                 Converged = false
             };
@@ -119,7 +126,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = sampleCount,
-            Method = "Monte Carlo",
+            Method = QuadratureMethod.MonteCarlo,
+            Description = "Monte Carlo",
             ErrorEstimate = EstimateMonteCarloError(sum, insideCount, regionArea)
         };
     }
@@ -168,7 +176,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = evaluations,
-            Method = $"Polar coordinates ({nr}×{ntheta})",
+            Method = QuadratureMethod.PolarCoordinates,
+            Description = $"Polar coordinates ({nr}×{ntheta})",
             ErrorEstimate = null // Would need more sophisticated error estimation
         };
     }
@@ -217,7 +226,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = evaluations,
-            Method = $"Rectangular rule ({nx}×{ny}×{nz})"
+            Method = QuadratureMethod.Rectangular,
+            Description = $"Rectangular rule ({nx}×{ny}×{nz})"
         };
     }
 
@@ -271,7 +281,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = evaluations,
-            Method = $"Cylindrical coordinates ({nr}×{ntheta}×{nz})"
+            Method = QuadratureMethod.CylindricalCoordinates,
+            Description = $"Cylindrical coordinates ({nr}×{ntheta}×{nz})"
         };
     }
 
@@ -331,7 +342,8 @@ public static class MultipleIntegration
         {
             Value = result,
             FunctionEvaluations = evaluations,
-            Method = $"Spherical coordinates ({nrho}×{ntheta}×{nphi})"
+            Method = QuadratureMethod.SphericalCoordinates,
+            Description = $"Spherical coordinates ({nrho}×{ntheta}×{nphi})"
         };
     }
 
@@ -355,7 +367,8 @@ public static class MultipleIntegration
         {
             Value = result.Value,
             FunctionEvaluations = result.Evaluations,
-            Method = "Adaptive rectangular",
+            Method = QuadratureMethod.AdaptiveRectangular,
+            Description = "Adaptive rectangular",
             ErrorEstimate = tolerance,
             Converged = result.Converged
         };

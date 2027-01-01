@@ -26,7 +26,7 @@ public class SolverExamples
         Assert.Equal(("7", "3"), (a.ToString(), b.ToString()));
         Assert.Equal("x = 3, y = 7", reason.Point.ToString());
         Assert.Equal(SolutionStatus.Complete, status);
-        Assert.Equal("Substitution", method);
+        Assert.Equal(SolutionMethod.Substitution, method);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class SolverExamples
         var never = Solver.Solve([(6 * m + 4 * n, 1)], [m, n]);                      // proven: no solution
         #endregion
 
-        Assert.Equal("m = ((5 * t) + 2), n = (-1 - (3 * t))", all.ToString());
+        Assert.Equal("m = 5 * t + 2, n = -1 - 3 * t", all.ToString());
         Assert.Equal(["m = 1, n = 8", "m = 4, n = 3"], coins.Points.Select(p => p.ToString()).Order());
         Assert.True(never.HasNoSolution);
     }
@@ -216,7 +216,7 @@ public class SolverExamples
         double[] later = hunt.At(0, 2, 1).ValueAt(5);                        // numbers of both at t = 5
         #endregion
 
-        Assert.Equal("x = cos(t); y = (-sin(t))", orbit.ToString());
+        Assert.Equal("x = cos(t); y = -sin(t)", orbit.ToString());
         Assert.Equal(SolutionStatus.Unknown, hunt.Status);
         Assert.Equal(3 - Math.Log(2), later[0] + later[1] - Math.Log(later[0] * later[1]), 1e-8);   // constant along every solution
     }
@@ -342,7 +342,7 @@ public class SolverExamples
         Assert.Equal(Math.Cos(1) * Math.Cosh(1), beam.At(0, 1, 0, 0, 0).For(k.Is(1)).ValueAt(1), 1e-12);
 
         Assert.Empty(free.Requirements);
-        Assert.Equal("y = ((C1 * cos((((k / m)^(1/2)) * x))) + (C2 * sin((((k / m)^(1/2)) * x))))", free.ToString());
+        Assert.Equal("y = C1 * cos(sqrt(k / m) * x) + C2 * sin(sqrt(k / m) * x)", free.ToString());
         Assert.Equal(3, damped.Cases.Length);
         Assert.Equal(Math.Exp(-1) * (Math.Cos(2) + Math.Sin(2) / 2), swing.ValueAt(1), 1e-12);
         var resonance = Assert.Single(conditions);
@@ -365,10 +365,10 @@ public class SolverExamples
         var fixpoint = Solver.Solve(Expression.Cos(x) - x, x);                   // x ≈ 0.739085..., approximate, but proved to be the only one
         #endregion
 
-        Assert.Equal("x = (10 - y), y free", line.ToString());
+        Assert.Equal("x = 10 - y, y free", line.ToString());
         Assert.Equal(6, line.Point[x].Evaluate(y.Is(4)));
         Assert.Equal(4, circle.Points.Length);
-        Assert.Equal(("Gröbner basis", SolutionStatus.Complete), (circle.Method, circle.Status));
+        Assert.Equal((SolutionMethod.GroebnerBasis, SolutionStatus.Complete), (circle.Method, circle.Status));
         Assert.True(none.HasNoSolution);
         Assert.Equal("x ∈ (0, 2)", range.ToString());
         Assert.False(fixpoint.IsExact);

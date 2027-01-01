@@ -154,7 +154,7 @@ public abstract record SetExpression : Expression
 /// Represents a finite set with explicit elements: {a, b, c}
 /// </summary>
 /// <param name="Elements">The elements of the set.</param>
-public record FiniteSetExpression(ImmutableHashSet<Expression> Elements) : SetExpression
+public partial record FiniteSetExpression(ImmutableHashSet<Expression> Elements) : SetExpression
 {
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
@@ -223,7 +223,7 @@ public record FiniteSetExpression(ImmutableHashSet<Expression> Elements) : SetEx
         => ToString();
 
     /// <inheritdoc/>
-    public override string ToString() => "{" + string.Join(", ", Elements.Select(e => e.ToString("G", null)).Order(StringComparer.Ordinal)) + "}";
+    public override string ToString() => "{" + string.Join(", ", Elements.OrderBy(ExpressionText.PlainKey, StringComparer.Ordinal).Select(e => e.ToString("G", null))) + "}";
 }
 
 /// <summary>

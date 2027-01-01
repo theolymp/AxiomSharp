@@ -377,7 +377,7 @@ internal static class Fields
 /// <param name="Rank">Number of pivots.</param>
 /// <param name="PivotColumns">Column index of each pivot.</param>
 /// <param name="RowSwaps">Number of row exchanges performed.</param>
-public sealed record RowEchelon(Matrix Matrix, int Rank, ImmutableArray<int> PivotColumns, int RowSwaps);
+public sealed partial record RowEchelon(Matrix Matrix, int Rank, ImmutableArray<int> PivotColumns, int RowSwaps);
 
 /// <summary>Kind of solution set of a linear system.</summary>
 public enum LinearSystemKind
@@ -391,7 +391,7 @@ public enum LinearSystemKind
 }
 
 /// <summary>Solution set of $Ax = b$: <see cref="Particular"/> + any combination of <see cref="NullSpace"/>.</summary>
-public sealed record LinearSystemSolution(LinearSystemKind Kind, Vector? Particular, ImmutableArray<Vector> NullSpace)
+public sealed partial record LinearSystemSolution(LinearSystemKind Kind, Vector? Particular, ImmutableArray<Vector> NullSpace)
 {
     /// <summary>The solution of a uniquely solvable system; throws <see cref="InvalidOperationException"/> if there is none or infinitely many.</summary>
     public Vector Unique => Kind == LinearSystemKind.Unique && Particular is not null
@@ -408,14 +408,34 @@ public sealed record LinearSystemSolution(LinearSystemKind Kind, Vector? Particu
     /// The general solution $x = x_p + t_1 v_1 + \dots + t_k v_k$ with the null-space basis $v_j$ and free parameters named
     /// <paramref name="parameters"/> (default <c>t1</c>, <c>t2</c>, ...); <c>null</c> for an inconsistent system.
     /// </summary>
+    [OverloadResolutionPriority(1)]
     public Vector? GeneralSolution(params string[] parameters)
     {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return GeneralSolution(parameters.Length >= NullSpace.Length
+            ? VariableList.Create([.. parameters.Take(NullSpace.Length).Select(Expression.Variable)])
+            : VariableList.Empty);
+    }
+
+    /// <summary>
+    /// The general solution with the free parameters given as variables: <c>solution.GeneralSolution(s, t)</c>; one variable per
+    /// null-space vector (further ones are not used), or none for the default <c>t1</c>, <c>t2</c>, ...
+    /// </summary>
+    /// <exception cref="ArgumentException">Some, but too few, variables are given.</exception>
+    public Vector? GeneralSolution(params VariableList parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (parameters.Count > 0 && parameters.Count < NullSpace.Length)
+        {
+            throw new ArgumentException($"The solution has {NullSpace.Length} free parameters, but {parameters} was given.", nameof(parameters));
+        }
+
         if (Particular is null)
         {
             return null;
         }
 
-        var names = parameters.Length >= NullSpace.Length ? parameters : [.. Enumerable.Range(1, NullSpace.Length).Select(k => $"t{k}")];
+        var free = parameters.Count > 0 ? parameters : VariableList.FromNames(Enumerable.Range(1, NullSpace.Length).Select(k => $"t{k}"));
         var x = new Expression[Particular.Dimension];
         for (int i = 0; i < x.Length; i++)
         {
@@ -424,7 +444,7 @@ public sealed record LinearSystemSolution(LinearSystemKind Kind, Vector? Particu
             {
                 if (!Exact.IsZero(NullSpace[k][i]))
                 {
-                    e = e + NullSpace[k][i] * Expression.Variable(names[k]);
+                    e = e + NullSpace[k][i] * free[k];
                 }
             }
 

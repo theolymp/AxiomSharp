@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using System.Numerics;
 
 namespace AxiomSharp.NumericalAnalysis;
@@ -7,7 +8,13 @@ namespace AxiomSharp.NumericalAnalysis;
 public static partial class NumericalIntegration
 {
     /// <summary>The result of a quadrature in <typeparamref name="T"/>: the value, the error estimate, the number of function evaluations.</summary>
-    public sealed record IntegrationResult<T>(T Value, T Error, int FunctionEvaluations, string Method);
+    public sealed record IntegrationResult<T>(T Value, T Error, int FunctionEvaluations, QuadratureMethod Method)
+    {
+        /// <summary>The rule as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     /// <summary>
     /// The composite trapezoidal rule $T_n=h\left[\tfrac12 f_0+f_1+\dots+f_{n-1}+\tfrac12 f_n\right]$, $h=\frac{b-a}{n}$, in
@@ -39,7 +46,7 @@ public static partial class NumericalIntegration
         var result = h * sum;
         if (n % 2 == 0)
         {
-            return new(result, T.Abs(result - two * h * coarseSum) / T.CreateChecked(3), n + 1, "Trapezoidal");
+            return new(result, T.Abs(result - two * h * coarseSum) / T.CreateChecked(3), n + 1, QuadratureMethod.Trapezoidal);
         }
 
         var midpoints = T.Zero;
@@ -48,7 +55,7 @@ public static partial class NumericalIntegration
             midpoints += function(a + T.CreateChecked(2 * i + 1) * h / two);
         }
 
-        return new(result, T.Abs(result - h * midpoints) * two / T.CreateChecked(3), 2 * n + 1, "Trapezoidal");
+        return new(result, T.Abs(result - h * midpoints) * two / T.CreateChecked(3), 2 * n + 1, QuadratureMethod.Trapezoidal);
     }
 
     /// <summary>
@@ -89,7 +96,7 @@ public static partial class NumericalIntegration
         if (n % 4 == 0)
         {
             var coarse = two * h * (ends + four * twiceOdd + two * fourth) / T.CreateChecked(3);
-            return new(result, T.Abs(result - coarse) / T.CreateChecked(15), n + 1, "Simpson");
+            return new(result, T.Abs(result - coarse) / T.CreateChecked(15), n + 1, QuadratureMethod.Simpson);
         }
 
         var midpoints = T.Zero;
@@ -99,7 +106,7 @@ public static partial class NumericalIntegration
         }
 
         var fine = h * (ends + four * midpoints + two * (odd + twiceOdd + fourth)) / T.CreateChecked(6);
-        return new(result, T.Abs(result - fine) * T.CreateChecked(16) / T.CreateChecked(15), 2 * n + 1, "Simpson");
+        return new(result, T.Abs(result - fine) * T.CreateChecked(16) / T.CreateChecked(15), 2 * n + 1, QuadratureMethod.Simpson);
     }
 
     /// <summary>
@@ -136,12 +143,12 @@ public static partial class NumericalIntegration
             var error = T.Abs(row[i] - previous[i - 1]);
             if (error < tol)
             {
-                return new(row[i], error, evaluations, "Romberg");
+                return new(row[i], error, evaluations, QuadratureMethod.Romberg);
             }
 
             previous = row;
         }
-        return new(previous[^1], T.Abs(previous[^1] - previous[^2]), evaluations, "Romberg");
+        return new(previous[^1], T.Abs(previous[^1] - previous[^2]), evaluations, QuadratureMethod.Romberg);
     }
 
     public static partial class GaussianQuadrature
@@ -162,7 +169,7 @@ public static partial class NumericalIntegration
 
             var value = Sum(function, a, b, n);
             var next = Sum(function, a, b, n + 1);
-            return new(value, T.Abs(next - value), 2 * n + 1, $"Gauss-Legendre ({n})");
+            return new(value, T.Abs(next - value), 2 * n + 1, QuadratureMethod.GaussianQuadrature) { Description = $"Gauss-Legendre ({n})" };
         }
 
         private static T Sum<T>(Func<T, T> function, T a, T b, int n) where T : INumber<T>, IRootFunctions<T>

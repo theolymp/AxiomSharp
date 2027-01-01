@@ -263,8 +263,8 @@ public static class SetNormalizationEngine
         // If same complexity, order lexicographically
         if (leftComplexity == rightComplexity)
         {
-            var leftStr = left.ToString();
-            var rightStr = right.ToString();
+            var leftStr = ExpressionText.Key(left);
+            var rightStr = ExpressionText.Key(right);
             if (string.Compare(leftStr, rightStr, StringComparison.Ordinal) > 0)
             {
                 return constructor(right, left);
@@ -329,7 +329,7 @@ public static class SetNormalizationEngine
         {
             ConstantExpression => 1,
             VariableExpression => 2,
-            _ => element.ToString().Length // Rough heuristic
+            _ => ExpressionText.Key(element).Length // Rough heuristic
         };
     }
 
@@ -467,7 +467,7 @@ public static class SetNormalizationUtilities
 /// <param name="ConservativeNormalization">Result of normalizing with <see cref="NormalizationOptions.Conservative"/>.</param>
 /// <param name="AggressiveNormalization">Result of normalizing with <see cref="NormalizationOptions.Aggressive"/>.</param>
 /// <param name="AvailablePatterns">All patterns that match the expression.</param>
-public record SetTransformationReport(
+public partial record SetTransformationReport(
     SetExpression OriginalExpression,
     SetAnalysisResult Analysis,
     SetExpression ConservativeNormalization,

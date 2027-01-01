@@ -20,6 +20,9 @@ public sealed class LinearProblemOptimizer : IProblemOptimizer
     /// <inheritdoc/>
     public string Name => "Simplex method";
 
+    /// <inheritdoc/>
+    public SolutionMethod Method => SolutionMethod.SimplexMethod;
+
     [ModuleInitializer]
     [SuppressMessage("Usage", "CA2255:The 'ModuleInitializer' attribute should not be used in libraries",
         Justification = "Announces the method to SystemSolvers once per process.")]
@@ -226,7 +229,7 @@ public sealed class LinearProblemOptimizer : IProblemOptimizer
         var r = LinearProgramming.SimplexMethod(OptimizationHelpers.ToVector([.. c]), new Matrix(a), OptimizationHelpers.ToVector([.. rows.Select(row => row.B)]), 20000);
         if (!r.Optimal)
         {
-            return (r.Status switch { "Infeasible" => Kind.Infeasible, "Unbounded" => Kind.Unbounded, _ => Kind.GaveUp }, []);
+            return (r.Status switch { ProgramStatus.Infeasible => Kind.Infeasible, ProgramStatus.Unbounded => Kind.Unbounded, _ => Kind.GaveUp }, []);
         }
 
         var p = r.Point;

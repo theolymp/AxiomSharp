@@ -11,7 +11,7 @@ namespace AxiomSharp.NumericalAnalysis;
 /// <param name="X">The nodes $x_0 = a, \dots, x_N = b$.</param>
 /// <param name="T">The times $t_0 = 0, \dots, t_K$.</param>
 /// <param name="Values">Row $k$ holds $u(x_i, t_k)$ for all $i$.</param>
-public sealed record GridSolution(ImmutableArray<double> X, ImmutableArray<double> T, ImmutableArray<ImmutableArray<double>> Values)
+public sealed partial record GridSolution(ImmutableArray<double> X, ImmutableArray<double> T, ImmutableArray<ImmutableArray<double>> Values)
 {
     /// <summary>$u(x, t)$ by linear interpolation in $x$ and $t$ between the grid values.</summary>
     /// <exception cref="ArgumentOutOfRangeException">$(x, t)$ lies outside the grid.</exception>

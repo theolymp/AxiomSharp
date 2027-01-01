@@ -215,8 +215,8 @@ internal static class DefinitionAnalysis
                 switch (f.FunctionName.ToLowerInvariant())
                 {
                     case "sqrt" when real: into.Add(new(f.Argument >= 0, "argument of sqrt")); break;
-                    case "ln" or "log" when real: into.Add(new(f.Argument > 0, $"argument of {f.FunctionName}")); break;
-                    case "ln" or "log": into.Add(new(f.Argument.NotEqualTo(0), $"argument of {f.FunctionName}")); break;
+                    case "ln" or "log" or "log10" or "lg" or "log2" or "ld" or "lb" when real: into.Add(new(f.Argument > 0, $"argument of {f.FunctionName}")); break;
+                    case "ln" or "log" or "log10" or "lg" or "log2" or "ld" or "lb": into.Add(new(f.Argument.NotEqualTo(0), $"argument of {f.FunctionName}")); break;
                     case "arcsin" or "asin" or "arccos" or "acos" when real:
                         into.Add(new(f.Argument.IsIn(-1, 1), $"argument of {f.FunctionName}")); break;
                     case "lambertw" when real: into.Add(new(f.Argument >= -(Expression.Constant(Rational.One) / Expression.E), "argument of lambertw")); break;

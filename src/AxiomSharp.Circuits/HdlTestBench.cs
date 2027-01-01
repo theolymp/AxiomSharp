@@ -35,6 +35,16 @@ public sealed partial class GateNetwork
             throw new ArgumentOutOfRangeException(nameof(language), language, "Unknown language.");
         }
 
+        var (network, scaled, converted) = InHdlUnit(options, stimuli.ToArray());
+        return network.TestBench(language, scaled, converted);
+    }
+
+    /// <summary><see cref="ToTestBench(HdlLanguage, HdlOptions, ReadOnlySpan{ValueTuple{string, Waveform}})"/> with net objects.</summary>
+    public ExportedCode ToTestBench(HdlLanguage language, HdlOptions options, (BooleanVariable Net, Waveform Wave) first,
+        params ReadOnlySpan<(BooleanVariable Net, Waveform Wave)> more) => ToTestBench(language, options, ByName(first, more));
+
+    private ExportedCode TestBench(HdlLanguage language, HdlOptions options, (string Net, Waveform Wave)[] stimuli)
+    {
         var design = new HdlDesign(this, options, language);
         var waves = new Dictionary<string, Waveform>(StringComparer.Ordinal);
         foreach (var (net, wave) in stimuli)

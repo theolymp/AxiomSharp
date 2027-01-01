@@ -21,6 +21,9 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
     public string Name => "SAT solver with simplex method";
 
     /// <inheritdoc/>
+    public SolutionMethod Method => SolutionMethod.SatWithSimplex;
+
+    /// <inheritdoc/>
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)
     {

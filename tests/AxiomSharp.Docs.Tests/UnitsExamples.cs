@@ -315,4 +315,20 @@ public class UnitsExamples
         Assert.Throws<DimensionalAnalysisException>(() => (double)distance);
         Assert.Equal(new Rational(981, 100) * 2, force.Value.Evaluate(new Dictionary<string, Rational> { ["m"] = 2 }));
     }
+
+    [Fact]
+    public void AstronomicalUnits()
+    {
+        #region AstronomicalUnits
+        var year = 1.JulianYears();                               // 365.25 d
+        var light = Rational.One.LightYears().Meters;             // 9460730472580800 m
+        var inAu = 1.Parsecs().ConvertTo("au");                   // 648000/pi au, about 206265 au
+        var hubble = new Quantity(70, "km/s/Mpc").ConvertTo("Hz"); // about 2.27e-18 Hz
+        #endregion
+
+        Assert.Equal(31_557_600.0, year.Seconds);
+        Assert.Equal(new Rational(9_460_730_472_580_800), light);
+        Assert.Equal(206264.806247, inAu.Value.ToDouble(), 1e-6);
+        Assert.Equal(2.2685455e-18, hubble.Value.ToDouble(), 1e-24);
+    }
 }

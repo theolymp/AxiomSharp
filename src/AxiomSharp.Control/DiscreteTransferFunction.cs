@@ -30,6 +30,12 @@ public sealed partial class DiscreteTransferFunction : IEquatable<DiscreteTransf
     /// <summary>The sample time $T_s > 0$.</summary>
     public Rational SampleTime { get; }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteTransferFunction(Polynomial<Rational> numerator, Polynomial<Rational> denominator, DurationValue sampleTime)
+        : this(numerator, denominator, sampleTime.Seconds)
+    {
+    }
+
     /// <summary>Creates $N/D$ (common factors cancel exactly) with sample time <paramref name="sampleTime"/>.</summary>
     /// <exception cref="ArgumentException">The sample time is not positive or the degree exceeds 64.</exception>
     public DiscreteTransferFunction(Polynomial<Rational> numerator, Polynomial<Rational> denominator, Rational sampleTime)
@@ -49,6 +55,10 @@ public sealed partial class DiscreteTransferFunction : IEquatable<DiscreteTransf
         _g = new TransferFunction(numerator, denominator);
         SampleTime = sampleTime;
     }
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public static DiscreteTransferFunction Of(ReadOnlySpan<Rational> numerator, ReadOnlySpan<Rational> denominator, DurationValue sampleTime) =>
+        Of(numerator, denominator, sampleTime.Seconds);
 
     /// <summary>Creates a transfer function from coefficients in descending powers of $z$: <c>DiscreteTransferFunction.Of([1, 1], [2, 0], 2)</c> is $(z+1)/(2z)$.</summary>
     public static DiscreteTransferFunction Of(ReadOnlySpan<Rational> numerator, ReadOnlySpan<Rational> denominator, Rational sampleTime)
@@ -82,6 +92,14 @@ public sealed partial class DiscreteTransferFunction : IEquatable<DiscreteTransf
     /// <summary>The value $H(z_0)$ at a rational point that is not a pole.</summary>
     public Rational Evaluate(Rational z0) => _g.Evaluate(z0);
 
+    /// <summary>The same with $\omega$ given with its unit, such as <c>10.RadiansPerSecond()</c>.</summary>
+    public System.Numerics.Complex FrequencyResponseAt(AngularFrequency<double> omega) =>
+        FrequencyResponseAt(omega.AsBaseUnit());
+
+    /// <summary>The value at a frequency in Hz, $\omega = 2\pi f$.</summary>
+    public System.Numerics.Complex FrequencyResponseAt(Frequency<double> frequency) =>
+        FrequencyResponseAt(2 * Math.PI * frequency.AsBaseUnit());
+
     /// <summary>
     /// The discrete frequency response $G(e^{j\omega T_s})$ at angular frequency $\omega$ (rad per time unit, $0 \le \omega$); it is periodic
     /// with period $2\pi/T_s$, and $\omega T_s = \pi$ is the Nyquist frequency.
@@ -106,6 +124,10 @@ public sealed partial class DiscreteTransferFunction : IEquatable<DiscreteTransf
 
         return ComplexHorner(Numerator, z) / den;
     }
+
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public ComplexOf<Rational> FrequencyResponseAt(AngularValue omega, int digits) =>
+        FrequencyResponseAt(omega.RadiansPerSecond, digits);
 
     /// <summary>
     /// $H(e^{j\omega T_s})$ with the real and the imaginary part accurate to <paramref name="digits"/> decimal places. At $\omega = 0$ the

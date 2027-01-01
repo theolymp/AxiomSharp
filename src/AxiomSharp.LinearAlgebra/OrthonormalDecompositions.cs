@@ -18,7 +18,7 @@ public static partial class Decompositions
     /// <summary>A polar decomposition $A = UH$, see <see cref="Polar"/>.</summary>
     /// <param name="U">A matrix with orthonormal columns.</param>
     /// <param name="H">The symmetric positive semidefinite square root of $A^{\mathsf T}A$.</param>
-    public sealed record PolarDecomposition(Matrix U, Matrix H)
+    public sealed partial record PolarDecomposition(Matrix U, Matrix H)
     {
         /// <summary>Expressions that must not vanish; empty for a rational matrix.</summary>
         public IReadOnlyList<Expression> Conditions { get; init; } = [];

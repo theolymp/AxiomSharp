@@ -156,6 +156,15 @@ Both are represented exactly by two extra fields of `PhysicalUnit`:
 `PhysicalUnit.SI(dimensions)` returns the coherent SI unit of a dimension, using the special name where one exists
 (`N`, `J`, `W`, `Pa`, `C`, `V`, `Ω`, `F`, `T`, `Hz`) and a product of base units otherwise (`kg·m/s`).
 
+### Units as objects
+
+The common units are static members of `PhysicalUnit` (`PhysicalUnit.Millimeter`, `KilometerPerHour`, `Kilohertz`,
+`DegreeCelsius`, …), so no unit text is needed: a number times a unit is a `Quantity`, and `In` takes the unit object.
+`VectorQuantity.Of` and `In` take the same objects. Vector components have no zero point and must be exact in SI, so
+°C and °F (and degrees for `Of`) are refused. A `PhysicalVariable<TKind>` needs no unit at all: the kind determines it.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitObjectExamples.cs#UnitObjects)]
+
 ### Dynamic quantities and consistent arithmetic
 
 A <xref:AxiomSharp.Units.Core.Quantity> is $q = \{q\}\,[q]$, an exact numerical value $\{q\}$ times a unit $[q]$.
@@ -233,6 +242,11 @@ The shortest form is a method named after the unit on a plain number (`QuantityS
 `230.Volts()`, `150.Kilometers() / 2.Hours()`. An `int`, `long`, `float` or `double` gives a `Quantity<double>` (so the results
 mix), a `decimal` a `Quantity<decimal>`, a `Rational` or `BigInteger` an exact `Quantity<Rational>`: `1.Over(3).Meters()`. There is one method for each `FromX` factory, so the same units are covered.
 The samples in this module use the short forms; the factory is shown once per sample.
+
+Amounts and molar quantities have their own types (`AmountOfSubstance<T>`, `Concentration<T>`, `MolarMass<T>`,
+`MolarEnergy<T>`, `MolarEntropy<T>`; `ChemistryShortForms`): `100.Millimoles()`, `0.1m.MolesPerLiter()`,
+`18.GramsPerMole()`, `100.KilojoulesPerMole()`. A concentration times a volume is an amount, an amount divided by a
+volume a concentration, a molar mass times an amount a mass. Note that `1/10` is an integer division in C#.
 
 `ToUnit(unit)` returns the same physical quantity in another display unit, `As(unit)` returns just the
 number, `AsBaseUnit()` the SI value, and the typed properties (`Meters`, `Feet`, ...) are shorthands for
@@ -653,9 +667,9 @@ Dimension $\mathrm{L^{3}\,T^{-1}}$, base unit m³/s.
 
 | Type | `From...` factories | Typed properties |
 |---|---|---|
-| `Length` | Meters, Kilometers, Centimeters, Millimeters, Feet, Inches, Miles | Meters, Kilometers, Centimeters, Millimeters, Feet, Inches, Miles |
+| `Length` | Meters, Kilometers, Centimeters, Millimeters, Feet, Inches, Miles, AstronomicalUnits, LightYears | Meters, Kilometers, Centimeters, Millimeters, Feet, Inches, Miles, AstronomicalUnits, LightYears |
 | `Mass` | Kilograms, Grams, Pounds, Tonnes | Kilograms, Grams, Pounds, Tonnes |
-| `Duration` | Seconds, Milliseconds, Minutes, Hours, Days | Seconds, Milliseconds, Minutes, Hours, Days |
+| `Duration` | Seconds, Milliseconds, Minutes, Hours, Days, JulianYears | Seconds, Milliseconds, Minutes, Hours, Days, JulianYears |
 | `ElectricCurrent` | Amperes, Milliamperes, Microamperes | Amperes, Milliamperes, Microamperes |
 | `Temperature` | Kelvin, Celsius, Fahrenheit, Rankine | Kelvin, Celsius, Fahrenheit, Rankine |
 | `Area` | SquareMeters, SquareFeet, Hectares | SquareMeters, SquareFeet, Hectares |
@@ -672,6 +686,33 @@ Dimension $\mathrm{L^{3}\,T^{-1}}$, base unit m³/s.
 | `VolumetricFlowRate` | CubicMetersPerSecond, LitersPerMinute, GallonsPerMinute | CubicMetersPerSecond, LitersPerMinute |
 
 (The properties listed are those the code defines; any other unit is reachable with `As(Unit.X)`.)
+
+`Capacitance` (farads), `Inductance` (henries), `Frequency` (hertz), `AngularFrequency` (radians per second) and `Angle`
+have the same form. A `Frequency` converts to an angular frequency with the exact factor $2\pi$, and an `Angle` in degrees
+stays exact: `45.Degrees()` is $\pi/4$.
+
+Frequencies have the short forms `Hertz()`, `Kilohertz()`, `Megahertz()`, `Gigahertz()`, `Terahertz()` and `Millihertz()`.
+
+Small scales also have short forms on numbers: `Microseconds()`, `Nanoseconds()` and `Picoseconds()` give a
+`Duration`; `Farads()` to `Picofarads()` give a `Capacitance`, `Henries()` to `Nanohenries()` an `Inductance`.
+
+### Astronomical units
+
+The catalogue has the units that are fixed by definition: the astronomical unit `au` (149597870700 m), the Julian year `yr`
+(365.25 days), the light year `ly` (the way of light in one Julian year) and the parsec `pc` ($648000/\pi$ astronomical
+units). `au` and `yr`, `ly` have the short forms `AstronomicalUnits()`, `JulianYears()` and `LightYears()`; `Parsecs()` gives a
+`Quantity`, because a factor with $\pi$ is not a value of `LengthUnit`. The power of $\pi$ of the parsec is not mistaken for an
+angle: `km/s/Mpc` is a frequency, not an angular velocity, and `au/pc` is a number, not an angle.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitsExamples.cs#AstronomicalUnits)]
+
+## Parameters in SI
+
+A method parameter of type `Si<TKind>` takes a typed quantity, an untyped `Quantity` of the right dimension, or a plain
+number or expression that means the coherent SI unit. Where the dimension does not identify the quantity, the unit has to:
+torque is not an energy, `Hz` is not an angular frequency, a scale temperature in °C is not a temperature difference.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#SiValues)]
 
 ## Exact vs. approximate
 
@@ -700,10 +741,18 @@ Dimension $\mathrm{L^{3}\,T^{-1}}$, base unit m³/s.
 
 ## Limitations and known issues
 
+- A `Quantity` marked `IsApproximate` prints decimals after `≈`. The mark survives unit conversion, sums, products and
+  powers; formulas that read `Value` and build a new quantity do not carry it.
 The conversion factors are exact (see above), dimension exponents are exact rationals, and angle units and affine
 temperature scales are part of the catalogue. Design facts: a unit factor other than a power of $\pi$
 must be rational (so $\mathrm{km}^{1/2}$ is rejected as a unit, while `Quantity.Root` handles it in SI units), and only
 conversions that change the power of $\pi$ are rounded to `Digits` digits.
+Not every catalogue unit has a static member on `PhysicalUnit` (prefixed and compound forms are unbounded); combine
+members with `*`, `/` and `Pow`.
+
+The parsec (and any unit built from it) has no typed `Length<T>` form and converts through `Quantity`; a conversion that changes
+the power of $\pi$ is rounded as described above. There is no `TimeSpan`-like calendar: `yr` is always the Julian year. The
+astronomical unit does not fit into `int`, so an `int`-typed length in `au` or `ly` converts only with a wider number type.
 
 `Quantity<T>` converts to and from `Rational` for the built-in number types (`double`, `float`, `decimal`, `Half`, the integer
 types, `Int128`, `UInt128`, `BigInteger`, `Rational`, `Rational<int|long|BigInteger>`, `Real`). Other `INumber<T>` implementations

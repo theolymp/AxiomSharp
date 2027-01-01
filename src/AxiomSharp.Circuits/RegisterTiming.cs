@@ -1,3 +1,5 @@
+using AxiomSharp.Logic;
+
 
 namespace AxiomSharp.Circuits;
 
@@ -10,6 +12,37 @@ namespace AxiomSharp.Circuits;
 /// <param name="Output">The output net.</param>
 public sealed record Register(string Name, string Data, string Output)
 {
+    /// <summary>A register between net objects: <c>new Register("r", d, q)</c>; the name is a label.</summary>
+    public Register(string name, BooleanVariable data, BooleanVariable output)
+        : this(name, (data ?? throw new ArgumentNullException(nameof(data))).Name,
+            (output ?? throw new ArgumentNullException(nameof(output))).Name) => Nets = [data, output];
+
+    internal ImmutableArray<BooleanVariable> Nets { get; init; } = [];
+
+    internal TimeSource TimingSource { get; init; }
+
+    // times set through WithTiming are recorded; the others are plain numbers
+    internal TimeSource Source => ClockToOutput.Source | (TimingSource == TimeSource.None
+        ? TimeValue.SourceOfPlain(Setup) | TimeValue.SourceOfPlain(Hold) | TimeValue.SourceOfPlain(ClockArrival)
+        : TimingSource);
+
+    /// <summary>The register with these times as durations: <c>register.WithTiming(setup: 1.Nanoseconds())</c>.</summary>
+    public Register WithTiming(TimeValue? setup = null, TimeValue? hold = null, TimeValue? clockArrival = null) => this with
+    {
+        Setup = setup?.Seconds ?? Setup,
+        Hold = hold?.Seconds ?? Hold,
+        ClockArrival = clockArrival?.Seconds ?? ClockArrival,
+        TimingSource = TimingSource | (setup?.Source ?? default) | (hold?.Source ?? default) | (clockArrival?.Source ?? default),
+    };
+
+    /// <summary>Equal nets, name and times.</summary>
+    public bool Equals(Register? other) => other is not null && Name == other.Name && Data == other.Data && Output == other.Output
+        && Setup.Equals(other.Setup) && Hold.Equals(other.Hold) && ClockToOutput.Equals(other.ClockToOutput)
+        && ClockArrival.Equals(other.ClockArrival);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Name, Data, Output, Setup, Hold, ClockToOutput, ClockArrival);
+
     /// <summary>The time the data must be stable before the clock edge.</summary>
     public Expression Setup { get; init; } = Expression.Constant(Rational.Zero);
 
@@ -83,6 +116,11 @@ public sealed partial class GateNetwork
                 throw new ArgumentException($"The register {r.Name} needs an existing data net and an output that no gate drives.",
                     nameof(registers));
             }
+        }
+
+        foreach (var net in registers.SelectMany(r => r.Nets))
+        {
+            _ = NameOf(net);
         }
 
         var paths = ImmutableArray.CreateBuilder<RegisterPath>();

@@ -2,22 +2,37 @@ using System.Collections.Immutable;
 
 namespace AxiomSharp.Colors;
 
+/// <summary>The colour space of the device values of an <see cref="IccDevice"/>.</summary>
+public enum IccColorSpace
+{
+    /// <summary>One channel.</summary>
+    Gray = 1,
+
+    /// <summary>Red, green and blue.</summary>
+    Rgb,
+
+    /// <summary>Cyan, magenta, yellow and black, typed as <see cref="Cmyk{T}"/>.</summary>
+    Cmyk,
+}
+
 /// <summary>
-/// A device described by curves and a matrix, ready to convert: device values $v$ become linear light $l_i = f_i(v_i)$ and then
+/// A device ready to convert. From a matrix profile it is described by curves and a matrix: device values $v$ become linear light $l_i = f_i(v_i)$ and then
 /// the colour $XYZ = M\,l$ in the profile connection space (white <see cref="IccProfile.ConnectionWhite"/>). A gray device has
 /// one channel, $XYZ = Y\,XYZ_w$, where $Y = f(v)$, or $Y$ is the luminance of $L^* = 100 f(v)$ in a profile with a Lab
-/// connection space. Built from a profile or from an <see cref="RgbSpace"/> of this module.
+/// connection space. A device of a table profile (printers, CMYK) converts by the tables of the profile instead, see
+/// <see cref="HasTables"/>. Built from a profile or from an <see cref="RgbSpace"/> of this module.
 /// </summary>
-public sealed class IccDevice
+public sealed partial class IccDevice
 {
-    private static readonly string[] TableTags =
-        ["A2B0", "A2B1", "A2B2", "B2A0", "B2A1", "B2A2", "D2B0", "D2B1", "D2B2", "D2B3", "B2D0", "B2D1", "B2D2", "B2D3"];
-
     private readonly IccCurve[] curves;
+    private readonly ColorMatrix matrix;
+    private readonly bool hasMatrix;
 
     private IccDevice(ColorMatrix matrix, IccCurve[] curves, int channels, bool lightness, IccXyz mediaWhite)
     {
-        Matrix = matrix;
+        this.matrix = matrix;
+        hasMatrix = true;
+        ColorSpace = channels == 1 ? IccColorSpace.Gray : IccColorSpace.Rgb;
         this.curves = curves;
         Channels = channels;
         Lightness = lightness;
@@ -33,17 +48,20 @@ public sealed class IccDevice
     /// <summary>Adobe RGB (1998).</summary>
     public static IccDevice AdobeRgb { get; } = From(RgbSpace.AdobeRgb, IccCurve.AdobeRgb);
 
-    /// <summary>1 (gray) or 3 (red, green, blue).</summary>
+    /// <summary>1 (gray), 3 (red, green, blue) or 4 (CMYK).</summary>
     public int Channels { get; }
 
     /// <summary>Linear light to XYZ of the connection space; for gray the columns beyond the first are zero.</summary>
-    public ColorMatrix Matrix { get; }
+    /// <exception cref="NotSupportedException">The device converts by tables and has no matrix.</exception>
+    public ColorMatrix Matrix => hasMatrix ? matrix : throw new NotSupportedException("The device converts by tables, it has no matrix.");
 
     /// <summary>White of the medium, used by the absolute colorimetric intent.</summary>
     public IccXyz MediaWhite { get; }
 
     /// <summary>The curves, one per channel.</summary>
-    public ImmutableArray<IccCurve> Curves => [.. curves];
+    /// <exception cref="NotSupportedException">The device converts by tables.</exception>
+    public ImmutableArray<IccCurve> Curves
+        => hasMatrix ? [.. curves] : throw new NotSupportedException("The device converts by tables, see the tags of its profile.");
 
     // gray with a Lab connection space: the curve gives L*/100
     internal bool Lightness { get; }
@@ -78,12 +96,12 @@ public sealed class IccDevice
             return $"Profiles of the class '{h.DeviceClass}' are not supported.";
         }
 
-        var tables = profile.Tags.Where(t => TableTags.Contains(t.Signature)).Select(t => t.Signature).ToArray();
-        if (tables.Length > 0)
-        {
-            return $"The profile converts by tables ({string.Join(", ", tables)}), which is not supported yet.";
-        }
+        return profile.Tags.Any(t => TableTags.Contains(t.Signature)) ? TableRefusal(profile) : MatrixRefusal(profile);
+    }
 
+    private static string? MatrixRefusal(IccProfile profile)
+    {
+        var h = profile.Header;
         var gray = h.ColorSpace == "GRAY";
         if (!gray && h.ColorSpace != "RGB ")
         {
@@ -109,7 +127,8 @@ public sealed class IccDevice
     }
 
     /// <summary>
-    /// The device of a matrix or gray profile. The media white is <c>wtpt</c>; version 2 display profiles, whose tag is used in
+    /// The device of a matrix, gray or table profile. A profile with tables converts by them; a matrix that it has as well
+    /// is used only for a direction without a table. The media white is <c>wtpt</c>; version 2 display profiles, whose tag is used in
     /// two ways, and profiles without it have the connection white.
     /// </summary>
     /// <exception cref="NotSupportedException">The profile cannot convert, see <see cref="Refusal"/>.</exception>
@@ -124,6 +143,17 @@ public sealed class IccDevice
         var white = profile.Find("wtpt") is IccXyzData { Values.Length: > 0 } wtpt && !(h.Version.Major < 4 && h.DeviceClass == "mntr")
             ? wtpt.Values[0]
             : IccProfile.ConnectionWhite;
+        if (profile.Tags.Any(t => TableTags.Contains(t.Signature)))
+        {
+            return FromTables(profile, white);
+        }
+
+        return FromMatrix(profile, white);
+    }
+
+    private static IccDevice FromMatrix(IccProfile profile, IccXyz white)
+    {
+        var h = profile.Header;
         var gray = h.ColorSpace == "GRAY";
         IccCurve[] curves = gray
             ? [(IccCurve)profile.Find("kTRC")!]
@@ -145,11 +175,19 @@ public sealed class IccDevice
     }
 
     /// <summary>XYZ of the connection space (D50) of device values; a gray device takes <paramref name="r"/> only.</summary>
-    public (T X, T Y, T Z) ToConnection<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits)
+    public (T X, T Y, T Z) ToConnection<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits,
+        IccInterpolation interpolation = IccInterpolation.Automatic)
         where T : struct, INumber<T>
     {
+        RequireThree();
         ColorMath<T>.Require(r, g, b);
         ColorDigits.Check(digits);
+        CheckInterpolation(interpolation, ToPcsTable(IccIntent.RelativeColorimetric));
+        if (HasTables)
+        {
+            return ToConnection<T>([r, g, b], IccIntent.RelativeColorimetric, digits, interpolation);
+        }
+
         if (ColorMath<T>.IsIeee)
         {
             var (x, y, z) = Matrix.Apply(
@@ -171,10 +209,11 @@ public sealed class IccDevice
     /// XYZ relative to <paramref name="white"/> of this module: the connection value, adapted with the Bradford matrix so that
     /// the connection white becomes exactly that white.
     /// </summary>
-    public Xyz<T> ToXyz<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits, WhitePoint white = WhitePoint.D65)
+    public Xyz<T> ToXyz<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits, WhitePoint white = WhitePoint.D65,
+        IccInterpolation interpolation = IccInterpolation.Automatic)
         where T : struct, INumber<T>
     {
-        var (x, y, z) = ToConnection(r, g, b, digits);
+        var (x, y, z) = ToConnection(r, g, b, digits, interpolation);
         var w = IccProfile.ConnectionWhite;
         var (a, c, d) = ColorSpaces.Adaptation((w.X, w.Y, w.Z), ColorSpaces.White(white)).Apply(x, y, z);
         Steps.AddFormula("Profile to XYZ", $"(X, Y, Z) = ({a}, {c}, {d})");
@@ -182,9 +221,10 @@ public sealed class IccDevice
     }
 
     /// <summary>The unclipped sRGB value of device values.</summary>
-    public Srgb<T> ToSrgb<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits)
+    public Srgb<T> ToSrgb<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits,
+        IccInterpolation interpolation = IccInterpolation.Automatic)
         where T : struct, INumber<T>
-        => ToXyz(r, g, b, digits).ToLinearRgb().ToSrgb(digits);
+        => ToXyz(r, g, b, digits, interpolation: interpolation).ToLinearRgb().ToSrgb(digits);
 
     /// <summary>
     /// The chromaticities of the primaries and of the white relative to <paramref name="white"/>: the RGB space of the device.
@@ -192,9 +232,9 @@ public sealed class IccDevice
     /// <exception cref="NotSupportedException">The device is gray.</exception>
     public RgbSpace ToRgbSpace(WhitePoint white = WhitePoint.D65)
     {
-        if (Channels != 3)
+        if (Channels != 3 || HasTables)
         {
-            throw new NotSupportedException("A gray device has no primaries.");
+            throw new NotSupportedException("Only an RGB matrix device has primaries.");
         }
 
         var w = IccProfile.ConnectionWhite;
@@ -211,8 +251,9 @@ public sealed class IccDevice
     }
 
     /// <summary>The conversion from this device to another; see <see cref="IccTransform"/>.</summary>
-    public IccTransform To(IccDevice destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false)
-        => new(this, destination, intent, blackPointCompensation);
+    public IccTransform To(IccDevice destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false,
+        IccInterpolation interpolation = IccInterpolation.Automatic, IccInterpolation? sourceInterpolation = null)
+        => new(this, destination, intent, blackPointCompensation, interpolation, sourceInterpolation);
 
     private static ColorMatrix GrayMatrix(IccXyz w) => ColorMatrix.FromRows(w.X, 0, 0, w.Y, 0, 0, w.Z, 0, 0);
 
@@ -265,6 +306,14 @@ public sealed class IccDevice
         return curves[channel].Backward(linear, digits);
     }
 
+    private void RequireThree()
+    {
+        if (Channels == 4)
+        {
+            throw new NotSupportedException("A CMYK device takes a Cmyk<T> value.");
+        }
+    }
+
     internal void RequireInverse()
     {
         foreach (var curve in curves)
@@ -281,13 +330,15 @@ public sealed partial record IccProfile
     public IccDevice ToDevice() => IccDevice.From(this);
 
     /// <summary>The conversion from this profile to a device such as <see cref="IccDevice.Srgb"/>.</summary>
-    public IccTransform To(IccDevice destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false)
-        => ToDevice().To(destination, intent, blackPointCompensation);
+    public IccTransform To(IccDevice destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false,
+        IccInterpolation interpolation = IccInterpolation.Automatic, IccInterpolation? sourceInterpolation = null)
+        => ToDevice().To(destination, intent, blackPointCompensation, interpolation, sourceInterpolation);
 
     /// <summary>The conversion from this profile to another profile.</summary>
-    public IccTransform To(IccProfile destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false)
+    public IccTransform To(IccProfile destination, IccIntent intent = IccIntent.RelativeColorimetric, bool blackPointCompensation = false,
+        IccInterpolation interpolation = IccInterpolation.Automatic, IccInterpolation? sourceInterpolation = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        return ToDevice().To(destination.ToDevice(), intent, blackPointCompensation);
+        return ToDevice().To(destination.ToDevice(), intent, blackPointCompensation, interpolation, sourceInterpolation);
     }
 }

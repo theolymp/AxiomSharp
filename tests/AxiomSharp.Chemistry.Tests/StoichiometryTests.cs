@@ -1,6 +1,7 @@
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Units.Core;
 
 namespace AxiomSharp.Chemistry.Tests;
@@ -18,8 +19,8 @@ public class StoichiometryTests
         var run = Reaction.Parse("H2 + O2 -> H2O").React(("H2", 5), ("O2", 2));
         Assert.Equal((R(2), R(1), R(0), R(4)), (Value(run.Extent), Value(run["H2"]), Value(run["O2"]), Value(run["H2O"])));
         Assert.Equal("O2", Assert.Single(run.Limiting).ToString());
-        Assert.Equal(4 * R(18015, 1000), Value(run.Mass("H2O")));
-        Assert.Equal(R(1, 2), Value(run.Yield("H2O", R(36030, 1000))));
+        Assert.Equal(4 * R(18015, 1000000), Value(run.Mass("H2O")));
+        Assert.Equal(R(1, 2), Value(run.Yield("H2O", R(36030, 1000).Grams())));
         Assert.Throws<ArgumentException>(() => Reaction.Parse("H2 + O2 -> H2O").React(("H2", 5)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Reaction.Parse("H2 + O2 -> H2O").React(("H2", -1), ("O2", 1)));
     }
@@ -39,12 +40,12 @@ public class StoichiometryTests
         // glucose: 6 * 12.011 = 72.066, 12 * 1.008 = 12.096, 6 * 15.999 = 95.994 of 180.156
         var found = Stoichiometry.Empirical([("C", R(72066, 1000)), ("H", R(12096, 1000)), ("O", R(95994, 1000))]);
         Assert.Equal(("CH2O", R(0)), (found.Formula.ToString(), found.Deviation));
-        Assert.Equal("C6H12O6", found.Molecular(R(18016, 100)).ToString());
+        Assert.Equal("C6H12O6", found.Molecular(R(18016, 100).GramsPerMole()).ToString());
         // percentages rounded to whole numbers still give Fe2O3 (70 % and 30 %)
         var rust = Stoichiometry.Empirical([("Fe", 70), ("O", 30)]);
         Assert.Equal("Fe2O3", rust.Formula.ToString());
         Assert.True(rust.Deviation > R(0));
-        Assert.Throws<InvalidOperationException>(() => found.Molecular(R(100)));
+        Assert.Throws<InvalidOperationException>(() => found.Molecular(R(100).GramsPerMole()));
         Assert.Throws<InvalidOperationException>(() => Stoichiometry.Empirical([("Fe", 70), ("O", 30)], R(0)));
     }
 

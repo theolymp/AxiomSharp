@@ -6,7 +6,7 @@ namespace AxiomSharp.Geometry;
 /// <param name="Outer">The outer boundary, a simple polygon.</param>
 /// <param name="Holes">The boundaries of the holes, simple polygons; they may touch the outer boundary and each other in single points: a vertex of one loop
 /// coincides with a vertex of the other or lies inside one of its edges.</param>
-public sealed record PolygonRegion(IReadOnlyList<Point> Outer, IReadOnlyList<IReadOnlyList<Point>> Holes)
+public sealed partial record PolygonRegion(IReadOnlyList<Point> Outer, IReadOnlyList<IReadOnlyList<Point>> Holes)
 {
     /// <summary>Area of the region, holes removed.</summary>
     public Rational Area => Holes.Aggregate(PolygonGeometry.SignedArea(Outer), (sum, h) => sum + PolygonGeometry.SignedArea(h));

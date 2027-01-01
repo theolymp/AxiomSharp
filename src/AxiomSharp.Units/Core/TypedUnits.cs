@@ -22,11 +22,16 @@ public static class TypedUnits
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
     public static PhysicalUnit ToPhysicalUnit(this AreaUnit unit) => AreaUnits[(int)unit];
 
-    private static readonly PhysicalUnit[] DurationUnits = Parse("s", "ms", "μs", "ns", "min", "h", "d", "wk");
+    private static readonly PhysicalUnit[] DurationUnits = Parse("s", "ms", "μs", "ns", "min", "h", "d", "wk", "ps", "yr");
 
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
     public static PhysicalUnit ToPhysicalUnit(this DurationUnit unit) => DurationUnits[(int)unit];
 
+    private static readonly PhysicalUnit[] AmountOfSubstanceUnits = Parse("mol", "mmol", "μmol", "kmol");
+    private static readonly PhysicalUnit[] ConcentrationUnits = Parse("mol/m^3", "mol/L", "mmol/L", "μmol/L");
+    private static readonly PhysicalUnit[] MolarMassUnits = Parse("kg/mol", "g/mol");
+    private static readonly PhysicalUnit[] MolarEnergyUnits = Parse("J/mol", "kJ/mol");
+    private static readonly PhysicalUnit[] MolarEntropyUnits = Parse("J/(mol*K)", "kJ/(mol*K)");
     private static readonly PhysicalUnit[] ElectricChargeUnits = Parse("C", "mC", "μC", "nC", "A*h", "mA*h", "e");
 
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
@@ -57,7 +62,7 @@ public static class TypedUnits
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
     public static PhysicalUnit ToPhysicalUnit(this ForceUnit unit) => ForceUnits[(int)unit];
 
-    private static readonly PhysicalUnit[] LengthUnits = Parse("m", "km", "cm", "mm", "ft", "in", "yd", "mi", "nmi");
+    private static readonly PhysicalUnit[] LengthUnits = Parse("m", "km", "cm", "mm", "ft", "in", "yd", "mi", "nmi", "µm", "nm", "au", "ly");
 
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
     public static PhysicalUnit ToPhysicalUnit(this LengthUnit unit) => LengthUnits[(int)unit];
@@ -92,6 +97,31 @@ public static class TypedUnits
     /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
     public static PhysicalUnit ToPhysicalUnit(this VolumetricFlowRateUnit unit) => VolumetricFlowRateUnits[(int)unit];
 
+    private static readonly PhysicalUnit[] CapacitanceUnits = Parse("F", "mF", "μF", "nF", "pF");
+
+    /// <summary>The catalog unit of a Capacitance unit.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this CapacitanceUnit unit) => CapacitanceUnits[(int)unit];
+
+    private static readonly PhysicalUnit[] InductanceUnits = Parse("H", "mH", "μH", "nH");
+
+    /// <summary>The catalog unit of a Inductance unit.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this InductanceUnit unit) => InductanceUnits[(int)unit];
+
+    private static readonly PhysicalUnit[] FrequencyUnits = Parse("Hz", "kHz", "MHz", "GHz", "mHz", "THz");
+
+    /// <summary>The catalog unit of a Frequency unit.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this FrequencyUnit unit) => FrequencyUnits[(int)unit];
+
+    private static readonly PhysicalUnit[] AngularFrequencyUnits = Parse("rad/s", "krad/s", "Mrad/s");
+
+    /// <summary>The catalog unit of a AngularFrequency unit.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this AngularFrequencyUnit unit) => AngularFrequencyUnits[(int)unit];
+
+    private static readonly PhysicalUnit[] AngleUnits = Parse("rad", "°", "rev", "gon", "mrad", "′", "″");
+
+    /// <summary>The catalog unit of a Angle unit.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this AngleUnit unit) => AngleUnits[(int)unit];
+
     private static PhysicalUnit[] Parse(params string[] symbols) => Array.ConvertAll(symbols, PhysicalUnit.Parse);
 
     /// <summary>The factor from <paramref name="unit"/> to the coherent SI unit as <typeparamref name="TNumber"/>, cached per enum value.</summary>
@@ -104,7 +134,7 @@ public static class TypedUnits
         private static TNumber[]? factors;
         private static bool[]? representable;
 
-        // A factor that the number type cannot hold (say 1/100 for an integer type) only fails for the unit that needs it,
+        // A factor that the number type cannot hold (say 1/100 for an integer type, the astronomical unit for int) only fails for the unit that needs it,
         // so the other units of an integer-typed quantity keep working.
         public static TNumber Get(int unit, Func<TUnit, PhysicalUnit> map)
         {
@@ -132,11 +162,26 @@ public static class TypedUnits
                 value = QuantityNumbers.FromRational<TNumber>(factor);
                 return true;
             }
-            catch (ArgumentException)
+            catch (Exception e) when (e is ArgumentException or OverflowException)
             {
                 value = default!;
                 return false;
             }
         }
     }
+
+    /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this AmountOfSubstanceUnit unit) => AmountOfSubstanceUnits[(int)unit];
+
+    /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this ConcentrationUnit unit) => ConcentrationUnits[(int)unit];
+
+    /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this MolarMassUnit unit) => MolarMassUnits[(int)unit];
+
+    /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this MolarEnergyUnit unit) => MolarEnergyUnits[(int)unit];
+
+    /// <summary>The catalog unit of <paramref name="unit"/>.</summary>
+    public static PhysicalUnit ToPhysicalUnit(this MolarEntropyUnit unit) => MolarEntropyUnits[(int)unit];
 }

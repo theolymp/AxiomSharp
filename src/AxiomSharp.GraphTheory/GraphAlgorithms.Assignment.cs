@@ -10,7 +10,7 @@ public static partial class GraphAlgorithms
     /// <summary>Result of an assignment problem.</summary>
     /// <param name="RowToColumn">The column assigned to each row, or $-1$ for a row left unassigned (more rows than columns).</param>
     /// <param name="Total">The total cost (or, when maximising, the total profit) of the assignment, exact.</param>
-    public sealed record AssignmentResult(int[] RowToColumn, Rational Total);
+    public sealed partial record AssignmentResult(int[] RowToColumn, Rational Total);
 
     /// <summary>A matching edge with its weight.</summary>
     public readonly record struct WeightedPair<TVertex>(TVertex Left, TVertex Right, Rational Weight);
@@ -18,7 +18,7 @@ public static partial class GraphAlgorithms
     /// <summary>Result of a weighted bipartite matching.</summary>
     /// <param name="Pairs">The matching edges (left vertex, right vertex, weight).</param>
     /// <param name="TotalWeight">The sum of the weights of the matching edges.</param>
-    public sealed record WeightedMatchingResult<TVertex>(List<WeightedPair<TVertex>> Pairs, Rational TotalWeight)
+    public sealed partial record WeightedMatchingResult<TVertex>(List<WeightedPair<TVertex>> Pairs, Rational TotalWeight)
     {
         /// <summary>Number of matching edges.</summary>
         public int Size => Pairs.Count;

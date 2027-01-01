@@ -18,6 +18,10 @@ public sealed partial class AudioBuffer<T>
         return With(data, Layout);
     }
 
+    /// <summary>The same with the new sample rate given with its unit, such as <c>44.1.Kilohertz()</c>.</summary>
+    public AudioBuffer<T> Resample(HertzValue sampleRate, double attenuation = 100) =>
+        Resample(sampleRate.Hertz, attenuation);
+
     /// <summary>The signal at another sample rate, through a <see cref="ResampleFilter"/> designed for both rates.</summary>
     public AudioBuffer<T> Resample(Rational sampleRate, double attenuation = 100) =>
         Resample(ResampleFilter.Design(SampleRate, sampleRate, attenuation));

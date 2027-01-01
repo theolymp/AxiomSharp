@@ -1,3 +1,4 @@
+using AxiomSharp.Units.Quantities;
 using System.Runtime;
 using AxiomSharp.Core.Compilation;
 using AxiomSharp.Core.Expressions;
@@ -78,5 +79,16 @@ public class RealtimeExamples
         #endregion
 
         Assert.Equal([0.875f, 0.75f, 0.625f, 0.5f], output);
+    }
+
+    [Fact]
+    public void SampleRateWithUnit()
+    {
+        #region Units
+        var driver = new RealtimeDriver<float>([Volume().Start().AsBlockProcessor()], 48.Kilohertz(), 480);
+
+        Assert.Equal((Rational)48000, driver.SampleRate);
+        Assert.Equal(new Rational(1, 100), driver.BlockDuration(480));       // seconds
+        #endregion
     }
 }

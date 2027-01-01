@@ -593,7 +593,7 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
 /// <param name="Projection">$Pu$.</param>
 /// <param name="Residual">$u - Pu$.</param>
 /// <param name="ResidualNormSquared">$\|u - Pu\|^2$ with the inner product of the space.</param>
-public sealed record ProjectionResult<T>(ImmutableArray<Rational> Coefficients, T Projection, T Residual, Rational ResidualNormSquared);
+public sealed partial record ProjectionResult<T>(ImmutableArray<Rational> Coefficients, T Projection, T Residual, Rational ResidualNormSquared);
 
 /// <summary>Exact Gauss-Jordan elimination over $\mathbb{Q}$.</summary>
 internal static class ExactLinearSolver

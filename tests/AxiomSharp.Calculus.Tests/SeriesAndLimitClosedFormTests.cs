@@ -62,7 +62,9 @@ public class SeriesAndLimitClosedFormTests
         void At(Expression f, int sign, double expected)
         {
             var limit = Limits.LimitAtInfinity(f, X, sign);
-            Assert.True(limit.IsExact);
+            // found as a term; exact as a number only if that term is a rational constant
+            Assert.NotNull(limit.Symbolic);
+            Assert.Equal(limit.Symbolic is ConstantExpression, limit.IsExact);
             Assert.Equal(expected, limit.Value!.Value.ToDouble(), 1e-9);
         }
 
@@ -81,7 +83,9 @@ public class SeriesAndLimitClosedFormTests
         void At0(Expression f, double expected)
         {
             var limit = Limits.Limit(f, X, 0);
-            Assert.True(limit.IsExact);
+            // found as a term; exact as a number only if that term is a rational constant
+            Assert.NotNull(limit.Symbolic);
+            Assert.Equal(limit.Symbolic is ConstantExpression, limit.IsExact);
             Assert.Equal(expected, limit.Value!.Value.ToDouble(), 1e-9);
         }
 

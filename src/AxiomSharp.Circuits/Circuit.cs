@@ -18,8 +18,19 @@ namespace AxiomSharp.Circuits;
 [CollectionBuilder(typeof(Circuit), nameof(Create))]
 public sealed partial record Circuit : IEnumerable<CircuitElement>
 {
-    private Circuit(ImmutableArray<CircuitElement> elements)
+    private readonly ImmutableArray<CircuitElement> _items;    // as written, chains included
+    private readonly Wiring? _wiring;
+
+    private Circuit(ImmutableArray<CircuitElement> items)
     {
+        _items = items;
+        var elements = items;
+        if (items.Any(e => e is ChainEntry or PartEntry))
+        {
+            _wiring = new Wiring();
+            elements = _wiring.Resolve(items);
+        }
+
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var element in elements)
         {
@@ -27,23 +38,23 @@ public sealed partial record Circuit : IEnumerable<CircuitElement>
             ArgumentException.ThrowIfNullOrWhiteSpace(element.Name);
             if (!names.Add(element.Name))
             {
-                throw new ArgumentException($"Two elements are named {element.Name}.", nameof(elements));
+                throw new ArgumentException($"Two elements are named {element.Name}.", nameof(items));
             }
 
             if (element is CurrentControlledVoltageSource { Control: null } or CurrentControlledCurrentSource { Control: null }
                 || (ValueOf(element) is null && element is not IdealOpAmp))
             {
-                throw new ArgumentException($"{element.Name} has no value or no controlling element.", nameof(elements));
+                throw new ArgumentException($"{element.Name} has no value or no controlling element.", nameof(items));
             }
 
             if (element is MutualInductance { FirstInductor: null } or MutualInductance { SecondInductor: null })
             {
-                throw new ArgumentException($"{element.Name} has no coupled inductor.", nameof(elements));
+                throw new ArgumentException($"{element.Name} has no coupled inductor.", nameof(items));
             }
 
             if (new[] { ValueOf(element), InitialOf(element), PhaseOf(element), FrequencyOf(element) }.Any(v => v?.GetVariables().Contains(S.Name) == true))
             {
-                throw new ArgumentException($"The value of {element.Name} uses the letter s, which is reserved for the Laplace variable.", nameof(elements));
+                throw new ArgumentException($"The value of {element.Name} uses the letter s, which is reserved for the Laplace variable.", nameof(items));
             }
         }
 
@@ -65,7 +76,7 @@ public sealed partial record Circuit : IEnumerable<CircuitElement>
     public static Circuit operator +(Circuit circuit, CircuitElement element)
     {
         ArgumentNullException.ThrowIfNull(circuit);
-        return new(circuit.Elements.Add(element));
+        return new(circuit._items.Add(element));
     }
 
     /// <summary>The element with the given name.</summary>
@@ -196,22 +207,22 @@ public sealed partial record Circuit : IEnumerable<CircuitElement>
 
     internal static Expression? InitialOf(CircuitElement element) => element switch
     {
-        Capacitor c => c.InitialVoltage,
-        Inductor l => l.InitialCurrent,
+        Capacitor c => c.InitialVoltage.ValueOrNull,
+        Inductor l => l.InitialCurrent.ValueOrNull,
         _ => null,
     };
 
     internal static Expression? PhaseOf(CircuitElement element) => element switch
     {
-        VoltageSource v => v.Phase,
-        CurrentSource i => i.Phase,
+        VoltageSource v => v.Phase.ValueOrNull,
+        CurrentSource i => i.Phase.ValueOrNull,
         _ => null,
     };
 
     internal static Expression? FrequencyOf(CircuitElement element) => element switch
     {
-        VoltageSource v => v.Frequency,
-        CurrentSource i => i.Frequency,
+        VoltageSource v => v.AngularFrequency.ValueOrNull,
+        CurrentSource i => i.AngularFrequency.ValueOrNull,
         _ => null,
     };
 

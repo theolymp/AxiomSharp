@@ -1,18 +1,20 @@
 namespace AxiomSharp.Optics;
 
 /// <summary>A homogeneous layer: its index and either its phase thickness $\delta = 2\pi\tilde n d\cos\theta/\lambda$ or its thickness $d$.</summary>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain length is in metres and a plain angle is in radians.</remarks>
 public sealed record FilmLayer
 {
-    private FilmLayer(RefractiveIndex index, Expression? phase, Expression? thickness) => (Index, Phase, Thickness) = (index, phase, thickness);
+    private FilmLayer(RefractiveIndex index, Expression? phase, Expression? thickness) =>
+        (Index, Phase, Thickness) = (index, phase is null ? null : new(phase), thickness is null ? null : new(thickness));
 
     /// <summary>The index.</summary>
     public RefractiveIndex Index { get; }
 
     /// <summary>The phase thickness, if the layer is given by it.</summary>
-    public Expression? Phase { get; }
+    public SiResult<AngleKind>? Phase { get; }
 
     /// <summary>The thickness in the unit of the wavelength of the stack, if the layer is given by it.</summary>
-    public Expression? Thickness { get; }
+    public SiResult<LengthKind>? Thickness { get; }
 
     /// <summary>A layer with $\delta = \pi/2$ at the design wavelength and the angle of the stack; transparent material.</summary>
     public static FilmLayer QuarterWave(RefractiveIndex index) => OfPhase(index, (Fn.Pi / 2).Tidy());
@@ -21,7 +23,7 @@ public sealed record FilmLayer
     public static FilmLayer HalfWave(RefractiveIndex index) => OfPhase(index, Fn.Pi);
 
     /// <summary>A transparent layer with the phase thickness <paramref name="phase"/>.</summary>
-    public static FilmLayer OfPhase(RefractiveIndex index, Expression phase)
+    public static FilmLayer OfPhase(RefractiveIndex index, Si<AngleKind> phase)
     {
         if (!index.IsTransparent)
         {
@@ -32,12 +34,8 @@ public sealed record FilmLayer
     }
 
     /// <summary>A layer of thickness $d$; the stack needs a wavelength in the same unit.</summary>
-    public static FilmLayer OfThickness(RefractiveIndex index, Expression thickness) =>
+    public static FilmLayer OfThickness(RefractiveIndex index, Si<LengthKind> thickness) =>
         new(index, null, OpticsMath.NotNegative(thickness, nameof(thickness)));
-
-    /// <summary>A layer of the given thickness in metres.</summary>
-    public static FilmLayer OfThickness(RefractiveIndex index, Quantity thickness) =>
-        OfThickness(index, OpticsMath.Metres(thickness, nameof(thickness)));
 }
 
 /// <summary>
@@ -46,7 +44,8 @@ public sealed record FilmLayer
 /// $\eta = n\cos\theta$ for s and $n/\cos\theta$ for p. The first layer is the one next to the ambient medium. Absorbing
 /// materials are supported at normal incidence; layers in which the wave would be evanescent are refused.
 /// </summary>
-public sealed record ThinFilm
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain length is in metres and a plain angle is in radians.</remarks>
+public sealed partial record ThinFilm
 {
     // exact results are built for at most this many layers whose matrix is not made of numbers only
     private const int MaxSymbolicLayers = 8;
@@ -120,7 +119,7 @@ public sealed record ThinFilm
     /// use <see cref="Detuned"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The stack has layers given by their phase and no free wavelength.</exception>
-    public ThinFilm AtWavelength(Expression wavelength)
+    public ThinFilm AtWavelength(Si<LengthKind> wavelength)
     {
         if (Layers.Any(l => l.Phase is not null) && (Wavelength is not null || Layers.All(l => l.Phase is not null)))
         {
@@ -130,8 +129,8 @@ public sealed record ThinFilm
         return this with { Wavelength = OpticsMath.Positive(wavelength, nameof(wavelength)) };
     }
 
-    /// <summary>This stack at a wavelength in metres.</summary>
-    public ThinFilm AtWavelength(Quantity wavelength) => AtWavelength(OpticsMath.Metres(wavelength, nameof(wavelength)));
+    /// <summary>This stack at an angle of incidence in the ambient medium.</summary>
+    public ThinFilm AtIncidence(Si<AngleKind> incidence) => this with { Incidence = OpticsMath.Given(incidence, nameof(incidence)) };
 
     /// <summary>
     /// The stack at the wavelength $\lambda_0/r$: every phase is multiplied by $r = \lambda_0/\lambda$ and the wavelength,
@@ -146,7 +145,7 @@ public sealed record ThinFilm
         }
 
         return new ThinFilm(Ambient,
-            Layers.Select(l => l.Phase is null ? l : FilmLayer.OfPhase(l.Index, (ratio * l.Phase).Tidy())), Substrate)
+            Layers.Select(l => l.Phase is null ? l : FilmLayer.OfPhase(l.Index, (Expression)(ratio * l.Phase.Value).Tidy())), Substrate)
         {
             Incidence = Incidence,
             Polarisation = Polarisation,
@@ -216,11 +215,11 @@ public sealed record ThinFilm
         Expression a, b;
         if (layer.Phase is { } phase)
         {
-            (a, b) = (phase, 0);
+            (a, b) = (phase.Value, 0);
         }
         else
         {
-            var scale = 2 * Fn.Pi * layer.Thickness! / LambdaRequired();
+            var scale = 2 * Fn.Pi * layer.Thickness!.Value / LambdaRequired();
             if (IsOblique)
             {
                 scale *= Cosine(layer.Index.N);
@@ -323,7 +322,7 @@ public sealed record ThinFilm
         Rational decay = 0;
         foreach (var layer in Layers.Where(l => !l.Index.IsTransparent))
         {
-            decay += OpticsMath.Value(2 * Fn.Pi * layer.Thickness! * layer.Index.Extinction / LambdaRequired(), 10);
+            decay += OpticsMath.Value(2 * Fn.Pi * layer.Thickness!.Value * layer.Index.Extinction / LambdaRequired(), 10);
         }
 
         if (decay > MaxDecay)
@@ -344,11 +343,11 @@ public sealed record ThinFilm
             Rational a, extinction = 0;
             if (layer.Phase is { } phase)
             {
-                a = OpticsMath.Value(phase, w);
+                a = OpticsMath.Value(phase.Value, w);
             }
             else
             {
-                var scale = OpticsMath.Value(2 * Fn.Pi * layer.Thickness! * Cosine(layer.Index.N) / LambdaRequired(), w);
+                var scale = OpticsMath.Value(2 * Fn.Pi * layer.Thickness!.Value * Cosine(layer.Index.N) / LambdaRequired(), w);
                 a = RationalMath.Round(scale * OpticsMath.Value(layer.Index.N, w), w);
                 extinction = RationalMath.Round(scale * OpticsMath.Value(layer.Index.Extinction, w), w);
             }

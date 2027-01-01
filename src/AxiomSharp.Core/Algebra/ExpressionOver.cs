@@ -357,7 +357,10 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
     public string ToLatex() => Tree.ToLatex();
 
     /// <summary>An expression over ℚ viewed as <c>Expression&lt;Rational&gt;</c>.</summary>
-    public static Expression<R> Over(ICoefficientRing<R> domain, Expression tree) => new(tree, domain);
+    public static Expression<R> Over(ICoefficientRing<R> domain, Expression tree)
+        => Approximation.In(tree)
+            ? throw new ArgumentException("The expression has approximate numbers (≈); an exact coefficient ring cannot take them.", nameof(tree))
+            : new(tree, domain);
 
     private static Expression Leaf(ICoefficientRing<R> domain, R c) =>
         c is Rational r ? Expression.Constant(r) : new ScalarExpression<R>(c, domain);

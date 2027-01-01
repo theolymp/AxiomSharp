@@ -5,7 +5,7 @@ namespace AxiomSharp.Chemistry;
 /// <summary>A target reaction as a combination of known reactions.</summary>
 /// <param name="Factors">How often each known reaction is taken (negative: reversed).</param>
 /// <param name="Value">The combined enthalpy (or other state quantity).</param>
-public sealed record HessResult(ImmutableArray<Rational> Factors, Expression Value)
+public sealed partial record HessResult(ImmutableArray<Rational> Factors, SiResult<MolarEnergy> Value)
 {
     /// <summary>The balanced target the value belongs to.</summary>
     public required Reaction Reaction { get; init; }
@@ -22,7 +22,7 @@ public static class Thermochemistry
     /// Hess's law: writes the target as a linear combination of known reactions (exact linear algebra) and combines their
     /// values. Refused if it is no combination, or if different combinations give different values.
     /// </summary>
-    public static HessResult Hess(Reaction target, params (Reaction Reaction, Expression Value)[] known)
+    public static HessResult Hess(Reaction target, params (Reaction Reaction, Si<MolarEnergy> Value)[] known)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(known);
@@ -50,7 +50,7 @@ public static class Thermochemistry
             ?? throw new InvalidOperationException($"{goal} is no combination of the known reactions.");
         var factors = Enumerable.Range(0, known.Length).Select(j => pivot[j] / pivot[known.Length]).ToImmutableArray();
 
-        Expression Combine(IEnumerable<Rational> f) => f.Select((x, j) => x * known[j].Value)
+        Expression Combine(IEnumerable<Rational> f) => f.Select((x, j) => x * known[j].Value.Value)
             .Aggregate((Expression)0, (s, x) => s + x).Tidy();
 
         // combinations that give no reaction at all must also give no value
@@ -66,7 +66,7 @@ public static class Thermochemistry
 
         var value = Combine(factors);
         Steps.Add("Hess's law", value, "sum of factor times value");
-        return new(factors, value) { Reaction = goal };
+        return new(factors, new(value)) { Reaction = goal };
     }
 
     /// <summary>
@@ -86,38 +86,53 @@ public static class Thermochemistry
         return result;
     }
 
+    /// <summary>
+    /// The reaction enthalpy or Gibbs energy from the molar values of formation, products minus reactants; plain numbers
+    /// mean J/mol.
+    /// </summary>
+    public static SiResult<MolarEnergy> EnergyOfReaction(Reaction reaction, params (ChemicalFormula Species, Si<MolarEnergy> Value)[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return new(OfReaction(reaction, [.. data.Select(d => (d.Species, d.Value.Value))]));
+    }
+
+    /// <summary>The reaction entropy from the molar entropies, products minus reactants; plain numbers mean J/(mol·K).</summary>
+    public static SiResult<MolarEntropy> EntropyOfReaction(Reaction reaction, params (ChemicalFormula Species, Si<MolarEntropy> Value)[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return new(OfReaction(reaction, [.. data.Select(d => (d.Species, d.Value.Value))]));
+    }
+
     /// <summary>$\Delta G = \Delta H - T\,\Delta S$.</summary>
-    public static Expression Gibbs(Expression enthalpy, Expression temperature, Expression entropy) =>
-        (enthalpy - ChemistryMath.Positive(temperature, nameof(temperature)) * entropy).Tidy();
+    public static SiResult<MolarEnergy> Gibbs(Si<MolarEnergy> enthalpy, Si<Temperature> temperature, Si<MolarEntropy> entropy) =>
+        new((enthalpy.Value - ChemistryMath.Positive(temperature.Value, nameof(temperature)) * entropy.Value).Tidy());
 
     /// <summary>$K = e^{-\Delta G^\circ/(RT)}$.</summary>
-    public static Expression EquilibriumConstant(Expression gibbs, Expression temperature) =>
-        Fn.Exp(-gibbs / (R * ChemistryMath.Positive(temperature, nameof(temperature)))).Tidy();
+    public static Expression EquilibriumConstant(Si<MolarEnergy> gibbs, Si<Temperature> temperature) =>
+        Fn.Exp(-gibbs.Value / (R * ChemistryMath.Positive(temperature.Value, nameof(temperature)))).Tidy();
 
     /// <summary>$\Delta G^\circ = -RT\ln K$.</summary>
-    public static Expression GibbsFromConstant(Expression constant, Expression temperature) =>
-        (-R * ChemistryMath.Positive(temperature, nameof(temperature))
-            * Fn.Ln(ChemistryMath.Positive(constant, nameof(constant)))).Tidy();
+    public static SiResult<MolarEnergy> GibbsFromConstant(Expression constant, Si<Temperature> temperature) =>
+        new((-R * ChemistryMath.Positive(temperature.Value, nameof(temperature))
+            * Fn.Ln(ChemistryMath.Positive(constant, nameof(constant)))).Tidy());
 
     /// <summary>van 't Hoff with constant $\Delta H$: $K_2 = K_1 \exp\bigl(-\tfrac{\Delta H}{R}(1/T_2 - 1/T_1)\bigr)$.</summary>
-    public static Expression VanTHoff(Expression k1, Expression t1, Expression t2, Expression enthalpy) =>
-        (ChemistryMath.Positive(k1, nameof(k1)) * Fn.Exp(-enthalpy / R
-            * (1 / ChemistryMath.Positive(t2, nameof(t2)) - 1 / ChemistryMath.Positive(t1, nameof(t1))))).Tidy();
+    public static Expression VanTHoff(Expression k1, Si<Temperature> t1, Si<Temperature> t2, Si<MolarEnergy> enthalpy) =>
+        (ChemistryMath.Positive(k1, nameof(k1)) * Fn.Exp(-enthalpy.Value / R
+            * (1 / ChemistryMath.Positive(t2.Value, nameof(t2)) - 1 / ChemistryMath.Positive(t1.Value, nameof(t1))))).Tidy();
 
     /// <summary>The temperature at which $\Delta G = 0$: $T = \Delta H/\Delta S$, if that is positive.</summary>
-    public static Expression SwitchTemperature(Expression enthalpy, Expression entropy)
+    public static SiResult<Temperature> SwitchTemperature(Si<MolarEnergy> enthalpy, Si<MolarEntropy> entropy)
     {
-        ArgumentNullException.ThrowIfNull(enthalpy);
-        ArgumentNullException.ThrowIfNull(entropy);
-        if (ChemistryMath.Sign(entropy) == 0)
+        if (ChemistryMath.Sign(entropy.Value) == 0)
         {
             throw new InvalidOperationException("Without an entropy change the sign of the Gibbs energy does not change.");
         }
 
-        var t = (enthalpy / entropy).Tidy();
+        var t = (enthalpy.Value / entropy.Value).Tidy();
         return ChemistryMath.Sign(t) is 0 or -1
             ? throw new InvalidOperationException("The sign of the Gibbs energy is the same at every temperature.")
-            : t;
+            : new(t);
     }
 }
 
@@ -129,29 +144,29 @@ public static class IdealGas
     private static Expression P(Expression value, string name) => ChemistryMath.Positive(value, name);
 
     /// <summary>$p = nRT/V$.</summary>
-    public static Expression Pressure(Expression moles, Expression temperature, Expression volume) =>
-        (ChemistryMath.NotNegative(moles, nameof(moles)) * R * P(temperature, nameof(temperature)) / P(volume, nameof(volume))).Tidy();
+    public static SiResult<Pressure> Pressure(Si<AmountOfSubstance> moles, Si<Temperature> temperature, Si<Volume> volume) =>
+        new((ChemistryMath.NotNegative(moles.Value, nameof(moles)) * R * P(temperature.Value, nameof(temperature)) / P(volume.Value, nameof(volume))).Tidy());
 
     /// <summary>$V = nRT/p$.</summary>
-    public static Expression Volume(Expression moles, Expression temperature, Expression pressure) =>
-        (ChemistryMath.NotNegative(moles, nameof(moles)) * R * P(temperature, nameof(temperature)) / P(pressure, nameof(pressure))).Tidy();
+    public static SiResult<Volume> Volume(Si<AmountOfSubstance> moles, Si<Temperature> temperature, Si<Pressure> pressure) =>
+        new((ChemistryMath.NotNegative(moles.Value, nameof(moles)) * R * P(temperature.Value, nameof(temperature)) / P(pressure.Value, nameof(pressure))).Tidy());
 
     /// <summary>$n = pV/(RT)$.</summary>
-    public static Expression Moles(Expression pressure, Expression volume, Expression temperature) =>
-        (P(pressure, nameof(pressure)) * P(volume, nameof(volume)) / (R * P(temperature, nameof(temperature)))).Tidy();
+    public static SiResult<AmountOfSubstance> Moles(Si<Pressure> pressure, Si<Volume> volume, Si<Temperature> temperature) =>
+        new((P(pressure.Value, nameof(pressure)) * P(volume.Value, nameof(volume)) / (R * P(temperature.Value, nameof(temperature)))).Tidy());
 
     /// <summary>$T = pV/(nR)$.</summary>
-    public static Expression Temperature(Expression pressure, Expression volume, Expression moles) =>
-        (P(pressure, nameof(pressure)) * P(volume, nameof(volume)) / (P(moles, nameof(moles)) * R)).Tidy();
+    public static SiResult<Temperature> Temperature(Si<Pressure> pressure, Si<Volume> volume, Si<AmountOfSubstance> moles) =>
+        new((P(pressure.Value, nameof(pressure)) * P(volume.Value, nameof(volume)) / (P(moles.Value, nameof(moles)) * R)).Tidy());
 
     /// <summary>Dalton: each partial pressure is the mole fraction times the total pressure.</summary>
-    public static ImmutableArray<Expression> PartialPressures(Expression total, params Expression[] moles)
+    public static ImmutableArray<SiResult<Pressure>> PartialPressures(Si<Pressure> total, params Si<AmountOfSubstance>[] moles)
     {
-        ChemistryMath.NotNegative(total, nameof(total));
+        ChemistryMath.NotNegative(total.Value, nameof(total));
         ArgumentNullException.ThrowIfNull(moles);
         ArgumentOutOfRangeException.ThrowIfZero(moles.Length);
-        var sum = moles.Aggregate((Expression)0, (s, n) => s + ChemistryMath.NotNegative(n, nameof(moles))).Tidy();
+        var sum = moles.Aggregate((Expression)0, (s, n) => s + ChemistryMath.NotNegative(n.Value, nameof(moles))).Tidy();
         ChemistryMath.Positive(sum, nameof(moles));
-        return [.. moles.Select(n => (total * n / sum).Tidy())];
+        return [.. moles.Select(n => new SiResult<Pressure>((total.Value * n.Value / sum).Tidy()))];
     }
 }

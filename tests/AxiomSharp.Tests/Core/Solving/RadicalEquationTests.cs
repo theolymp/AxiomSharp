@@ -78,7 +78,7 @@ public class RadicalEquationTests
         // a square root is never -2 - x^2
         var result = new EquationSolver().Solve(Fn.Sqrt(X + 1) + X * X + 2, "x");
         Assert.Empty(result.Solutions);
-        Assert.Equal("Radical equation", result.Method);
+        Assert.Equal(SolutionMethod.RadicalEquation, result.Method);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class RadicalEquationTests
         var result = new EquationSolver().Solve(Fn.Sqrt(X + 1) - Fn.Sqrt(X) - difference, "x");
         Assert.Empty(result.Solutions);
         Assert.True(result.IsExact);
-        Assert.Equal("Radical equation", result.Method);
+        Assert.Equal(SolutionMethod.RadicalEquation, result.Method);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class RadicalEquationTests
     {
         Assert.True(f.Evaluate(Ctx.With("x", low)) < 0 && f.Evaluate(Ctx.With("x", high)) > 0);
         var result = new EquationSolver().Solve(f, "x");
-        Assert.Equal("Radical equation", result.Method);
+        Assert.Equal(SolutionMethod.RadicalEquation, result.Method);
         Assert.True(result.IsExact);
         var value = Assert.Single(result.Solutions).Evaluate(Ctx);
         Assert.True(low < value && value < high);
@@ -160,7 +160,7 @@ public class RadicalEquationTests
     public void TwoRadicalsWithAParameterAreNotEliminated()
     {
         var result = new EquationSolver().Solve(Fn.Sqrt(X + Expression.Variable("a")) - Fn.Sqrt(X) - 1, "x");
-        Assert.NotEqual("Radical equation", result.Method);
+        Assert.NotEqual(SolutionMethod.RadicalEquation, result.Method);
     }
 
     [Fact]

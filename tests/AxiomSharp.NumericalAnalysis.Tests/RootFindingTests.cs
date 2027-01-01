@@ -349,6 +349,6 @@ public class RootFindingTests
         var async = await RootFinding.BisectionAsync(x => x * x - 2, 1, 2, Tol);
 
         Assert.Equal(sync.Root, async.Root);
-        Assert.Equal("Bisection (Async)", async.Method);
+        Assert.Equal("Bisection (Async)", async.Description);
     }
 }

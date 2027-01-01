@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using System.Collections.Concurrent;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -33,7 +34,13 @@ public static partial class NumericalIntegration
         Rational Value,
         Rational Error,
         int FunctionEvaluations,
-        string Method);
+        QuadratureMethod Method)
+    {
+        /// <summary>The rule as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     private static void Rule(string description, string latex, string rule) =>
         Steps.AddFormula(description, latex, rule: rule);
@@ -99,7 +106,7 @@ public static partial class NumericalIntegration
 
         NumericHelpers.Value("Integral", "T_n", result);
         NumericHelpers.Value("Error estimate", "E", error);
-        return new IntegrationResult(result, error, evaluations, "Trapezoidal");
+        return new IntegrationResult(result, error, evaluations, QuadratureMethod.Trapezoidal);
     }
 
     /// <summary>
@@ -161,7 +168,7 @@ public static partial class NumericalIntegration
 
         NumericHelpers.Value("Integral", "M_n", result);
         NumericHelpers.Value("Error estimate", "E", error);
-        return new IntegrationResult(result, error, evaluations, "Midpoint");
+        return new IntegrationResult(result, error, evaluations, QuadratureMethod.Midpoint);
     }
 
     /// <summary>
@@ -233,7 +240,7 @@ public static partial class NumericalIntegration
 
         NumericHelpers.Value("Integral", "S_n", result);
         NumericHelpers.Value("Error estimate", "E", error);
-        return new IntegrationResult(result, error, evaluations, "Simpson");
+        return new IntegrationResult(result, error, evaluations, QuadratureMethod.Simpson);
     }
 
     /// <summary>
@@ -300,7 +307,7 @@ public static partial class NumericalIntegration
 
         NumericHelpers.Value("Integral", "S^{3/8}_n", result);
         NumericHelpers.Value("Error estimate", "E", error);
-        return new IntegrationResult(result, error, evaluations, "Simpson 3/8");
+        return new IntegrationResult(result, error, evaluations, QuadratureMethod.SimpsonThreeEighths);
     }
 
     /// <summary>
@@ -373,7 +380,7 @@ public static partial class NumericalIntegration
 
             if (i > 0 && diff < tolerance)
             {
-                return new IntegrationResult(R[i, i], diff, evaluations, "Romberg");
+                return new IntegrationResult(R[i, i], diff, evaluations, QuadratureMethod.Romberg);
             }
         }
 
@@ -382,7 +389,7 @@ public static partial class NumericalIntegration
             R[last, last],
             last > 0 ? Rational.Abs(R[last, last] - R[last - 1, last - 1]) : Rational.Abs(R[0, 0]),
             evaluations,
-            "Romberg");
+            QuadratureMethod.Romberg);
     }
 
     // ------------------------------------------------------------------ Gauss-type rules
@@ -471,7 +478,7 @@ public static partial class NumericalIntegration
             sum += weights[i] * function(half * nodes[i] + mid);
         }
 
-        return new IntegrationResult(half * sum, Rational.Zero, nodes.Length, "");
+        return new IntegrationResult(half * sum, Rational.Zero, nodes.Length, QuadratureMethod.None);
     }
 
     /// <summary>
@@ -506,7 +513,7 @@ public static partial class NumericalIntegration
             var (n2, w2) = GaussLegendreRule(n + 1, context);
             var higher = GaussRule(function, a, b, n2, w2);
             NumericHelpers.Value("Integral", "G_n", g.Value);
-            return new IntegrationResult(g.Value, Rational.Abs(higher.Value - g.Value), 2 * n + 1, "Gauss-Legendre");
+            return new IntegrationResult(g.Value, Rational.Abs(higher.Value - g.Value), 2 * n + 1, QuadratureMethod.GaussianQuadrature);
         }
 
         /// <summary>
@@ -533,7 +540,7 @@ public static partial class NumericalIntegration
             var g = GaussRule(function, a, b, gaussNodes, gaussWeights);
             NumericHelpers.Value("Kronrod value", "K", k.Value);
             NumericHelpers.Value("Gauss value", "G", g.Value);
-            return new IntegrationResult(k.Value, Rational.Abs(k.Value - g.Value), 2 * n + 1, "Gauss-Kronrod");
+            return new IntegrationResult(k.Value, Rational.Abs(k.Value - g.Value), 2 * n + 1, QuadratureMethod.GaussKronrod);
         }
 
         /// <summary>Nodes and weights (ascending nodes) of the $(2n+1)$-point Kronrod extension of the $n$-point Gauss-Legendre rule, plus the Gauss rule itself.</summary>
@@ -702,7 +709,7 @@ public static partial class NumericalIntegration
             var fine = ClenshawCurtisSum(function, a, b, n, context);
             var coarse = ClenshawCurtisSum(function, a, b, Math.Max(2, n / 2 - (n / 2) % 2), context);
             NumericHelpers.Value("Integral", "Q_N", fine);
-            return new IntegrationResult(fine, Rational.Abs(fine - coarse), n + 1, "Clenshaw-Curtis");
+            return new IntegrationResult(fine, Rational.Abs(fine - coarse), n + 1, QuadratureMethod.ClenshawCurtis);
         }
 
         private static Rational ClenshawCurtisSum(Func<Rational, Rational> f, Rational a, Rational b, int n, EvaluationContext? context)
@@ -807,7 +814,7 @@ public static partial class NumericalIntegration
         var whole = (b - a) / 6 * (fa + 4 * fmid + fb);
         var result = Helper(a, b, fa, fmid, fb, whole, tolerance, 0);
         NumericHelpers.Value("Integral", "I", result);
-        return new IntegrationResult(result, errorSum, evaluations, "Adaptive");
+        return new IntegrationResult(result, errorSum, evaluations, QuadratureMethod.AdaptiveSimpson);
     }
 
     // ------------------------------------------------------------------ Monte Carlo
@@ -858,7 +865,7 @@ public static partial class NumericalIntegration
             NumericHelpers.Value("Estimate", "I", result);
             NumericHelpers.Value("Standard error", @"\varepsilon", error);
         }
-        return new IntegrationResult(result, error, samples, "Monte Carlo");
+        return new IntegrationResult(result, error, samples, QuadratureMethod.MonteCarlo);
     }
 
     // ------------------------------------------------------------------ Expression overloads

@@ -5,14 +5,19 @@ namespace AxiomSharp.Chemistry;
 /// <summary>A composition that satisfies the law of mass action.</summary>
 /// <param name="Extents">The extent of each reaction, as a change of concentration.</param>
 /// <param name="Concentrations">The concentrations (or partial pressures) at equilibrium.</param>
-public sealed record EquilibriumState(
-    ImmutableArray<Expression> Extents, IReadOnlyDictionary<ChemicalFormula, Expression> Concentrations)
+public sealed partial record EquilibriumState(
+    ImmutableArray<SiResult<Concentration>> Extents, IReadOnlyDictionary<ChemicalFormula, SiResult<Concentration>> Concentrations)
 {
     /// <summary>The extent of a single reaction.</summary>
-    public Expression Extent => Extents.Single();
+    public SiResult<Concentration> Extent => Extents.Single();
+
+    /// <summary>The concentrations, ordered by species.</summary>
+    public override string ToString()
+        => string.Join(", ", Concentrations.Select(c => (Species: c.Key.ToString(), c.Value))
+            .OrderBy(c => c.Species, StringComparer.Ordinal).Select(c => $"[{c.Species}] = {c.Value}"));
 
     /// <summary>The concentration of a species.</summary>
-    public Expression this[ChemicalFormula species] => Concentrations.TryGetValue(species, out var c)
+    public SiResult<Concentration> this[ChemicalFormula species] => Concentrations.TryGetValue(species, out var c)
         ? c
         : throw new ArgumentException($"{species} is not part of the equilibrium or has no concentration.", nameof(species));
 }
@@ -26,7 +31,7 @@ public static class MassAction
     private static bool Counted(ChemicalFormula species) => species.Phase is not (Phase.Solid or Phase.Liquid);
 
     /// <summary>The reaction quotient $Q = \prod c_i^{\nu_i}$.</summary>
-    public static Expression Quotient(this Reaction reaction, params (ChemicalFormula Species, Expression Value)[] values)
+    public static Expression Quotient(this Reaction reaction, params (ChemicalFormula Species, Si<Concentration> Value)[] values)
     {
         ArgumentNullException.ThrowIfNull(reaction);
         ArgumentNullException.ThrowIfNull(values);
@@ -36,7 +41,7 @@ public static class MassAction
         foreach (var (species, nu) in balanced.Signed.Where(s => Counted(s.Species)))
         {
             var c = table.TryGetValue(species, out var value)
-                ? ChemistryMath.NotNegative(value, nameof(values))
+                ? StandardState.Relative(value, nameof(values))
                 : throw new ArgumentException($"The value of {species} is missing.", nameof(values));
             if (nu < 0 && ChemistryMath.Sign(c) == 0)
             {
@@ -55,7 +60,7 @@ public static class MassAction
     /// found exactly for any degree; with letters (taken as positive) up to degree 2.
     /// </summary>
     public static EquilibriumState Equilibrium(
-        this Reaction reaction, Expression constant, params (ChemicalFormula Species, Expression Value)[] start)
+        this Reaction reaction, Expression constant, params (ChemicalFormula Species, Si<Concentration> Value)[] start)
     {
         ArgumentNullException.ThrowIfNull(reaction);
         ArgumentNullException.ThrowIfNull(start);
@@ -90,7 +95,7 @@ public static class MassAction
         var extent = Extent(p, species, initial);
         var result = species.ToDictionary(s => s.Species, s => (initial[s.Species] + s.Nu * extent).Tidy());
         Steps.Add("Extent with all concentrations non-negative", extent, "physical root");
-        return new([extent], result);
+        return new([StandardState.Concentration(extent)], Absolute(result));
     }
 
     private static Expression Extent(
@@ -122,7 +127,7 @@ public static class MassAction
     /// </summary>
     public static EquilibriumState Equilibrium(
         IReadOnlyList<(Reaction Reaction, Expression Constant)> reactions,
-        params (ChemicalFormula Species, Expression Value)[] start)
+        params (ChemicalFormula Species, Si<Concentration> Value)[] start)
     {
         ArgumentNullException.ThrowIfNull(reactions);
         ArgumentNullException.ThrowIfNull(start);
@@ -176,12 +181,15 @@ public static class MassAction
         }
 
         return physical.Count == 1
-            ? new(physical[0].Extents, physical[0].Values)
+            ? new([.. physical[0].Extents.Select(StandardState.Concentration)], Absolute(physical[0].Values))
             : throw new InvalidOperationException($"{physical.Count} compositions have no negative concentration.");
     }
 
+    private static Dictionary<ChemicalFormula, SiResult<Concentration>> Absolute(Dictionary<ChemicalFormula, Expression> relative) =>
+        relative.ToDictionary(p => p.Key, p => StandardState.Concentration(p.Value));
+
     private static Dictionary<ChemicalFormula, Expression> Initial(
-        IEnumerable<ChemicalFormula> species, (ChemicalFormula Species, Expression Value)[] start)
+        IEnumerable<ChemicalFormula> species, (ChemicalFormula Species, Si<Concentration> Value)[] start)
     {
         var initial = species.ToDictionary(s => s, _ => (Expression)0);
         foreach (var (s, value) in start)
@@ -196,7 +204,7 @@ public static class MassAction
                 throw new ArgumentException($"{s} is not part of the reaction.", nameof(start));
             }
 
-            initial[s] = ChemistryMath.NotNegative(value, nameof(start)).Tidy();
+            initial[s] = StandardState.Relative(value, nameof(start));
         }
 
         return initial;

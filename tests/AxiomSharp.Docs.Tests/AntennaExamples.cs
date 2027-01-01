@@ -1,3 +1,4 @@
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Antennas;
 using AxiomSharp.Calculus;
 using AxiomSharp.Circuits;
@@ -112,5 +113,22 @@ public class AntennaExamples
         Assert.Equal("9", ratio!.ToString());
         Assert.Equal(4, steered.Count);
         Assert.True(withDipoles > 4);
+    }
+
+    [Fact]
+    public void LengthsWithUnits()
+    {
+        #region Units
+        // a length with a unit needs the wavelength or the frequency; a plain number stays a multiple of the wavelength
+        var dipole = Antenna.Dipole(75.Centimeters(), wavelength: 1.5.Meters());
+        var same = Antenna.Dipole(new Rational(1, 2));
+        Assert.Equal(same.Size, dipole.Size);
+        var quarter = Antenna.Monopole(50.Centimeters(), frequency: 149896229.Hertz());
+        Assert.Equal(Antenna.QuarterWaveMonopole.Size, quarter.Size);
+
+        var array = LinearArray.Uniform(4, 1.Meters(), wavelength: 2.Meters())
+            .WithPhases(0.Degrees(), 90.Degrees(), 180.Degrees(), 270.Degrees());
+        var broadside = array.Factor(90.Degrees());
+        #endregion
     }
 }

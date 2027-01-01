@@ -5,13 +5,13 @@ namespace AxiomSharp.Calculus;
 /// <param name="Value">The function value at the point.</param>
 /// <param name="Type">Classification by the (bordered) Hesse matrix.</param>
 /// <param name="Multipliers">The Lagrange multipliers $\lambda_j$ (empty without constraints).</param>
-public sealed record StationaryPoint(IReadOnlyList<RealValue> Coordinates, RealValue Value, CriticalPointType Type, IReadOnlyList<RealValue> Multipliers);
+public sealed partial record StationaryPoint(IReadOnlyList<RealValue> Coordinates, RealValue Value, CriticalPointType Type, IReadOnlyList<RealValue> Multipliers);
 
 /// <summary>The stationary points of an extremum problem.</summary>
 /// <param name="Points">The stationary points, sorted lexicographically.</param>
 /// <param name="IsComplete">True if the system $\nabla f = 0$ (or the Lagrange system) was solved completely by elimination;
 /// false if solutions may be missing (a continuum of solutions or equations the elimination cannot handle).</param>
-public sealed record ExtremaResult(IReadOnlyList<StationaryPoint> Points, bool IsComplete);
+public sealed partial record ExtremaResult(IReadOnlyList<StationaryPoint> Points, bool IsComplete);
 
 /// <summary>
 /// Exact local extrema of functions $f(x_1, \dots, x_n)$, without and with equality constraints.

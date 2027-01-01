@@ -46,15 +46,15 @@ public class IntegerCurveTests
     {
         var (x, y) = Unknowns();
         var s = Solver.Solve([(y, x * x)], [x, y]);
-        Assert.Equal(("Parabola", SolutionStatus.Complete), (s.Method, s.Status));
-        Assert.Equal("x = k, y = (k^2)", s.Point.ToString());
+        Assert.Equal((SolutionMethod.Parabola, SolutionStatus.Complete), (s.Method, s.Status));
+        Assert.Equal("x = k, y = k^2", s.Point.ToString());
         Assert.Equal("x = -3, y = 9", s.Point.At(-3).ToString());
         // triangular numbers: the coefficients of k are halves
         var t = Solver.Solve([(2 * y, x * x + x)], [x, y]);
         Assert.Equal("x = 4, y = 10", t.Points.Select(p => p.At(4)).First().ToString());
         var lines = Solver.Solve([(x * x, y * y)], [x, y]);
-        Assert.Equal(("Pair of lines", SolutionStatus.Complete), (lines.Method, lines.Status));
-        Assert.Equal(["x = k, y = (-k)", "x = k, y = k"], lines.Points.Select(p => p.ToString()).Order(StringComparer.Ordinal));
+        Assert.Equal((SolutionMethod.PairOfLines, SolutionStatus.Complete), (lines.Method, lines.Status));
+        Assert.Equal(["x = k, y = -k", "x = k, y = k"], lines.Points.Select(p => p.ToString()).Order(StringComparer.Ordinal));
     }
 
     // a x^2 + b xy + c y^2 + d x + e y + f = 0 with b^2 - 4ac = 0 or a product of lines, against all pairs up to 40

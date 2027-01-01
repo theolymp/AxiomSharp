@@ -224,7 +224,7 @@ public readonly record struct ComplexFieldElement(NumberFieldElement Real, Numbe
 /// <param name="Eigenvectors">The basis at $\theta = \lambda$: exact over $\mathbb{Q}(\sqrt d, i)$ if <paramref name="Exact"/> is set, otherwise
 /// evaluated at the approximation and rounded to <c>context.Digits</c> decimals.</param>
 /// <param name="Projection">$P_\lambda$ at $\theta = \lambda$ (exact or rounded like <paramref name="Eigenvectors"/>).</param>
-public sealed record HermitianEigenvalue(
+public sealed partial record HermitianEigenvalue(
     Expression Value, AlgebraicNumber? Exact, Rational Approximation, Rational ErrorBound, int Multiplicity,
     ImmutableArray<Rational> MinimalPolynomial, NumberField Field,
     ImmutableArray<ImmutableArray<ComplexFieldElement>> FieldProjection,
@@ -242,7 +242,7 @@ public sealed record HermitianEigenvalue(
 /// </summary>
 /// <param name="CharacteristicPolynomial">$\chi(\lambda) = \det(\lambda I - A)$, ascending; its coefficients are rational.</param>
 /// <param name="Eigenvalues">The distinct eigenvalues, ascending.</param>
-public sealed record HermitianSpectralDecomposition(ImmutableArray<Rational> CharacteristicPolynomial, ImmutableArray<HermitianEigenvalue> Eigenvalues)
+public sealed partial record HermitianSpectralDecomposition(ImmutableArray<Rational> CharacteristicPolynomial, ImmutableArray<HermitianEigenvalue> Eigenvalues)
 {
     /// <summary><c>true</c> if all eigenvalues are exact.</summary>
     public bool IsExact => Eigenvalues.All(e => e.IsExact);

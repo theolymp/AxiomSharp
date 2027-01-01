@@ -10,7 +10,7 @@ namespace AxiomSharp.GraphTheory;
 /// <param name="Ears">The ears, or <c>null</c> if the graph is not 2-edge-connected.</param>
 /// <param name="Bridges">The bridges of the graph.</param>
 /// <param name="IsConnected">Whether the graph is connected (the empty graph is not).</param>
-public sealed record EarDecompositionResult<TVertex>(List<List<TVertex>>? Ears, List<Graph<TVertex>.Edge<TVertex>> Bridges, bool IsConnected)
+public sealed partial record EarDecompositionResult<TVertex>(List<List<TVertex>>? Ears, List<Graph<TVertex>.Edge<TVertex>> Bridges, bool IsConnected)
     where TVertex : IEquatable<TVertex>
 {
     /// <summary>Whether the graph is connected and has no bridge.</summary>
@@ -23,7 +23,7 @@ public sealed record EarDecompositionResult<TVertex>(List<List<TVertex>>? Ears, 
 }
 
 /// <summary>A cycle basis of minimum total weight; every cycle is the list of its edges in order.</summary>
-public sealed record CycleBasis<TVertex>(List<List<Graph<TVertex>.Edge<TVertex>>> Cycles, Rational TotalWeight) where TVertex : IEquatable<TVertex>;
+public sealed partial record CycleBasis<TVertex>(List<List<Graph<TVertex>.Edge<TVertex>>> Cycles, Rational TotalWeight) where TVertex : IEquatable<TVertex>;
 
 public static partial class GraphAlgorithms
 {

@@ -24,4 +24,22 @@ public class SolverOptionsExamples
         Assert.Empty(quiet.Steps);
         #endregion
     }
+
+    [Fact]
+    public void WorkLimit()
+    {
+        #region SolverLimit
+        var x = Expression.Variable("x");
+        var equation = x * x - 5 * x + 6;
+        var problem = new Problem().Equation(equation).Find(VariableList.Of(x));
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var solution = problem.Solve(new SolverOptions { WorkLimit = 1_000_000 }, timeout.Token);
+
+        // the limit was not reached: the answer is the same as without it
+        Assert.Null(solution.Limit);
+        Assert.Equal(SolutionStatus.Complete, solution.Status);
+        Assert.Equal(2, solution.Solutions.Length);
+        #endregion
+    }
 }

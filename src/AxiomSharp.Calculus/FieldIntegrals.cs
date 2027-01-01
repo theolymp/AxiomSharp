@@ -10,7 +10,7 @@ namespace AxiomSharp.Calculus;
 /// <param name="Parameter">The parameter $t$.</param>
 /// <param name="Start">Initial parameter value.</param>
 /// <param name="End">Final parameter value.</param>
-public sealed record ParametricCurve(IReadOnlyList<Expression> Point, VariableExpression Parameter, Expression Start, Expression End)
+public sealed partial record ParametricCurve(IReadOnlyList<Expression> Point, VariableExpression Parameter, Expression Start, Expression End)
 {
     /// <summary>The same curve traversed in the opposite direction.</summary>
     public ParametricCurve Reversed() => this with { Start = End, End = Start };
@@ -21,7 +21,7 @@ public sealed record ParametricCurve(IReadOnlyList<Expression> Point, VariableEx
 /// With three components it is a surface in space oriented by the normal $\mathbf r_u\times\mathbf r_v$; with two
 /// components it is a plane region with area element $\det\partial(x,y)/\partial(u,v)\,du\,dv$.
 /// </summary>
-public sealed record ParametricSurface(IReadOnlyList<Expression> Point,
+public sealed partial record ParametricSurface(IReadOnlyList<Expression> Point,
     VariableExpression U, Expression UStart, Expression UEnd,
     VariableExpression V, Expression VStart, Expression VEnd)
 {
@@ -33,7 +33,7 @@ public sealed record ParametricSurface(IReadOnlyList<Expression> Point,
 /// <summary>
 /// A parametrised solid $\mathbf r(u, v, w)$ with $u\in[u_0,u_1]$, $v\in[v_0(u),v_1(u)]$, $w\in[w_0(u,v),w_1(u,v)]$.
 /// </summary>
-public sealed record ParametricSolid(IReadOnlyList<Expression> Point,
+public sealed partial record ParametricSolid(IReadOnlyList<Expression> Point,
     VariableExpression U, Expression UStart, Expression UEnd,
     VariableExpression V, Expression VStart, Expression VEnd,
     VariableExpression W, Expression WStart, Expression WEnd)
@@ -48,11 +48,12 @@ public sealed record ParametricSolid(IReadOnlyList<Expression> Point,
 /// <param name="Exact">The exact value (may contain $\pi$, roots or free symbols), or <c>null</c> if it was computed numerically.</param>
 /// <param name="Value">The numerical value (exact when <paramref name="Exact"/> is rational); <c>null</c> when the exact result
 /// contains free symbols.</param>
-/// <param name="IsExact">True when the value was obtained symbolically.</param>
+/// <param name="IsExact">True when <paramref name="Exact"/> was obtained symbolically and holds no approximate number
+/// (<see cref="ConstantExpression.IsApproximate"/>).</param>
 public sealed record FieldIntegralResult(Expression Integrand, Expression? Exact, Rational? Value, bool IsExact)
 {
     /// <inheritdoc/>
-    public override string ToString() => IsExact ? Exact!.ToString() : $"≈ {Value?.ToDouble()}";
+    public override string ToString() => IsExact || Value is null ? $"{Exact}" : $"≈ {Value.Value.ToDouble()}";
 }
 
 /// <summary>
@@ -425,7 +426,9 @@ public static class FieldIntegrals
                 catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { }
             }
             Steps.Add("Exact value", current);
-            return new FieldIntegralResult(f, current, numeric, true);
+            // simplification may drop the mark of approximate input: put it back
+            bool approximate = Approximation.In(f) || dims.Any(d => Approximation.In(d.Lo) || Approximation.In(d.Hi));
+            return new FieldIntegralResult(f, approximate ? Approximation.Result(current) : current, numeric, !approximate);
         }
 
         int remaining = dims.Length - done;
@@ -522,7 +525,7 @@ public static class FieldIntegrals
             }
         }
         var e = allExact ? CoordinateSystem.Simplify(exact) : null;
-        return new FieldIntegralResult(CoordinateSystem.Simplify(integrand), e, allValues ? value : null, allExact);
+        return new FieldIntegralResult(CoordinateSystem.Simplify(integrand), e, allValues ? value : null, e is not null && !Approximation.In(e));
     }
 
     #endregion

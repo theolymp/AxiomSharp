@@ -272,7 +272,7 @@ public class AlgebraicStructuresExamples
         #endregion
 
         Assert.Equal(a, x);
-        Assert.Equal("(1 / a)", det.ToString());
+        Assert.Equal("1 / a", det.ToString());
         Assert.Single(result.Conditions);
     }
 

@@ -115,7 +115,7 @@ internal static partial class FunctionInversion
             roots.Add(root);
         }
 
-        return new Outcome([.. roots.Distinct()], "Inverse function (trigonometric)", true, [.. steps], roots.Count > 0);
+        return new Outcome([.. roots.Distinct()], SolutionMethod.InverseTrigonometricFunction, true, [.. steps], roots.Count > 0);
 
         Expression Argument(Expression slope, Expression shift) => (slope * Expression.Variable(variable) + shift).Simplify();
     }

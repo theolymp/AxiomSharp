@@ -32,8 +32,10 @@ public sealed partial class ParametricTransferFunction : IEquatable<ParametricTr
         ArgumentNullException.ThrowIfNull(denominator);
         ArgumentNullException.ThrowIfNull(s);
         _s = s.Name;
-        var names = numerator.GetVariables().Concat(denominator.GetVariables()).Where(v => v != _s).Distinct().Order(StringComparer.Ordinal);
-        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [_s, .. names]);
+        SymbolIsolation.RequireDistinctNames([s, numerator, denominator]);
+        var letters = numerator.GetSymbols().Concat(denominator.GetSymbols()).Where(v => v.ToString() != _s).Distinct()
+            .OrderBy(v => v.ToString(), StringComparer.Ordinal).Select(v => new VariableExpression(v));
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, VariableList.Of([s, .. letters]));
         var n = ring.TryFromExpression(numerator) ?? throw new ArgumentException("The numerator is not a polynomial.", nameof(numerator));
         var d = ring.TryFromExpression(denominator) ?? throw new ArgumentException("The denominator is not a polynomial.", nameof(denominator));
         if (d.IsZero)

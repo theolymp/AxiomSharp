@@ -124,11 +124,42 @@ public sealed class Problem
     /// the solutions, status, discarded points, requirements and warnings are the same as with the default options;
     /// only <see cref="ProblemSolution.Steps"/> stays empty and the worked steps are not built.
     /// </summary>
-    public ProblemSolution Solve(SolverOptions options)
+    public ProblemSolution Solve(SolverOptions options) => Solve(options, CancellationToken.None);
+
+    /// <summary>Solves the problem; <paramref name="cancellationToken"/> stops the search.</summary>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    public ProblemSolution Solve(CancellationToken cancellationToken) => Solve(SolverOptions.Default, cancellationToken);
+
+    /// <summary>
+    /// Solves the problem with the given <see cref="SolverOptions"/> and stops when <paramref name="cancellationToken"/> is
+    /// cancelled. A <see cref="SolverOptions.WorkLimit"/> that is reached is not an error: the result has
+    /// <see cref="ProblemSolution.Limit"/> and is not complete. Methods registered from outside and custom optimizers are
+    /// not interrupted while they run.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The work limit is not positive.</exception>
+    public ProblemSolution Solve(SolverOptions options, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        var budget = WorkBudget.For(options, cancellationToken);
         Check?.Invoke(_equations, [.. _guards.Select(g => g.Condition)], _objective?.Function);
-        return SolveUnchecked(options.RecordSteps);
+        // without a budget of its own a solve inside another one keeps counting against the outer one
+        if (budget is null)
+        {
+            return SolveUnchecked(options.RecordSteps);
+        }
+
+        ProblemSolution? solution = null;
+        WorkBudget.Run(budget, () => solution = SolveUnchecked(options.RecordSteps));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (budget.Reached is not { } reached)
+        {
+            return solution!;
+        }
+
+        // a handler may have swallowed the exception: an exhausted search is never complete
+        solution ??= new ProblemSolution(this, _unknowns,
+            new EquationSolver.SolutionResult([], SolutionMethod.None, false, []), [], SolutionStatus.Unknown);
+        return solution with { Status = solution.Points.IsEmpty ? SolutionStatus.Unknown : SolutionStatus.Partial, Limit = reached };
     }
 
     /// <summary>A check before solving that throws for a meaningless problem: set by the units module once a variable carries a unit.</summary>
@@ -272,7 +303,7 @@ public sealed class Problem
         var first = new EquationSolver().Solve(_equations[0], unknown);
         var status = SystemDispatch.IsDecided(_equations[0], unknown.Name) ? SolutionStatus.Complete
             : first.Solutions.IsEmpty && first.Discarded.IsEmpty ? SolutionStatus.Unknown : SolutionStatus.Partial;
-        if (first.Method == "Identity")
+        if (first.Method == SolutionMethod.Identity)
         {
             // 0 = 0 says nothing: the other equations decide, or every value is a solution
             var rest = new Problem();
@@ -304,7 +335,7 @@ public sealed class Problem
             var numeric = SystemDispatch.Numerically(_equations, [unknown]);
             if (!numeric.IsEmpty)
             {
-                return Filter(VariableList.Of(unknown), new(numeric, SolutionStatus.Partial, "Newton's method"));
+                return Filter(VariableList.Of(unknown), new(numeric, SolutionStatus.Partial, SolutionMethod.NewtonIteration));
             }
         }
 
@@ -394,7 +425,7 @@ public sealed class Problem
 
         return Filter(VariableList.Of(unknown), new(
             [.. found.Roots.Select(r => new SolutionPoint([unknown], [Known(r)], r.Exact is not null || known.Contains(Known(r))))],
-            found.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, "Interval Newton method"));
+            found.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, SolutionMethod.IntervalNewton));
 
         // the closed form of another method, if there is one for this root
         Expression Known(RealRoot root) => root.Exact ?? known.FirstOrDefault(k => k.GetVariables().IsEmpty && SystemDispatch.IsReal(k, _equations[0])
@@ -647,6 +678,7 @@ public sealed class Problem
         var single = unknowns.Count == 1;
         var result = new EquationSolver.SolutionResult(single ? [.. kept.Select(p => p.Values[0])] : [], outcome.Method, exact, [])
         {
+            Description = outcome.Description ?? outcome.Method.Describe(),
             Requirements = [.. requirements],
             Warnings = [.. warnings],
             Discarded = single ? [.. discarded.Select(d => new EquationSolver.DiscardedSolution(d.Point.Values[0], d.Reason))] : [],
@@ -684,7 +716,7 @@ public sealed class Problem
         return (isExact || !domain.IsInteger) && domain.Range.Contains(value.Evaluate(40));
     }
 
-    private (OptimizationOutcome Outcome, string Name)? Minimum(VariableList unknowns, Expression objective)
+    private (OptimizationOutcome Outcome, IProblemOptimizer Method)? Minimum(VariableList unknowns, Expression objective)
     {
         var conditions = Required(unknowns);
         var known = unknowns.Symbols.ToHashSet();
@@ -697,7 +729,7 @@ public sealed class Problem
         {
             if (SystemDispatch.Attempt(() => method.TryMinimize(objective, _equations, conditions, unknowns)) is { } outcome)
             {
-                return (outcome, method.Name);
+                return (outcome, method);
             }
         }
 
@@ -707,9 +739,9 @@ public sealed class Problem
     private ProblemSolution Optimize(VariableList unknowns, Expression function, bool isMaximum)
     {
         Steps.Add(isMaximum ? "Maximise; equivalently minimise the negative" : "Minimise", function, "objective");
-        if (Minimum(unknowns, isMaximum ? -function : function) is not var (outcome, name))
+        if (Minimum(unknowns, isMaximum ? -function : function) is not var (outcome, method))
         {
-            return new ProblemSolution(this, unknowns, new([], "No method found a solution", false, []), [], SolutionStatus.Unknown);
+            return new ProblemSolution(this, unknowns, new([], SolutionMethod.None, false, []), [], SolutionStatus.Unknown);
         }
 
         Expression? value = null;
@@ -728,7 +760,7 @@ public sealed class Problem
             OptimumKind.Unbounded => "The objective is unbounded",
             _ => "No point satisfies the equations and conditions",
         }, value, "result");
-        var result = new EquationSolver.SolutionResult(unknowns.Count == 1 ? [.. outcome.Points.Select(p => p.Values[0])] : [], name, outcome.Points.All(p => p.IsExact), []);
+        var result = new EquationSolver.SolutionResult(unknowns.Count == 1 ? [.. outcome.Points.Select(p => p.Values[0])] : [], method.Method, outcome.Points.All(p => p.IsExact), []) { Description = method.Name };
         return new ProblemSolution(this, unknowns, result, outcome.Points, SolutionStatus.Complete) { Optimum = outcome.Kind, Value = value };
     }
 
@@ -754,29 +786,29 @@ public sealed class Problem
                 }
 
                 Steps.Add($"Solution set: {set}");
-                return new ProblemSolution(this, unknowns, new([], r.Method, r.IsExact, r.Steps), [], r.IsExact ? SolutionStatus.Complete : SolutionStatus.Partial) { Set = set };
+                return new ProblemSolution(this, unknowns, new([], SolutionMethod.InequalitySolver, r.IsExact, r.Steps) { Description = r.Description }, [], r.IsExact ? SolutionStatus.Complete : SolutionStatus.Partial) { Set = set };
             }
             catch (NotSupportedException) { }
         }
-        if (unknowns.Count > 1 && Minimum(unknowns, Expression.Constant(0)) is var (found, name))
+        if (unknowns.Count > 1 && Minimum(unknowns, Expression.Constant(0)) is var (found, method))
         {
             // any objective will do: a constant one asks for one allowed point
             if (!found.HasAllPoints && found.Points.Length > 0 && unknowns.Count <= MaxDecisions && unknowns.All(x => x.Domain.Equals(Domain.Binary)))
             {
-                return AllDecisions(unknowns, found.Points[0], name);
+                return AllDecisions(unknowns, found.Points[0], method);
             }
 
             Steps.Add(found.Points.IsEmpty ? "No point satisfies all conditions" : found.HasAllPoints ? $"The conditions hold at {found.Points.Length} point(s) only"
                 : $"The conditions hold for example at {found.Points[0]}", rule: "feasibility");
-            return new ProblemSolution(this, unknowns, new([], name, true, []), found.Points, found.Points.IsEmpty || found.HasAllPoints ? SolutionStatus.Complete : SolutionStatus.Partial);
+            return new ProblemSolution(this, unknowns, new([], method.Method, true, []) { Description = method.Name }, found.Points, found.Points.IsEmpty || found.HasAllPoints ? SolutionStatus.Complete : SolutionStatus.Partial);
         }
-        return new ProblemSolution(this, unknowns, new([], "No method found a solution", false, []), [], SolutionStatus.Unknown);
+        return new ProblemSolution(this, unknowns, new([], SolutionMethod.None, false, []), [], SolutionStatus.Unknown);
     }
 
     private const int MaxDecisions = 12, MaxPoints = 64;
 
     // yes-or-no unknowns only: exclude each solution and search again
-    private ProblemSolution AllDecisions(VariableList unknowns, SolutionPoint first, string name)
+    private ProblemSolution AllDecisions(VariableList unknowns, SolutionPoint first, IProblemOptimizer method)
     {
         var rest = new Problem();
         rest._equations.AddRange(_equations);
@@ -809,7 +841,7 @@ public sealed class Problem
             Steps.Add("Without these solutions the conditions contradict each other, so there are no others", rule: "completeness");
         }
 
-        return new ProblemSolution(this, unknowns, new([], name, true, []), [.. points.OrderByDescending(p => string.Concat(p.Values), StringComparer.Ordinal)], status);
+        return new ProblemSolution(this, unknowns, new([], method.Method, true, []) { Description = method.Name }, [.. points.OrderByDescending(p => string.Concat(p.Values.Select(v => ExpressionText.Key(v))), StringComparer.Ordinal)], status);
     }
 }
 
@@ -825,6 +857,9 @@ public sealed record ProblemSolution(Problem Problem, VariableList Unknowns, Equ
     /// <summary>The worked solution.</summary>
     public Derivation Steps { get; init; } = new();
 
+    /// <summary>The work limit that stopped the search; <c>null</c> if the search ran to its end.</summary>
+    public SearchLimit? Limit { get; init; }
+
     /// <summary>The solution set of a problem with conditions but no equation (one unknown); otherwise <c>null</c>.</summary>
     public IntervalSet? Set { get; init; }
 
@@ -839,8 +874,11 @@ public sealed record ProblemSolution(Problem Problem, VariableList Unknowns, Equ
     public ImmutableArray<Expression> Solutions => Unknowns.Count == 1 ? Result.Solutions
         : throw new InvalidOperationException("The problem has several unknowns: use Points.");
 
-    /// <summary>The name of the method that found the solutions.</summary>
-    public string Method => Result.Method;
+    /// <summary>The method that found the solutions; <see cref="SolutionMethod.None"/> if none did.</summary>
+    public SolutionMethod Method => Result.Method;
+
+    /// <summary>The method as readable text, for example the name of a registered method.</summary>
+    public string Description => Result.Description;
 
     /// <summary><c>false</c> if a solution is a numerical approximation.</summary>
     public bool IsExact => Result.IsExact;
@@ -876,5 +914,5 @@ public sealed record ProblemSolution(Problem Problem, VariableList Unknowns, Equ
             : Optimum is OptimumKind.NotAttained ? $"not attained, bound {Value}"
             : Optimum is OptimumKind.Unbounded ? "unbounded"
             : Points.Length > 0 ? string.Join("; ", Points) + (Status == SolutionStatus.Partial ? " (others may exist)" : "")
-            : HasNoSolution ? "no solution" : "no solution found";
+            : HasNoSolution ? "no solution" : Limit is { } limit ? $"unknown ({limit})" : "no solution found";
 }

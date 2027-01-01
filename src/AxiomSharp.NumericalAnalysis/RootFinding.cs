@@ -40,7 +40,13 @@ public static partial class RootFinding
         Rational FunctionValue,
         int Iterations,
         bool Converged,
-        string Method);
+        RootFindingMethod Method)
+    {
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     private static void StepIteration(int k, Rational x, Rational fx, string criterion, bool done, string xSymbol = "x")
     {
@@ -75,10 +81,10 @@ public static partial class RootFinding
         Rational b,
         Rational tolerance = default,
         int maxIterations = 100) =>
-        BisectionCore(function, a, b, tolerance, maxIterations, CancellationToken.None, "Bisection");
+        BisectionCore(function, a, b, tolerance, maxIterations, CancellationToken.None, RootFindingMethod.Bisection);
 
     private static RootResult BisectionCore(Func<Rational, Rational> function, Rational a, Rational b,
-        Rational tolerance, int maxIterations, CancellationToken ct, string name)
+        Rational tolerance, int maxIterations, CancellationToken ct, RootFindingMethod name)
     {
         tolerance = NumericHelpers.Tol(tolerance);
         var fa = function(a);
@@ -159,7 +165,7 @@ public static partial class RootFinding
         Rational tolerance = default,
         int maxIterations = 100,
         CancellationToken cancellationToken = default) =>
-        Task.Run(() => BisectionCore(function, a, b, tolerance, maxIterations, cancellationToken, "Bisection (Async)"), cancellationToken);
+        Task.Run(() => BisectionCore(function, a, b, tolerance, maxIterations, cancellationToken, RootFindingMethod.Bisection) with { Description = "Bisection (Async)" }, cancellationToken);
 
     // ------------------------------------------------------------------ Newton
 
@@ -176,10 +182,10 @@ public static partial class RootFinding
         Rational initialGuess,
         Rational tolerance = default,
         int maxIterations = 100) =>
-        NewtonCore(function, derivative, initialGuess, tolerance, maxIterations, 0, CancellationToken.None, "Newton-Raphson");
+        NewtonCore(function, derivative, initialGuess, tolerance, maxIterations, 0, CancellationToken.None, RootFindingMethod.NewtonRaphson);
 
     private static RootResult NewtonCore(Func<Rational, Rational> function, Func<Rational, Rational> derivative,
-        Rational initialGuess, Rational tolerance, int maxIterations, int bits, CancellationToken ct, string name)
+        Rational initialGuess, Rational tolerance, int maxIterations, int bits, CancellationToken ct, RootFindingMethod name)
     {
         tolerance = NumericHelpers.Tol(tolerance);
         if (Steps.IsRecording)
@@ -247,7 +253,7 @@ public static partial class RootFinding
         Rational tolerance = default,
         int maxIterations = 100,
         CancellationToken cancellationToken = default) =>
-        Task.Run(() => NewtonCore(function, derivative, initialGuess, tolerance, maxIterations, 0, cancellationToken, "Newton-Raphson (Async)"), cancellationToken);
+        Task.Run(() => NewtonCore(function, derivative, initialGuess, tolerance, maxIterations, 0, cancellationToken, RootFindingMethod.NewtonRaphson) with { Description = "Newton-Raphson (Async)" }, cancellationToken);
 
     // ------------------------------------------------------------------ secant
 
@@ -285,7 +291,7 @@ public static partial class RootFinding
             if (f1 == f0)
             {
                 Steps.Add("The two function values coincide: the secant is horizontal, the method cannot continue");
-                return new RootResult(x1, f1, iterations, false, "Secant");
+                return new RootResult(x1, f1, iterations, false, RootFindingMethod.Secant);
             }
 
             var x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
@@ -307,7 +313,7 @@ public static partial class RootFinding
         }
 
         bool converged = Rational.Abs(f1) < tolerance || stepSmall;
-        return new RootResult(x1, f1, iterations, converged, "Secant");
+        return new RootResult(x1, f1, iterations, converged, RootFindingMethod.Secant);
     }
 
     // ------------------------------------------------------------------ regula falsi
@@ -345,12 +351,12 @@ public static partial class RootFinding
 
         if (fa.IsZero)
         {
-            return new RootResult(a, fa, 0, true, "Regula Falsi");
+            return new RootResult(a, fa, 0, true, RootFindingMethod.RegulaFalsi);
         }
 
         if (fb.IsZero)
         {
-            return new RootResult(b, fb, 0, true, "Regula Falsi");
+            return new RootResult(b, fb, 0, true, RootFindingMethod.RegulaFalsi);
         }
 
         int iterations = 0;
@@ -380,7 +386,7 @@ public static partial class RootFinding
         }
 
         bool converged = Rational.Abs(fc) < tolerance;
-        return new RootResult(c, fc, iterations, converged, "Regula Falsi");
+        return new RootResult(c, fc, iterations, converged, RootFindingMethod.RegulaFalsi);
     }
 
     // ------------------------------------------------------------------ fixed point
@@ -437,7 +443,7 @@ public static partial class RootFinding
 
         var error = Rational.Abs(x - g(x));
         bool converged = error < tolerance;
-        return new RootResult(x, error, iterations, converged, "Fixed-Point");
+        return new RootResult(x, error, iterations, converged, RootFindingMethod.FixedPoint);
     }
 
     // ------------------------------------------------------------------ Müller
@@ -478,14 +484,14 @@ public static partial class RootFinding
         {
             if (f2.IsZero)
             {
-                return new RootResult(x2, f2, iterations, true, "Müller");
+                return new RootResult(x2, f2, iterations, true, RootFindingMethod.Muller);
             }
 
             var h1 = x1 - x0;
             var h2 = x2 - x1;
             if (h1.IsZero || h2.IsZero)
             {
-                return new RootResult(x2, f2, iterations, false, "Müller");
+                return new RootResult(x2, f2, iterations, false, RootFindingMethod.Muller);
             }
 
             var d1 = (f1 - f0) / h1;
@@ -498,14 +504,14 @@ public static partial class RootFinding
             if (discriminant < Rational.Zero)
             {
                 Steps.Add("The parabola has no real zero (negative discriminant): complex roots are not supported");
-                return new RootResult(x2, f2, iterations, false, "Müller");
+                return new RootResult(x2, f2, iterations, false, RootFindingMethod.Muller);
             }
 
             var sqrtDisc = RationalMath.Sqrt(discriminant, digits);
             var denominator = b >= Rational.Zero ? b + sqrtDisc : b - sqrtDisc;
             if (denominator.IsZero)
             {
-                return new RootResult(x2, f2, iterations, false, "Müller");
+                return new RootResult(x2, f2, iterations, false, RootFindingMethod.Muller);
             }
 
             var x3 = NumericHelpers.Limit(x2 - new Rational(2) * f2 / denominator, bits);
@@ -519,7 +525,7 @@ public static partial class RootFinding
 
             if (step < tolerance && IsRootAfterSmallStep(function, x3, f3, tolerance))
             {
-                return new RootResult(x3, f3, iterations, true, "Müller");
+                return new RootResult(x3, f3, iterations, true, RootFindingMethod.Muller);
             }
 
             x0 = x1; f0 = f1;
@@ -527,7 +533,7 @@ public static partial class RootFinding
             x2 = x3; f2 = f3;
         }
 
-        return new RootResult(x2, f2, iterations, false, "Müller");
+        return new RootResult(x2, f2, iterations, false, RootFindingMethod.Muller);
     }
 
     // A short step alone does not show a root: a secant or parabola through a huge function value is so steep that the step
@@ -570,10 +576,10 @@ public static partial class RootFinding
         Rational tolerance = default,
         int maxIterations = 100,
         EvaluationContext? context = null) =>
-        BrentCore(function, a, b, tolerance, maxIterations, NumericHelpers.Bits(context), CancellationToken.None, "Brent");
+        BrentCore(function, a, b, tolerance, maxIterations, NumericHelpers.Bits(context), CancellationToken.None, RootFindingMethod.Brent);
 
     private static RootResult BrentCore(Func<Rational, Rational> function, Rational a, Rational b,
-        Rational tolerance, int maxIterations, int bits, CancellationToken ct, string name)
+        Rational tolerance, int maxIterations, int bits, CancellationToken ct, RootFindingMethod name)
     {
         tolerance = NumericHelpers.Tol(tolerance);
         var fa = function(a);
@@ -690,7 +696,7 @@ public static partial class RootFinding
         Rational tolerance = default,
         int maxIterations = 100,
         CancellationToken cancellationToken = default) =>
-        Task.Run(() => BrentCore(function, a, b, tolerance, maxIterations, NumericHelpers.Bits(null), cancellationToken, "Brent (Async)"), cancellationToken);
+        Task.Run(() => BrentCore(function, a, b, tolerance, maxIterations, NumericHelpers.Bits(null), cancellationToken, RootFindingMethod.Brent) with { Description = "Brent (Async)" }, cancellationToken);
 
     // ------------------------------------------------------------------ Ridders
 
@@ -728,12 +734,12 @@ public static partial class RootFinding
 
         if (fl.IsZero)
         {
-            return new RootResult(xl, fl, 0, true, "Ridders");
+            return new RootResult(xl, fl, 0, true, RootFindingMethod.Ridders);
         }
 
         if (fh.IsZero)
         {
-            return new RootResult(xh, fh, 0, true, "Ridders");
+            return new RootResult(xh, fh, 0, true, RootFindingMethod.Ridders);
         }
 
         Rational? ans = null;
@@ -745,7 +751,7 @@ public static partial class RootFinding
             var s = RationalMath.Sqrt(fm * fm - fl * fh, digits);
             if (s.IsZero)
             {
-                return new RootResult(ans ?? xm, ans is null ? fm : fans, k - 1, ans is not null, "Ridders");
+                return new RootResult(ans ?? xm, ans is null ? fm : fans, k - 1, ans is not null, RootFindingMethod.Ridders);
             }
 
             var xnew = NumericHelpers.Limit(xm + (xm - xl) * ((fl >= fh ? Rational.One : Rational.NegativeOne) * fm / s), bits);
@@ -755,7 +761,7 @@ public static partial class RootFinding
             StepIteration(k, xnew, fnew, Less("|f(x)|", Rational.Abs(fnew), tolerance), done);
             if (done)
             {
-                return new RootResult(xnew, fnew, k, true, "Ridders");
+                return new RootResult(xnew, fnew, k, true, RootFindingMethod.Ridders);
             }
 
             if ((fm > Rational.Zero) != (fnew > Rational.Zero)) { xl = xm; fl = fm; xh = xnew; fh = fnew; }
@@ -764,10 +770,10 @@ public static partial class RootFinding
 
             if (Rational.Abs(xh - xl) <= tolerance)
             {
-                return new RootResult(xnew, fnew, k, true, "Ridders");
+                return new RootResult(xnew, fnew, k, true, RootFindingMethod.Ridders);
             }
         }
-        return new RootResult(ans ?? xl, fans, maxIterations, false, "Ridders");
+        return new RootResult(ans ?? xl, fans, maxIterations, false, RootFindingMethod.Ridders);
     }
 
     // ------------------------------------------------------------------ all roots in an interval
@@ -805,7 +811,7 @@ public static partial class RootFinding
         if (fPrev.IsZero)
         {
             Steps.Add($"$f({NumericHelpers.Fmt(a)}) = 0$: exact root");
-            roots.Add(new RootResult(a, fPrev, 0, true, "Scan"));
+            roots.Add(new RootResult(a, fPrev, 0, true, RootFindingMethod.Scan));
         }
         for (int i = 1; i <= subintervals; i++)
         {
@@ -814,7 +820,7 @@ public static partial class RootFinding
             if (fx.IsZero)
             {
                 Steps.Add($"$f({NumericHelpers.Fmt(x)}) = 0$: exact root");
-                roots.Add(new RootResult(x, fx, 0, true, "Scan"));
+                roots.Add(new RootResult(x, fx, 0, true, RootFindingMethod.Scan));
             }
             else if (!fPrev.IsZero && (fPrev > Rational.Zero) != (fx > Rational.Zero))
             {

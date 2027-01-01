@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -26,7 +27,14 @@ public sealed class FdnReverb<T> : AudioEffect<T>
     private readonly double[] _v;
     private Rational _t60;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public FdnReverb(SamplingRate sampleRate, DurationValue seconds, ReadOnlySpan<int> delays = default)
+        : this(sampleRate.Hertz, seconds.Seconds, delays)
+    {
+    }
+
     /// <summary>A reverberator with decay time <paramref name="seconds"/>; default delays are 8 primes scaled to the rate.</summary>
+    [OverloadResolutionPriority(1)]   // plain numbers and default mean this one
     public FdnReverb(Rational sampleRate, Rational seconds, ReadOnlySpan<int> delays = default)
         : base(sampleRate, 1, 1)
     {

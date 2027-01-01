@@ -83,7 +83,7 @@ public partial class EquationSolver
             Steps.Add($"Discard {variable} = {root}: the argument {u} of the logarithm is not positive", root, rule: "domain check");
         }
 
-        return new SolutionResult([.. kept], "Equal logarithms", outcome.IsExact, [.. steps, .. outcome.Steps]);
+        return new SolutionResult([.. kept], SolutionMethod.EqualLogarithms, outcome.IsExact, [.. steps, .. outcome.Steps]);
     }
 
     private static SolutionResult? EqualExponentials((Rational? Base, Expression Exponent) left, (Rational? Base, Expression Exponent) right,
@@ -99,7 +99,7 @@ public partial class EquationSolver
         {
             const string positive = "Exponentials are positive, so their sum cannot vanish";
             Steps.Add(positive, rule: "range");
-            return new SolutionResult([], "Equal exponentials", true, [positive]);
+            return new SolutionResult([], SolutionMethod.EqualExponentials, true, [positive]);
         }
 
         var ratio = Rational.Abs(c1 / c2);
@@ -147,7 +147,7 @@ public partial class EquationSolver
         var text = $"{step}: {equation} = 0";
         if (degrees.Max() == 0)
         {
-            return new SolutionResult([], "Equal exponentials", true, [text, "No solution"]);
+            return new SolutionResult([], SolutionMethod.EqualExponentials, true, [text, "No solution"]);
         }
 
         // with logarithms as coefficients the discriminant may be negative although the formula looks real
@@ -156,7 +156,7 @@ public partial class EquationSolver
             return null;
         }
 
-        return new SolutionResult([.. outcome.Roots], "Equal exponentials", outcome.IsExact,
+        return new SolutionResult([.. outcome.Roots], SolutionMethod.EqualExponentials, outcome.IsExact,
             [text, .. outcome.Steps, .. outcome.Roots.Any() ? Array.Empty<string>() : ["No real solution"]]);
     }
 }

@@ -9,7 +9,7 @@ namespace AxiomSharp.LinearAlgebra;
 /// <param name="Values">The eigenvalues with multiplicity, by real part, then by imaginary part.</param>
 /// <param name="Vectors">The eigenvectors as columns of length 1, in the order of the values. A defective matrix has fewer independent eigenvectors than
 /// columns: the columns of a multiple eigenvalue then agree up to rounding and sign.</param>
-public sealed record NumericalEigenSystem(ImmutableArray<Complex> Values, Matrix<Complex> Vectors)
+public sealed partial record NumericalEigenSystem(ImmutableArray<Complex> Values, Matrix<Complex> Vectors)
 {
     /// <summary>The largest absolute value of an eigenvalue, $\rho(A)$.</summary>
     public double SpectralRadius => Values.IsEmpty ? 0 : Values.Max(Complex.Abs);

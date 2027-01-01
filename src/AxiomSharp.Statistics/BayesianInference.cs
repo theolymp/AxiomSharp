@@ -21,9 +21,19 @@ public static class BayesianInference
         Rational PosteriorVariance,
         Rational CredibleIntervalLower,
         Rational CredibleIntervalUpper,
-        string PriorType,
-        string LikelihoodType
-    );
+        ConjugateFamily PriorType,
+        ConjugateFamily LikelihoodType
+    )
+    {
+        /// <summary>The prior with its parameters as readable text.</summary>
+        public string PriorDescription { get => _prior ?? PriorType.ToString(); init => _prior = value; }
+
+        /// <summary>The likelihood with its parameters as readable text.</summary>
+        public string LikelihoodDescription { get => _likelihood ?? LikelihoodType.ToString(); init => _likelihood = value; }
+
+        private readonly string? _prior;
+        private readonly string? _likelihood;
+    }
 
     /// <summary>
     /// Beta-Binomial conjugate prior analysis
@@ -81,9 +91,10 @@ public static class BayesianInference
             posteriorVariance,
             lowerBound,
             upperBound,
-            $"Beta({priorAlpha}, {priorBeta})",
-            $"Binomial({trials}, p)"
-        );
+            ConjugateFamily.Beta,
+            ConjugateFamily.Binomial
+        )
+        { PriorDescription = $"Beta({priorAlpha}, {priorBeta})", LikelihoodDescription = $"Binomial({trials}, p)" };
     }
 
     /// <summary>
@@ -143,9 +154,10 @@ public static class BayesianInference
             posteriorVariance,
             lowerBound,
             upperBound,
-            $"Gamma({priorShape}, {priorRate})",
-            "Poisson(λ)"
-        );
+            ConjugateFamily.Gamma,
+            ConjugateFamily.Poisson
+        )
+        { PriorDescription = $"Gamma({priorShape}, {priorRate})", LikelihoodDescription = "Poisson(λ)" };
     }
 
     /// <summary>
@@ -205,9 +217,10 @@ public static class BayesianInference
             posteriorVariance,
             lowerBound,
             upperBound,
-            $"N({priorMean}, {priorVariance})",
-            $"N(μ, {knownVariance})"
-        );
+            ConjugateFamily.Normal,
+            ConjugateFamily.Normal
+        )
+        { PriorDescription = $"N({priorMean}, {priorVariance})", LikelihoodDescription = $"N(μ, {knownVariance})" };
     }
 
     /// <summary>

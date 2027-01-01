@@ -486,7 +486,8 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
                 text = c?.ToString() ?? "";
                 break;
         }
-        compound = text.Contains(' ') || text.Contains('/');
+        // an expression such as a^2 needs brackets before the power of the variable, too
+        compound = text.Contains(' ') || text.Contains('/') || (c is Expressions.Expression && text.Contains('^'));
         return text;
     }
 

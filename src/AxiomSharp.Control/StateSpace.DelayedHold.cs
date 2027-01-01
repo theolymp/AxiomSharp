@@ -25,6 +25,10 @@ public sealed record DelayedZeroOrderHold(
 
 public sealed partial class StateSpace
 {
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DelayedZeroOrderHold ZeroOrderHoldSymbolic(DurationValue sampleTime, DurationValue delay) =>
+        ZeroOrderHoldSymbolic(sampleTime.Seconds, delay.Seconds);
+
     /// <summary>
     /// The exact zero-order hold with all inputs delayed by <paramref name="delay"/> in continuous time, a multiple of the sample time or not,
     /// with the same symbolic entries as <see cref="ZeroOrderHoldSymbolic(Rational)"/>. The output is sampled at $kT_s$.

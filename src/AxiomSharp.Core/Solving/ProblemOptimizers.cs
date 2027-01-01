@@ -25,7 +25,7 @@ public enum OptimumKind
 /// <param name="Kind">How the search ended.</param>
 /// <param name="Points">Global minimisers (at least one if attained, not necessarily all).</param>
 /// <param name="Value">The minimum, or the bound that is not attained.</param>
-public sealed record OptimizationOutcome(OptimumKind Kind, ImmutableArray<SolutionPoint> Points, Expression? Value)
+public sealed partial record OptimizationOutcome(OptimumKind Kind, ImmutableArray<SolutionPoint> Points, Expression? Value)
 {
     /// <summary><c>true</c> if <see cref="Points"/> is proven to contain all points with this value.</summary>
     public bool HasAllPoints { get; init; }
@@ -34,8 +34,11 @@ public sealed record OptimizationOutcome(OptimumKind Kind, ImmutableArray<Soluti
 /// <summary>A method for global minima that <see cref="Problem.Minimize"/> can use; announced with <see cref="SystemSolvers.Register(IProblemOptimizer)"/>.</summary>
 public interface IProblemOptimizer
 {
-    /// <summary>The name shown as <see cref="ProblemSolution.Method"/>.</summary>
+    /// <summary>The name shown as <see cref="ProblemSolution.Description"/>.</summary>
     string Name { get; }
+
+    /// <summary>The method reported as <see cref="ProblemSolution.Method"/>; <see cref="SolutionMethod.Registered"/> for a method of another assembly.</summary>
+    SolutionMethod Method => SolutionMethod.Registered;
 
     /// <summary>
     /// Minimises the objective under $f_i = 0$, the conditions and the domains of the unknowns, or returns <c>null</c> if the method
@@ -51,7 +54,9 @@ public interface IProblemOptimizer
 /// </summary>
 internal sealed class OneVariableOptimizer : IProblemOptimizer
 {
-    public string Name => "Stationary points and end points";
+    public string Name => Method.Describe();
+
+    public SolutionMethod Method => SolutionMethod.StationaryPoints;
 
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)
@@ -114,7 +119,7 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
                 return null;
             }
 
-            allowed = allowed.Intersect(s.Solve(t).Solution);
+            allowed = allowed.Intersect(s.Solve(t).FiniteSolution);
         }
 
         // before any simplification: x^2/x has a hole at 0

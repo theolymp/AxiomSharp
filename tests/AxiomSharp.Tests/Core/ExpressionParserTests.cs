@@ -56,7 +56,7 @@ public class ExpressionParserTests
     [Fact]
     public void Natural_exponential_and_logarithm_of_e()
     {
-        Assert.Equal("ln(e(1))", Parse("ln e").ToString());
+        Assert.Equal("ln(e)", Parse("ln e").ToString());
         Assert.Equal("1", Parse("ln e").Simplify().ToString());
         Assert.Equal(Exp(x).ToString(), Parse("e^x").ToString());
     }

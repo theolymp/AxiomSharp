@@ -26,6 +26,23 @@ namespace AxiomSharp.Units.Core;
 /// <param name="Unit">The unit.</param>
 public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConvertible, IComparable<Quantity>, IMathFormattable
 {
+    /// <summary>The decimals <see cref="Value"/> was computed to if it is only an approximation, otherwise 0. Arithmetic and unit
+    /// conversion keep it; equality compares value and unit only.</summary>
+    public int ApproximateDigits { get; init; }
+
+    /// <summary>True if <see cref="Value"/> is a rounding: it is then printed with <c>≈</c> and decimals.</summary>
+    public bool IsApproximate => ApproximateDigits > 0;
+
+    /// <summary>Equal value and unit, whether approximate or not.</summary>
+    public bool Equals(Quantity? other) => other is not null && Value == other.Value && Unit == other.Unit;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Value, Unit);
+
+    // the coarser of two accuracies, 0 for two exact values
+    private static int Coarser(Quantity a, Quantity b)
+        => a.ApproximateDigits == 0 ? b.ApproximateDigits : b.ApproximateDigits == 0 ? a.ApproximateDigits : Math.Min(a.ApproximateDigits, b.ApproximateDigits);
+
     /// <summary>Returns this quantity (it is already untyped).</summary>
     public Quantity ToQuantity() => this;
 
@@ -65,7 +82,7 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
         var factor = Unit.ConversionFactorTo(target, context);
         if (Unit.IsAffine || target.IsAffine)
         {
-            var affine = new Quantity((Value + Unit.Offset) * factor - target.Offset, target);
+            var affine = new Quantity((Value + Unit.Offset) * factor - target.Offset, target) { ApproximateDigits = ApproximateDigits };
             if (Steps.IsRecording && Unit.Symbol != target.Symbol)
             {
                 Steps.AddFormula($"Convert {Unit.Symbol} to {target.Symbol} (affine scales: shift, scale, shift back)",
@@ -75,7 +92,7 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
 
             return affine;
         }
-        var result = new Quantity(Value * factor, target);
+        var result = new Quantity(Value * factor, target) { ApproximateDigits = ApproximateDigits };
         if (Steps.IsRecording && Unit.Symbol != target.Symbol)
         {
             var si = PhysicalUnit.SI(Dimensions).Symbol;
@@ -141,14 +158,14 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     public static Quantity operator +(Quantity a, Quantity b)
     {
         Require(a, b, "add");
-        return new(a.Value + b.Value * b.Unit.ConversionFactorTo(a.Unit), a.Unit);
+        return new(a.Value + b.Value * b.Unit.ConversionFactorTo(a.Unit), a.Unit) { ApproximateDigits = Coarser(a, b) };
     }
 
     /// <summary>Difference in the unit of the left operand; requires equal dimensions.</summary>
     public static Quantity operator -(Quantity a, Quantity b)
     {
         Require(a, b, "subtract");
-        return new(a.Value - b.Value * b.Unit.ConversionFactorTo(a.Unit), a.Unit);
+        return new(a.Value - b.Value * b.Unit.ConversionFactorTo(a.Unit), a.Unit) { ApproximateDigits = Coarser(a, b) };
     }
 
     /// <summary>Negation.</summary>
@@ -158,14 +175,14 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     public static Quantity operator *(Quantity a, Quantity b)
     {
         RequireMultiplicative(a, "multiply"); RequireMultiplicative(b, "multiply");
-        return new(a.Value * b.Value, a.Unit * b.Unit);
+        return new(a.Value * b.Value, a.Unit * b.Unit) { ApproximateDigits = Coarser(a, b) };
     }
 
     /// <summary>Quotient: values divide, units divide. Affine scales (°C, °F) are rejected.</summary>
     public static Quantity operator /(Quantity a, Quantity b)
     {
         RequireMultiplicative(a, "divide"); RequireMultiplicative(b, "divide");
-        return new(a.Value / b.Value, a.Unit / b.Unit);
+        return new(a.Value / b.Value, a.Unit / b.Unit) { ApproximateDigits = Coarser(a, b) };
     }
 
     /// <summary>Scalar multiple.</summary>
@@ -190,7 +207,7 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     public Quantity Pow(int k)
     {
         RequireMultiplicative(this, "raise to a power");
-        return new(Rational.Pow(Value, k), Unit.Pow(k));
+        return new(Rational.Pow(Value, k), Unit.Pow(k)) { ApproximateDigits = ApproximateDigits };
     }
 
     /// <summary>
@@ -208,7 +225,11 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
 
         RequireMultiplicative(this, "raise to a power");
         int digits = (context ?? EvaluationContext.Empty).Digits;
-        return new(RationalMath.Pow(SIValueIn(context), k, digits), PhysicalUnit.SI(Dimensions.Power(k)));
+        var si = SIValueIn(context);
+        var power = RationalMath.Pow(si, k, digits);
+        bool exact = !IsApproximate && k.Denominator <= 64 && BigInteger.Abs(k.Numerator) <= 64
+            && Rational.Pow(power, (int)k.Denominator) == Rational.Pow(si, (int)k.Numerator);
+        return new(power, PhysicalUnit.SI(Dimensions.Power(k))) { ApproximateDigits = exact ? 0 : digits };
     }
 
     /// <summary>
@@ -221,7 +242,10 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
         RequireMultiplicative(this, "take a root of");
         var d = Dimensions.Root(n);
         int digits = (context ?? EvaluationContext.Empty).Digits;
-        return new(RationalMath.Root(SIValueIn(context), n, digits), PhysicalUnit.SI(d));
+        var si = SIValueIn(context);
+        var root = RationalMath.Root(si, n, digits);
+        bool exact = !IsApproximate && n > 0 && Rational.Pow(root, n) == si;
+        return new(root, PhysicalUnit.SI(d)) { ApproximateDigits = exact ? 0 : digits };
     }
 
     /// <summary>Square root (see <see cref="Root"/>).</summary>
@@ -313,8 +337,21 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     private static string FactorTex(PhysicalUnit u) => u.PiPower == 0 ? LatexFormatter.Format(u.Factor) : u.FactorExpression.ToLatex();
 
     /// <summary>LaTeX form <c>72\,\text{km/h}</c>.</summary>
-    public string ToLatex() => Unit.Symbol is "1" or "" ? LatexFormatter.Format(Value) : $@"{LatexFormatter.Format(Value)}\,{Tex(Unit)}";
+    public string ToLatex()
+    {
+        var number = IsApproximate ? @"\approx " + TexDecimal(RationalMath.DecimalText(Value, ApproximateDigits)) : LatexFormatter.Format(Value);
+        return Unit.Symbol is "1" or "" ? number : $@"{number}\,{Tex(Unit)}";
+    }
 
-    /// <summary>Formats as <c>"value unit"</c> with the exact value (fractions as <c>a/b</c>).</summary>
-    public override string ToString() => Unit.Symbol is "1" or "" ? Value.ToString() : $"{Value} {Unit.Symbol}";
+    // 1.5E-30 as a power of ten
+    private static string TexDecimal(string text)
+        => text.Split('E') is [var mantissa, var exponent] ? $@"{mantissa} \cdot 10^{{{int.Parse(exponent, System.Globalization.CultureInfo.InvariantCulture)}}}" : text;
+
+    /// <summary>Formats as <c>"value unit"</c>: an exact value as it is (fractions as <c>a/b</c>), an approximation as <c>≈</c>
+    /// and decimals.</summary>
+    public override string ToString()
+    {
+        var number = IsApproximate ? "≈ " + RationalMath.DecimalText(Value, ApproximateDigits) : Value.ToString();
+        return Unit.Symbol is "1" or "" ? number : $"{number} {Unit.Symbol}";
+    }
 }

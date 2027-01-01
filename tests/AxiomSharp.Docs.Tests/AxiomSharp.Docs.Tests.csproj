@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -28,6 +29,12 @@
     <ProjectReference Include="../../src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Finance/AxiomSharp.Finance.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Astronomy/AxiomSharp.Astronomy.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Earth/AxiomSharp.Earth.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Biology/AxiomSharp.Biology.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Languages/AxiomSharp.Languages.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Dynamics/AxiomSharp.Dynamics.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
@@ -62,6 +69,10 @@
     <Using Include="AxiomSharp.Core.NumberSystems" />
     <Using Include="AxiomSharp.Core.Expressions" />
     <Using Include="System.Numerics" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/Allocated.cs" Link="Allocated.cs" />
   </ItemGroup>
 
 </Project>

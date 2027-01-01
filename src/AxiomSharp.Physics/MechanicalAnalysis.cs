@@ -16,6 +16,12 @@ public sealed record Linearization(Matrix Mass, Matrix Damping, Matrix Stiffness
 /// <param name="Shapes">A basis of the amplitude vectors $v$.</param>
 public sealed record NormalMode(Expression SquaredFrequency, Expression? Frequency, ImmutableArray<ImmutableArray<Expression>> Shapes)
 {
+    internal ImmutableArray<VariableExpression> Coordinates { get; init; } = [];
+
+    /// <summary>The amplitude of a coordinate in one of the shapes: <c>mode.Amplitude(b)</c>.</summary>
+    /// <exception cref="ArgumentException">The variable is not a coordinate of the system.</exception>
+    public Expression Amplitude(VariableExpression coordinate, int shape = 0) => Shapes[shape][CoordinateVariables.IndexOf(Coordinates, coordinate)];
+
     /// <summary>$\omega^2$ and the shapes.</summary>
     public override string ToString()
         => $"ω² = {SquaredFrequency}: {string.Join(", ", Shapes.Select(s => "(" + string.Join(", ", s) + ")"))}";
@@ -73,6 +79,29 @@ public sealed partial record MechanicalSystem
             ? throw new InvalidOperationException("No force acts at rest: every configuration is an equilibrium.")
             : Solver.Solve([.. forces.Select(e => (e, Zero))], VariableList.Of([.. Coordinates]));
     }
+
+    // pairs by coordinate, in the order of the coordinates
+    private Expression[] InOrder(ReadOnlySpan<(VariableExpression Coordinate, Expression Value)> at)
+    {
+        var values = new Expression?[N];
+        foreach (var (coordinate, value) in at)
+        {
+            int i = CoordinateVariables.IndexOf(Coordinates, coordinate);
+            values[i] = values[i] is null ? value : throw new ArgumentException($"{coordinate.Name} has two values.", nameof(at));
+        }
+
+        int missing = Array.IndexOf(values, null);
+        return missing >= 0 ? throw new ArgumentException($"The coordinate {Coordinates[missing].Name} has no value.", nameof(at)) : values.Select(v => v!).ToArray();
+    }
+
+    /// <summary><see cref="IsEquilibrium(Expression[])"/> by coordinate: <c>system.IsEquilibrium((a, 0), (b, Fn.Pi))</c>.</summary>
+    public bool IsEquilibrium(params ReadOnlySpan<(VariableExpression Coordinate, Expression Value)> at) => IsEquilibrium(InOrder(at));
+
+    /// <summary><see cref="Linearize(Expression[])"/> by coordinate; the matrices are in the order of <see cref="Coordinates"/>.</summary>
+    public Linearization Linearize(params ReadOnlySpan<(VariableExpression Coordinate, Expression Value)> at) => Linearize(InOrder(at));
+
+    /// <summary><see cref="NormalModes(Expression[])"/> by coordinate: <c>system.NormalModes((a, 0), (b, 0))</c>.</summary>
+    public ImmutableArray<NormalMode> NormalModes(params ReadOnlySpan<(VariableExpression Coordinate, Expression Value)> at) => NormalModes(InOrder(at));
 
     /// <summary>True if the system can rest in the configuration $q_0$ at all times.</summary>
     public bool IsEquilibrium(params Expression[] q0)
@@ -168,7 +197,7 @@ public sealed partial record MechanicalSystem
         }
 
         var roots = numbers ? NumberRoots(new Matrix(pencil), lambda) : LetterRoots(mass, stiffness);
-        return [.. roots.Select(r => Mode(mass, stiffness, r.Value, r.Multiplicity))];
+        return [.. roots.Select(r => Mode(mass, stiffness, r.Value, r.Multiplicity) with { Coordinates = Coordinates })];
     }
 
     private static List<(Expression Value, int Multiplicity)> NumberRoots(Matrix pencil, VariableExpression lambda)

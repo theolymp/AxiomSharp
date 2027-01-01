@@ -198,6 +198,14 @@ public sealed partial class TransferFunction
 
     // ---------------------------------------------------------------- numeric
 
+    /// <summary>The same with $\omega$ given with its unit, such as <c>10.RadiansPerSecond()</c>.</summary>
+    public double MagnitudeAt(AngularFrequency<double> omega) =>
+        MagnitudeAt(omega.AsBaseUnit());
+
+    /// <summary>The value at a frequency in Hz, $\omega = 2\pi f$.</summary>
+    public double MagnitudeAt(Frequency<double> frequency) =>
+        MagnitudeAt(2 * Math.PI * frequency.AsBaseUnit());
+
     /// <summary>$|G(j\omega)|$ as a double.</summary>
     public double MagnitudeAt(double omega)
     {
@@ -225,6 +233,14 @@ public sealed partial class TransferFunction
         return y;
     }
 
+    /// <summary>The same with $\omega$ given with its unit, such as <c>10.RadiansPerSecond()</c>.</summary>
+    public double MagnitudeDbAt(AngularFrequency<double> omega) =>
+        MagnitudeDbAt(omega.AsBaseUnit());
+
+    /// <summary>The value at a frequency in Hz, $\omega = 2\pi f$.</summary>
+    public double MagnitudeDbAt(Frequency<double> frequency) =>
+        MagnitudeDbAt(2 * Math.PI * frequency.AsBaseUnit());
+
     /// <summary>$20\log_{10}|G(j\omega)|$ as a double.</summary>
     public double MagnitudeDbAt(double omega) => 20 * Math.Log10(MagnitudeAt(omega));
 
@@ -239,6 +255,14 @@ public sealed partial class TransferFunction
         double arc = Math.Atan(y / x);
         return x > 0 ? arc : Math.PI + arc;
     }
+
+    /// <summary>The same with $\omega$ given with its unit, such as <c>10.RadiansPerSecond()</c>.</summary>
+    public double PhaseRadiansAt(AngularFrequency<double> omega) =>
+        PhaseRadiansAt(omega.AsBaseUnit());
+
+    /// <summary>The value at a frequency in Hz, $\omega = 2\pi f$.</summary>
+    public double PhaseRadiansAt(Frequency<double> frequency) =>
+        PhaseRadiansAt(2 * Math.PI * frequency.AsBaseUnit());
 
     /// <summary>The phase of $G(j\omega)$ in radians, continuous in $\omega$ (same convention as <see cref="PhaseRadians"/>; not reduced to $(-\pi, \pi]$).</summary>
     public double PhaseRadiansAt(double omega)

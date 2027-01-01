@@ -356,7 +356,8 @@ public sealed class SymbolicIntegral : IIntegral
                 : p == b && p != a ? global::AxiomSharp.Calculus.LimitDirection.Left
                 : global::AxiomSharp.Calculus.LimitDirection.Both;
             var limit = Quiet(() => global::AxiomSharp.Calculus.Limits.Limit(f, x, p, direction));
-            return limit is { IsFinite: true, IsExact: true };
+            // proved: an exact value, or an exact term whose value is only printed rounded
+            return limit is { IsFinite: true } && (limit.IsExact || limit.Symbolic is not null);
         }
 
         foreach (var den in Denominators(f))

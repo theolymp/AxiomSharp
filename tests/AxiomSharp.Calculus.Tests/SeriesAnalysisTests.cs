@@ -30,13 +30,13 @@ public class SeriesAnalysisTests
         Assert.Equal(Convergence.Divergent, SeriesAnalysis.Test(1 / n, n).Convergence);
         Assert.Equal(Convergence.Divergent, SeriesAnalysis.Test(1 / Expression.Sqrt(n), n).Convergence);
         // term test: n/(n+1) → 1
-        Assert.Equal("term test", SeriesAnalysis.Test(n / (n + 1), n).Test);
+        Assert.Equal(ConvergenceTest.TermTest, SeriesAnalysis.Test(n / (n + 1), n).Test);
         // alternating harmonic: Leibniz, only conditionally convergent
         var alt = SeriesAnalysis.Test(Expression.Pow(-1, n + 1) / n, n);
         Assert.Equal(Convergence.Convergent, alt.Convergence);
         Assert.False(alt.Absolute);
         // ratio test: n/2^n → 1/2; 2^n/n! → 0; n!/2^n → ∞
-        Assert.Equal("ratio test", SeriesAnalysis.Test(n / Expression.Pow(2, n), n).Test);
+        Assert.Equal(ConvergenceTest.RatioTest, SeriesAnalysis.Test(n / Expression.Pow(2, n), n).Test);
         Assert.Equal(Convergence.Convergent, SeriesAnalysis.Test(Expression.Pow(2, n) / Fact(n), n).Convergence);
         Assert.Equal(Convergence.Divergent, SeriesAnalysis.Test(Fact(n) / Expression.Pow(2, n), n).Convergence);
         // integral test: Σ_{n≥2} 1/(n ln n) diverges (∫ dx/(x ln x) = ln ln x → ∞)

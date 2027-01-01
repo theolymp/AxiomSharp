@@ -304,7 +304,9 @@ public class Ellipse2D : ConicSection
         var sum = SemiMajorAxis + SemiMinorAxis;
         var term1 = three * SemiMajorAxis + SemiMinorAxis;
         var term2 = SemiMajorAxis + three * SemiMinorAxis;
-        return PlaneGeometry.Constants.Pi * (three * sum - Expression.Sqrt(term1 * term2));
+        var formula = PlaneGeometry.Constants.Pi * (three * sum - Expression.Sqrt(term1 * term2));
+        // a number computed by an approximating formula is marked as approximate; with letters the formula itself is returned
+        return formula.GetVariables().IsEmpty ? Approximation.Result(formula) : formula;
     }
 
     /// <summary>

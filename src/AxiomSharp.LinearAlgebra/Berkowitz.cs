@@ -180,9 +180,14 @@ public static class Berkowitz
 
     /// <summary>$\det(\lambda I - A)$ as an expression in <paramref name="variable"/>.</summary>
     public static Expression CharacteristicPolynomial(Matrix<Expression> a, string variable = "lambda")
+        => CharacteristicPolynomial(a, Expression.Variable(variable));
+
+    /// <summary>$\det(tI - A)$ as an expression in the variable <paramref name="variable"/> itself.</summary>
+    public static Expression CharacteristicPolynomial(Matrix<Expression> a, VariableExpression variable)
     {
+        ArgumentNullException.ThrowIfNull(variable);
         var c = CharacteristicCoefficients(a);
-        var x = Expression.Variable(variable);
+        var x = variable;
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = c.Length - 1; i >= 0; i--)
         {

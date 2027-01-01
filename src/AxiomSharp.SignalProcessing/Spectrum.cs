@@ -4,7 +4,7 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>A one-sided power spectral density: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, N/2$.</summary>
-public sealed record PowerSpectrum(double[] Frequency, double[] Power)
+public sealed partial record PowerSpectrum(double[] Frequency, double[] Power)
 {
     /// <summary>
     /// The mean square of the signal within the band, $\sum_{f_{lo}\le f_k\le f_{hi}} P_k\,\Delta f$; over all frequencies it is the

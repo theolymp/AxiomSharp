@@ -16,46 +16,51 @@ public static class Electrochemistry
     /// Nernst: $E = E^\circ - \frac{RT}{zF}\ln Q$, where $Q$ is the quotient of the reaction in the direction for which
     /// $E^\circ$ is given (for a half cell: the reduction, oxidised form in the denominator).
     /// </summary>
-    public static Expression Nernst(Expression standard, int electrons, Expression quotient, Expression temperature)
+    public static SiResult<ElectricPotential> Nernst(Si<ElectricPotential> standard, int electrons, Expression quotient, Si<Temperature> temperature)
     {
-        ArgumentNullException.ThrowIfNull(standard);
         Electrons(electrons);
         ChemistryMath.Positive(quotient, nameof(quotient));
-        ChemistryMath.Positive(temperature, nameof(temperature));
-        var e = (standard - ChemistryMath.N(PhysicalConstants.GasConstant) * temperature / (electrons * F) * Fn.Ln(quotient)).Tidy();
+        ChemistryMath.Positive(temperature.Value, nameof(temperature));
+        var e = (standard.Value - ChemistryMath.N(PhysicalConstants.GasConstant) * temperature.Value / (electrons * F) * Fn.Ln(quotient)).Tidy();
         Steps.Add("Nernst equation", e, "E = E0 - RT/(zF) ln Q");
-        return e;
+        return new(e);
     }
 
     /// <summary>The cell voltage $E_\text{cathode} - E_\text{anode}$ of two reduction potentials.</summary>
-    public static Expression CellVoltage(Expression cathode, Expression anode)
-    {
-        ArgumentNullException.ThrowIfNull(cathode);
-        ArgumentNullException.ThrowIfNull(anode);
-        return (cathode - anode).Tidy();
-    }
+    public static SiResult<ElectricPotential> CellVoltage(Si<ElectricPotential> cathode, Si<ElectricPotential> anode) =>
+        new((cathode.Value - anode.Value).Tidy());
 
     /// <summary>$\Delta G = -zFE$ in J/mol: negative for a cell that runs by itself.</summary>
-    public static Expression Gibbs(Expression voltage, int electrons)
+    public static SiResult<MolarEnergy> Gibbs(Si<ElectricPotential> voltage, int electrons)
     {
-        ArgumentNullException.ThrowIfNull(voltage);
         Electrons(electrons);
-        return (-electrons * F * voltage).Tidy();
+        return new((-electrons * F * voltage.Value).Tidy());
     }
 
     /// <summary>$K = e^{zFE^\circ/(RT)}$ from the standard cell voltage.</summary>
-    public static Expression EquilibriumConstant(Expression standardVoltage, int electrons, Expression temperature) =>
+    public static Expression EquilibriumConstant(Si<ElectricPotential> standardVoltage, int electrons, Si<Temperature> temperature) =>
         Thermochemistry.EquilibriumConstant(Gibbs(standardVoltage, electrons), temperature);
 
-    /// <summary>Faraday's laws: the mass in grams deposited by a current $I$ during $t$ seconds, $m = ItM/(zF)$.</summary>
-    public static Expression Mass(
-        ChemicalFormula species, int electrons, Expression current, Expression seconds,
-        params (string Element, Rational Weight)[] weights)
+    /// <summary>Faraday's laws: the mass deposited by a current $I$ during the time $t$, $m = ItM/(zF)$, in kg.</summary>
+    /// <param name="species">The substance deposited.</param>
+    /// <param name="electrons">The electrons per formula unit, $z$.</param>
+    /// <param name="current">The current; a plain number means A.</param>
+    /// <param name="time">The duration; a plain number means s.</param>
+    /// <param name="weights">Atomic weights of the caller, as for <see cref="ChemicalFormula.MolarMass(ValueTuple{Element, Si{MolarMass}}[])"/>.</param>
+    public static SiResult<Mass> Mass(
+        ChemicalFormula species, int electrons, Si<ElectricCurrent> current, Si<Duration> time,
+        params (Element Element, Si<MolarMass> Weight)[] weights)
     {
         ArgumentNullException.ThrowIfNull(species);
         Electrons(electrons);
-        ChemistryMath.NotNegative(current, nameof(current));
-        ChemistryMath.NotNegative(seconds, nameof(seconds));
-        return (current * seconds * ChemistryMath.N(species.MolarMass(weights).Value) / (electrons * F)).Tidy();
+        ChemistryMath.NotNegative(current.Value, nameof(current));
+        ChemistryMath.NotNegative(time.Value, nameof(time));
+        return new((current.Value * time.Value * species.MolarMass(weights).Value / (electrons * F)).Tidy());
     }
+
+    /// <summary>The deposited mass with the elements of the atomic weights named by symbol.</summary>
+    public static SiResult<Mass> Mass(
+        ChemicalFormula species, int electrons, Si<ElectricCurrent> current, Si<Duration> time,
+        (string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        Mass(species, electrons, current, time, ChemicalFormula.Named(first, others));
 }

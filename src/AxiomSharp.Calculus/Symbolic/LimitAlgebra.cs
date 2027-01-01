@@ -650,7 +650,7 @@ internal static partial class LimitAlgebra
         }
         // the failed attempt above may have used up the budget; the combined quotient starts afresh (budget still decreases per level)
         budget = entry;
-        if ((a + b).ToString().Length <= 2000 && Combined(a + b) is { } single)
+        if (ExpressionText.Key(a + b).Length <= 2000 && Combined(a + b) is { } single)
         {
             Steps.Add("Indeterminate form ∞ - ∞: bring the terms over a common denominator", single, "common denominator");
             return Of(single, x, ap, ref budget);

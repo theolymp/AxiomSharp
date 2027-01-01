@@ -10,12 +10,12 @@ namespace AxiomSharp.AlgebraicStructures;
 /// $R_i \leftarrow R_i - a_{ik} R_k$, which do not change the row space. The number of pivots of the reduced form is the
 /// rank; the free columns parametrise the null space. Every pivot is reported through <see cref="Steps"/>.
 /// </remarks>
-public static class FieldLinearAlgebra
+public static partial class FieldLinearAlgebra
 {
     /// <summary>The result of <see cref="RowReduce{F}"/>: the reduced row echelon form and the pivot columns.</summary>
     /// <param name="Matrix">The reduced row echelon form (rows of field elements).</param>
     /// <param name="PivotColumns">The column of the leading 1 of each non-zero row, in increasing order.</param>
-    public sealed record Reduction<F>(F[][] Matrix, IReadOnlyList<int> PivotColumns)
+    public sealed partial record Reduction<F>(F[][] Matrix, IReadOnlyList<int> PivotColumns)
     {
         /// <summary>The rank: the number of pivots.</summary>
         public int Rank => PivotColumns.Count;

@@ -151,3 +151,85 @@ public class IntegralLetterTests
         Assert.Equal(5, other.Simplify().Evaluate(a.Is(3), b.Is(4)));
     }
 }
+
+public class IntegralMessageTests
+{
+    private static readonly VariableExpression t = Expression.Variable("t"), k = Expression.Variable("k"), T = Expression.Variable("T");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_pole_at_an_irrational_place_is_named(bool letter)
+    {
+        Expression factor = letter ? k : 1;
+        var root = Assert.Throws<ArgumentException>(() => new DefiniteIntegral(factor / (t * t - 2), t, 0, 2).Compute());
+        Assert.True(root.Message.Contains("t = sqrt(2)"), root.Message);
+        var tan = Assert.Throws<ArgumentException>(() => new DefiniteIntegral(factor * Expression.Tan(t), t, 0, 2).Compute());
+        Assert.True(tan.Message.Contains("t = pi/2"), tan.Message);
+    }
+
+    [Fact]
+    public void A_factor_or_a_bounded_term_does_not_hide_a_pole()
+    {
+        foreach (var f in new[] { 3 * Expression.Tan(t), -Expression.Tan(t), Expression.Tan(t) + t, t - Expression.Tan(t) })
+        {
+            var error = Assert.Throws<ArgumentException>(() => new DefiniteIntegral(f, t, 0, 2).Compute());
+            Assert.True(error.Message.Contains("t = pi/2"), error.Message);
+        }
+    }
+
+    [Fact]
+    public void A_pole_without_a_closed_form_is_approximated()
+    {
+        // the real root of t^5 + t - 3 is 1.13299756...
+        var error = Assert.Throws<ArgumentException>(() => new DefiniteIntegral(k / (Expression.Pow(t, 5) + t - 3), t, 0, 2).Compute());
+        Assert.Contains("t ≈ 1.133", error.Message);
+        Assert.True(error.Message.Length < 200, error.Message);
+    }
+}
+
+public class IntegralFormulaRequirementTests
+{
+    private static readonly VariableExpression t = Expression.Variable("t"), k = Expression.Variable("k"), T = Expression.Variable("T"), a = Expression.Variable("a");
+
+    private static string[] Needed(Expression f, Expression upper)
+        => [.. new DefiniteIntegral(f, t, 1, upper).FormulaRequirements().Select(r => r.Condition.ToString()!)];
+
+    [Fact]
+    public void A_formula_that_divides_by_a_letter_says_so()
+    {
+        Assert.Equal(["k ≠ 0"], Needed(Expression.Exp(-k * t), T));
+        Assert.Equal(["k ≠ 0"], Needed(Expression.Sin(k * t), T));
+        Assert.Equal(["k ≠ 0"], Needed(1 / (k * t + 1), T));
+        Assert.Equal(["k ≠ 0"], Needed(1 / (t * t + k * k), T));
+        Assert.Equal(["ln(a) ≠ 0"], Needed(Expression.Pow(a, t), T));   // a > 0, a != 1
+        Assert.Empty(Needed(k * t, T));
+        Assert.Empty(Needed(1 / (t * t), 2));
+    }
+
+    [Fact]
+    public void An_unevaluated_integral_has_no_formula_conditions()
+        => Assert.Empty(Needed(Expression.Pow(t, Expression.Variable("n")), T));
+
+    [Fact]
+    public void The_condition_is_a_step_and_assumptions_remove_it()
+    {
+        var integral = new DefiniteIntegral(Expression.Exp(-k * t), t, 0, T);
+        using (var recording = Steps.Record())
+        {
+            integral.Compute();
+            Assert.Contains("k ≠ 0", recording.Steps.ToString());
+        }
+        var scope = new SymbolScope();
+        scope.Positive(out var rate);
+        Assert.Empty(new DefiniteIntegral(Expression.Exp(-rate * t), t, 0, T).FormulaRequirements());
+    }
+
+    [Fact]
+    public void The_formula_holds_where_the_condition_holds()
+    {
+        // int_0^2 e^(-3t) dt = (1 - e^-6)/3
+        var value = new DefiniteIntegral(Expression.Exp(-k * t), t, 0, T).Compute();
+        Assert.Equal((1 - Math.Exp(-6)) / 3, value.Evaluate(("k", 3), ("T", 2)).ToDouble(), 1e-12);
+    }
+}

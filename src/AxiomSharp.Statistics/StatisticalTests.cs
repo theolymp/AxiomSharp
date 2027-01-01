@@ -42,10 +42,16 @@ public static class StatisticalTests
         Rational TestStatistic,
         Rational PValue,
         bool RejectNull,
-        string TestName,
+        StatisticalTest TestName,
         string Conclusion,
         Rational? CriticalValue = null,
-        Rational? DegreesOfFreedom = null);
+        Rational? DegreesOfFreedom = null)
+    {
+        /// <summary>The test as readable text.</summary>
+        public string Description { get => _description ?? TestName.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     private static Rational DefaultAlpha(Rational alpha) => alpha == default ? new Rational(5, 100) : alpha;
 
@@ -63,10 +69,11 @@ public static class StatisticalTests
     /// Common finish of a test with a symmetric reference distribution (t or normal): p-value, critical value, decision.
     /// </summary>
     private static TestResult ConcludeSymmetric(
-        string name, string statSymbol, Rational statistic, ProbabilityDistribution distribution, Rational? df,
+        StatisticalTest test, string statSymbol, Rational statistic, ProbabilityDistribution distribution, Rational? df,
         Alternative alternative, Rational alpha, EvaluationContext? context, string criticalSymbol,
         Func<bool, string> conclusion)
     {
+        var name = test.Describe();
         Rational p, critical;
         switch (alternative)
         {
@@ -99,14 +106,15 @@ public static class StatisticalTests
             Steps.AddFormula("p-value", $@"p = {StatSteps.Decimal(p, 8)}", "tail probability", approximate: true);
             Steps.Add(reject ? $"p < α: reject H0 ({name})" : $"p ≥ α: do not reject H0 ({name})");
         }
-        return new TestResult(statistic, p, reject, name, conclusion(reject), critical, df);
+        return new TestResult(statistic, p, reject, test, conclusion(reject), critical, df);
     }
 
     /// <summary>Finish of a right-tailed test with a non-negative statistic ($\chi^2$, F).</summary>
     private static TestResult ConcludeRightTailed(
-        string name, string statSymbol, Rational statistic, ProbabilityDistribution distribution, Rational? df,
+        StatisticalTest test, string statSymbol, Rational statistic, ProbabilityDistribution distribution, Rational? df,
         Rational alpha, EvaluationContext? context, string criticalSymbol, string conclusionIfRejected, string conclusionIfKept)
     {
+        var name = test.Describe();
         var p = distribution.SurvivalProbability(statistic, context);
         var critical = distribution.Quantile(Rational.One - alpha, context);
         var reject = p < alpha;
@@ -119,7 +127,7 @@ public static class StatisticalTests
             Steps.AddFormula("p-value", $@"p = {StatSteps.Decimal(p, 8)}", "upper tail probability", approximate: true);
             Steps.Add(reject ? $"p < α: reject H0 ({name})" : $"p ≥ α: do not reject H0 ({name})");
         }
-        return new TestResult(statistic, p, reject, name, reject ? conclusionIfRejected : conclusionIfKept, critical, df);
+        return new TestResult(statistic, p, reject, test, reject ? conclusionIfRejected : conclusionIfKept, critical, df);
     }
 
     /// <summary>
@@ -160,7 +168,7 @@ public static class StatisticalTests
             "one-sample t statistic", approximate: standardError * standardError != sampleVariance / new Rational(n));
 
         var df = new Rational(n - 1);
-        return ConcludeSymmetric("One-Sample t-Test", "t", tStatistic, new StudentTDistribution(n - 1), df, alternative, alpha, context, "t",
+        return ConcludeSymmetric(StatisticalTest.OneSampleT, "t", tStatistic, new StudentTDistribution(n - 1), df, alternative, alpha, context, "t",
             reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}"));
     }
 
@@ -191,7 +199,8 @@ public static class StatisticalTests
             throw new ArgumentException("Each sample needs at least 2 observations");
         }
 
-        var testName = equalVariances ? "Two-Sample t-Test" : "Welch's t-Test";
+        var test = equalVariances ? StatisticalTest.TwoSampleT : StatisticalTest.WelchT;
+        var testName = test.Describe();
         using var _ = Steps.Section(testName);
         Steps.AddFormula("Hypotheses", $@"H_0:\ \mu_1 = \mu_2 \qquad H_1:\ \mu_1 {AlternativeSymbol(alternative)} \mu_2");
 
@@ -235,7 +244,7 @@ public static class StatisticalTests
             Steps.AddFormula("Welch-Satterthwaite degrees of freedom", $@"\nu = {StatSteps.Num(df)}", "Welch-Satterthwaite");
         }
 
-        return ConcludeSymmetric(testName, "t", tStatistic, new StudentTDistribution(df), df, alternative, alpha, context, "t",
+        return ConcludeSymmetric(test, "t", tStatistic, new StudentTDistribution(df), df, alternative, alpha, context, "t",
             reject => TestOutcome(reject, alternative, "means differ", "means do not differ"));
     }
 
@@ -304,7 +313,7 @@ public static class StatisticalTests
         Steps.AddFormula("Test statistic",
             $@"z = \frac{{\bar{{x}} - \mu_0}}{{\sigma/\sqrt{{n}}}} = \frac{{{StatSteps.Num(mean)} - {StatSteps.Num(hypothesizedMean)}}}{{{StatSteps.Num(knownStandardDeviation)}/\sqrt{{{data.Count}}}}} = {StatSteps.Num(z)}", "z statistic");
 
-        return ConcludeSymmetric("One-Sample z-Test", "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
+        return ConcludeSymmetric(StatisticalTest.OneSampleZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
             reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}"));
     }
 
@@ -342,7 +351,7 @@ public static class StatisticalTests
         Steps.AddFormula("Test statistic",
             $@"z = \frac{{\hat p - p_0}}{{\sqrt{{p_0(1-p_0)/n}}}} = \frac{{{StatSteps.Num(pHat)} - {StatSteps.Num(hypothesizedProportion)}}}{{{StatSteps.Num(se)}}} = {StatSteps.Num(z)}", "proportion z statistic");
 
-        return ConcludeSymmetric("One-Proportion z-Test", "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
+        return ConcludeSymmetric(StatisticalTest.OneProportionZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
             reject => TestOutcome(reject, alternative, $"proportion differs from {hypothesizedProportion}", $"proportion does not differ from {hypothesizedProportion}"));
     }
 
@@ -383,7 +392,7 @@ public static class StatisticalTests
         Steps.AddFormula("Test statistic",
             $@"z = \frac{{\hat p_1 - \hat p_2}}{{\sqrt{{\hat p(1-\hat p)(1/n_1+1/n_2)}}}} = \frac{{{StatSteps.Num(p1 - p2)}}}{{{StatSteps.Num(se)}}} = {StatSteps.Num(z)}", "two-proportion z statistic");
 
-        return ConcludeSymmetric("Two-Proportion z-Test", "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
+        return ConcludeSymmetric(StatisticalTest.TwoProportionZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
             reject => TestOutcome(reject, alternative, "proportions differ", "proportions do not differ"));
     }
 
@@ -434,7 +443,7 @@ public static class StatisticalTests
             Steps.AddFormula("p-value", $@"p = {StatSteps.Decimal(p, 8)}", "two-sided tail probability", approximate: true);
             Steps.Add(reject ? "p < α: reject H0 (variances differ)" : "p ≥ α: do not reject H0");
         }
-        return new TestResult(f, p, reject, "F-Test for Equality of Variances",
+        return new TestResult(f, p, reject, StatisticalTest.FVariance,
             reject ? "Reject null hypothesis: variances differ" : "Fail to reject null hypothesis: variances do not differ",
             critical, new Rational(data1.Count - 1));
     }
@@ -509,7 +518,7 @@ public static class StatisticalTests
         Steps.AddFormula("Test statistic",
             $@"F = \frac{{SS_B/(k-1)}}{{SS_W/(N-k)}} = \frac{{{StatSteps.Num(ssb)}/{dfBetween}}}{{{StatSteps.Num(ssw)}/{dfWithin}}} = {StatSteps.Num(fStatistic)}", "ANOVA F statistic");
 
-        return ConcludeRightTailed("One-Way ANOVA", "F", fStatistic, new FDistribution(dfBetween, dfWithin), new Rational(dfBetween), alpha, context, "F",
+        return ConcludeRightTailed(StatisticalTest.OneWayAnova, "F", fStatistic, new FDistribution(dfBetween, dfWithin), new Rational(dfBetween), alpha, context, "F",
             "Reject null hypothesis: at least one group mean differs",
             "Fail to reject null hypothesis: all group means are equal");
     }
@@ -580,7 +589,7 @@ public static class StatisticalTests
         var df = (rows - 1) * (cols - 1);
         Steps.AddFormula("Test statistic", $@"\chi^2 = \sum_{{i,j}}\frac{{(O_{{ij}}-E_{{ij}})^2}}{{E_{{ij}}}} = {StatSteps.Num(chiSquared)},\quad \nu = {df}", "chi-squared statistic");
 
-        return ConcludeRightTailed("Chi-Squared Test", "\\chi^2", chiSquared, new ChiSquaredDistribution(df), new Rational(df), alpha, context, "\\chi^2",
+        return ConcludeRightTailed(StatisticalTest.ChiSquared, "\\chi^2", chiSquared, new ChiSquaredDistribution(df), new Rational(df), alpha, context, "\\chi^2",
             "Reject null hypothesis: variables are dependent",
             "Fail to reject null hypothesis: variables are independent");
     }
@@ -663,7 +672,7 @@ public static class StatisticalTests
             ? "Reject null hypothesis: sample does not follow the distribution"
             : "Fail to reject null hypothesis: sample follows the distribution";
 
-        return new TestResult(dMax, pValue, reject, "Kolmogorov-Smirnov Test", conclusion, criticalValue);
+        return new TestResult(dMax, pValue, reject, StatisticalTest.KolmogorovSmirnov, conclusion, criticalValue);
     }
 
     /// <summary>Asymptotic Kolmogorov p-value $2\sum_{k\ge1}(-1)^{k-1}e^{-2k^2\lambda^2}$ with $\lambda=\sqrt{n}D$.</summary>
@@ -768,7 +777,7 @@ public static class StatisticalTests
             ? "Reject null hypothesis: distributions differ"
             : "Fail to reject null hypothesis: distributions are similar";
 
-        return new TestResult(u, pValue, reject, "Mann-Whitney U Test", conclusion, critical);
+        return new TestResult(u, pValue, reject, StatisticalTest.MannWhitneyU, conclusion, critical);
     }
 
     /// <summary>
@@ -789,7 +798,7 @@ public static class StatisticalTests
     {
         alpha = DefaultAlpha(alpha);
         using var _ = Steps.Section("Pearson correlation test");
-        return CorrelationTTest("Pearson Correlation Test", "r", x.ToList(), y.ToList(), alpha, context, alternative);
+        return CorrelationTTest(StatisticalTest.PearsonCorrelation, "r", x.ToList(), y.ToList(), alpha, context, alternative);
     }
 
     /// <summary>
@@ -814,7 +823,7 @@ public static class StatisticalTests
         var xr = DescriptiveStatistics.ComputeRanks(x);
         var yr = DescriptiveStatistics.ComputeRanks(y);
         Steps.Add("Replace the observations by their ranks (ties get the mean rank)");
-        return CorrelationTTest("Spearman Rank Correlation Test", @"\rho_S", xr, yr, alpha, context, alternative);
+        return CorrelationTTest(StatisticalTest.SpearmanCorrelation, @"\rho_S", xr, yr, alpha, context, alternative);
     }
 
     /// <summary>Largest sample size for which <see cref="SpearmanExactTest"/> enumerates the permutation distribution.</summary>
@@ -952,7 +961,7 @@ public static class StatisticalTests
 
         var reject = p < alpha;
         Steps.Add(reject ? "p < α: reject H0" : "p ≥ α: do not reject H0");
-        return new TestResult(rho, p, reject, "Exact Spearman Rank Correlation Test",
+        return new TestResult(rho, p, reject, StatisticalTest.SpearmanExact,
             TestOutcome(reject, alternative, "the variables are monotonically associated", "no monotone association detected"),
             critical);
     }
@@ -1105,7 +1114,7 @@ public static class StatisticalTests
 
         var reject = p < alpha;
         Steps.Add(reject ? "p < α: reject H0" : "p ≥ α: do not reject H0");
-        return new TestResult(rho, p, reject, "Spearman Rank Correlation Test (Edgeworth expansion)",
+        return new TestResult(rho, p, reject, StatisticalTest.SpearmanEdgeworth,
             TestOutcome(reject, alternative, "the variables are monotonically associated", "no monotone association detected"),
             critical);
     }
@@ -1231,7 +1240,7 @@ public static class StatisticalTests
         return (v.Select(x => (x - min) / g).ToArray(), min, g);
     }
 
-    private static TestResult CorrelationTTest(string name, string symbol, List<Rational> x, List<Rational> y,
+    private static TestResult CorrelationTTest(StatisticalTest test, string symbol, List<Rational> x, List<Rational> y,
         Rational alpha, EvaluationContext? context, Alternative alternative)
     {
         if (x.Count != y.Count)
@@ -1283,7 +1292,7 @@ public static class StatisticalTests
             "t statistic of a correlation", approximate: tAbs * tAbs != t2);
 
         var df = new Rational(n - 2);
-        return ConcludeSymmetric(name, "t", t, new StudentTDistribution(n - 2), df, alternative, alpha, context, "t",
+        return ConcludeSymmetric(test, "t", t, new StudentTDistribution(n - 2), df, alternative, alpha, context, "t",
             reject => TestOutcome(reject, alternative, "the variables are correlated", "no correlation detected"));
     }
 }

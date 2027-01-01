@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using System.Numerics;
 
 namespace AxiomSharp.NumericalAnalysis;
@@ -21,7 +22,7 @@ public static partial class NumericalIntegration
             T u = T.Pi / two * T.Sinh(t), delta = two / (T.Exp(two * u) + T.One), cu = T.Cosh(u);
             T w = d * T.Pi / two * T.Cosh(t) / (cu * cu);
             return (b - d * delta, a + d * delta, w, d * delta == T.Zero || T.IsZero(w));
-        }, function, c, d * T.Pi / two, tolerance, maxLevel, "Tanh-sinh");
+        }, function, c, d * T.Pi / two, tolerance, maxLevel, QuadratureMethod.TanhSinh);
     }
 
     /// <summary>
@@ -37,12 +38,12 @@ public static partial class NumericalIntegration
         {
             T u = halfPi * T.Sinh(t), x = T.Sinh(u), w = halfPi * T.Cosh(t) * T.Cosh(u);
             return (x, -x, w, !T.IsFinite(x) || !T.IsFinite(w));
-        }, function, T.Zero, halfPi, tolerance, maxLevel, "Sinh-sinh");
+        }, function, T.Zero, halfPi, tolerance, maxLevel, QuadratureMethod.SinhSinh);
     }
 
     // trapezoidal sum h (w0 f(x0) + sum_k w_k (f(x_k^+) + f(x_k^-))) over t = k h, refined by halving h
     private static IntegrationResult<T> DeSum<T>(Func<T, (T Plus, T Minus, T Weight, bool Stop)> node, Func<T, T> f, T x0, T w0,
-        T tolerance, int maxLevel, string method) where T : INumber<T>
+        T tolerance, int maxLevel, QuadratureMethod method) where T : INumber<T>
     {
         var tol = T.IsZero(tolerance) ? T.CreateChecked(1e-12) : T.Abs(tolerance);
         int evaluations = 0;

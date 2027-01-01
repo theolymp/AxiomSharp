@@ -219,7 +219,7 @@ public static class BooleanAlgebra
 /// </summary>
 /// <param name="Assignment">Truth value of every variable in this row.</param>
 /// <param name="Result">Truth value of the expression under <paramref name="Assignment"/>.</param>
-public record TruthTableRow(IReadOnlyDictionary<string, bool> Assignment, bool Result);
+public partial record TruthTableRow(IReadOnlyDictionary<string, bool> Assignment, bool Result);
 
 /// <summary>
 /// Represents a complete truth table for a Boolean expression

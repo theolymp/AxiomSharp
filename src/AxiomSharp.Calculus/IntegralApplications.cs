@@ -139,6 +139,10 @@ public static class IntegralApplications
             return result.Value;
         }
 
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational PolarArea(Expression r, VariableExpression angleVariable, Rational alpha, Rational beta)
+            => SymbolIsolation.Run([r], angleVariable, (e, name) => PolarArea(e[0], name, alpha, beta), static (r, _, _) => r);
+
         /// <summary>
         /// Area in polar coordinates: A = (1/2) ∫[α,β] r²(φ) dφ
         /// </summary>
@@ -294,6 +298,10 @@ public static class IntegralApplications
             var result = Definite(integrand, parameter, t1, t2);
             return result.Value;
         }
+
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational PolarArcLength(Expression r, VariableExpression angleVariable, Rational alpha, Rational beta)
+            => SymbolIsolation.Run([r], angleVariable, (e, name) => PolarArcLength(e[0], name, alpha, beta), static (r, _, _) => r);
 
         /// <summary>
         /// Arc length in polar coordinates: s = ∫[α,β] √(r² + [r'(φ)]²) dφ
@@ -695,6 +703,10 @@ public static class IntegralApplications
     /// </summary>
     public static class EconomicApplications
     {
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational ConsumerSurplus(Expression demandFunction, VariableExpression quantity, Rational equilibriumPrice, Rational equilibriumQuantity)
+            => SymbolIsolation.Run([demandFunction], quantity, (e, name) => ConsumerSurplus(e[0], name, equilibriumPrice, equilibriumQuantity), static (r, _, _) => r);
+
         /// <summary>
         /// Consumer surplus: CS = ∫[0,q₀] [D(q) - p₀] dq
         /// where D(q) is demand function, p₀ is equilibrium price, q₀ is equilibrium quantity
@@ -707,6 +719,10 @@ public static class IntegralApplications
             return result.Value;
         }
 
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational ProducerSurplus(Expression supplyFunction, VariableExpression quantity, Rational equilibriumPrice, Rational equilibriumQuantity)
+            => SymbolIsolation.Run([supplyFunction], quantity, (e, name) => ProducerSurplus(e[0], name, equilibriumPrice, equilibriumQuantity), static (r, _, _) => r);
+
         /// <summary>
         /// Producer surplus: PS = ∫[0,q₀] [p₀ - S(q)] dq
         /// where S(q) is supply function
@@ -718,6 +734,10 @@ public static class IntegralApplications
             var result = Definite(surplusFunction, quantity, Rational.Zero, equilibriumQuantity);
             return result.Value;
         }
+
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational PresentValue(Expression revenueFunction, VariableExpression time, Rational interestRate, Rational timePeriod)
+            => SymbolIsolation.Run([revenueFunction], time, (e, name) => PresentValue(e[0], name, interestRate, timePeriod), static (r, _, _) => r);
 
         /// <summary>
         /// Present value of continuous income stream: PV = ∫[0,T] R(t)e^(-rt) dt
@@ -732,6 +752,10 @@ public static class IntegralApplications
             var result = Definite(integrand, time, Rational.Zero, timePeriod);
             return result.Value;
         }
+
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static Rational CapitalFormation(Expression investmentFunction, VariableExpression time, Rational timePeriod)
+            => SymbolIsolation.Run([investmentFunction], time, (e, name) => CapitalFormation(e[0], name, timePeriod), static (r, _, _) => r);
 
         /// <summary>
         /// Capital formation (investment): K = ∫[0,T] I(t) dt

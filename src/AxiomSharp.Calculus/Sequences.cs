@@ -135,7 +135,12 @@ public static class Sequences
         /// <summary>Limit $\lim a_n$ or its numerical estimate, if convergent.</summary>
         public Rational? Limit { get; set; }
         /// <summary>Name of the method that produced the verdict.</summary>
-        public string Method { get; set; } = string.Empty;
+        public SequenceMethod Method { get; set; }
+
+        /// <summary>The method and its outcome as readable text.</summary>
+        public string Description { get => _description ?? Method.ToString(); set => _description = value; }
+
+        private string? _description;
         /// <summary>Number of terms evaluated.</summary>
         public int ComputedTerms { get; set; }
         /// <summary>Estimated error of <c>Limit</c>.</summary>
@@ -146,11 +151,11 @@ public static class Sequences
         {
             if (Converges && Limit.HasValue)
             {
-                return $"Converges to {Limit} (method: {Method}, terms: {ComputedTerms})";
+                return $"Converges to {Limit} (method: {Description}, terms: {ComputedTerms})";
             }
             else
             {
-                return $"Diverges or limit not found (method: {Method}, terms: {ComputedTerms})";
+                return $"Diverges or limit not found (method: {Description}, terms: {ComputedTerms})";
             }
         }
     }
@@ -328,7 +333,8 @@ public static class Sequences
                     {
                         Converges = symbolic.IsFinite,
                         Limit = symbolic.Value,
-                        Method = "Symbolic limit: " + symbolic.Method,
+                        Method = SequenceMethod.SymbolicLimit,
+                        Description = "Symbolic limit: " + symbolic.Description,
                         ComputedTerms = 0,
                         ErrorEstimate = Rational.Zero
                     };
@@ -360,7 +366,8 @@ public static class Sequences
                     {
                         Converges = true,
                         Limit = estimate,
-                        Method = "Richardson extrapolation",
+                        Method = SequenceMethod.RichardsonExtrapolation,
+                        Description = "Richardson extrapolation",
                         ComputedTerms = n,
                         ErrorEstimate = Rational.Abs(estimate - p)
                     };
@@ -371,7 +378,8 @@ public static class Sequences
             return new LimitResult
             {
                 Converges = false,
-                Method = "Richardson extrapolation (no convergence detected)",
+                Method = SequenceMethod.RichardsonExtrapolation,
+                Description = "Richardson extrapolation (no convergence detected)",
                 ComputedTerms = maxTerms
             };
         }
@@ -417,7 +425,8 @@ public static class Sequences
                                 {
                                     Converges = true,
                                     Limit = accelerated.Last(),
-                                    Method = "Aitken acceleration",
+                                    Method = SequenceMethod.AitkenAcceleration,
+                                    Description = "Aitken acceleration",
                                     ComputedTerms = n,
                                     ErrorEstimate = diff
                                 };
@@ -430,7 +439,8 @@ public static class Sequences
             return new LimitResult
             {
                 Converges = false,
-                Method = "Aitken acceleration (no convergence)",
+                Method = SequenceMethod.AitkenAcceleration,
+                Description = "Aitken acceleration (no convergence)",
                 ComputedTerms = Math.Min(maxTerms, 100)
             };
         }
@@ -459,7 +469,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Ratio test (insufficient data)"
+                    Method = SequenceMethod.RatioTest,
+                    Description = "Ratio test (insufficient data)"
                 };
             }
 
@@ -472,7 +483,8 @@ public static class Sequences
                 {
                     Converges = true,
                     Limit = Rational.Zero,
-                    Method = "Ratio test (converges to 0)",
+                    Method = SequenceMethod.RatioTest,
+                    Description = "Ratio test (converges to 0)",
                     ComputedTerms = testTerms
                 };
             }
@@ -481,7 +493,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Ratio test (diverges)",
+                    Method = SequenceMethod.RatioTest,
+                    Description = "Ratio test (diverges)",
                     ComputedTerms = testTerms
                 };
             }
@@ -490,7 +503,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Ratio test (inconclusive)",
+                    Method = SequenceMethod.RatioTest,
+                    Description = "Ratio test (inconclusive)",
                     ComputedTerms = testTerms
                 };
             }
@@ -521,7 +535,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Root test (insufficient data)"
+                    Method = SequenceMethod.RootTest,
+                    Description = "Root test (insufficient data)"
                 };
             }
 
@@ -533,7 +548,8 @@ public static class Sequences
                 {
                     Converges = true,
                     Limit = Rational.Zero,
-                    Method = "Root test (converges to 0)",
+                    Method = SequenceMethod.RootTest,
+                    Description = "Root test (converges to 0)",
                     ComputedTerms = testTerms
                 };
             }
@@ -542,7 +558,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Root test (diverges)",
+                    Method = SequenceMethod.RootTest,
+                    Description = "Root test (diverges)",
                     ComputedTerms = testTerms
                 };
             }
@@ -551,7 +568,8 @@ public static class Sequences
                 return new LimitResult
                 {
                     Converges = false,
-                    Method = "Root test (inconclusive)",
+                    Method = SequenceMethod.RootTest,
+                    Description = "Root test (inconclusive)",
                     ComputedTerms = testTerms
                 };
             }
@@ -590,7 +608,8 @@ public static class Sequences
             return new LimitResult
             {
                 Converges = false,
-                Method = "All methods failed",
+                Method = SequenceMethod.None,
+                Description = "All methods failed",
                 ComputedTerms = 0
             };
         }

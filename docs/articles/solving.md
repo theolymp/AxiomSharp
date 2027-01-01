@@ -312,7 +312,8 @@ $y / x^k$. In a differential equation the unit of the argument follows from the 
 | `Status` | `Complete`: these are all solutions. `Partial`: there may be others. `Unknown`: nothing was found, and nothing is proven |
 | `Optimum`, `Value` | for `Minimize` and `Maximize`: how the search ended, and the optimal value |
 | `HasNoSolution` | it is proven that there is no real solution |
-| `IsExact`, `Method` | `false` for numerical approximations; the name of the method |
+| `IsExact` | `false` for numerical approximations |
+| `Method`, `Description` | the method as a `SolutionMethod` (`None` if nothing was found) and as readable text |
 | `Discarded`, `DiscardedPoints` | found, but excluded by a domain or a condition, with the reason |
 | `Requirements` | conditions on parameters and free unknowns, such as $y < 10$ |
 | `Steps` | the worked solution |
@@ -325,11 +326,23 @@ Domains, guards and their strengths are described in [Domains, guards and assump
 ## Options for production code
 
 `Problem.Solve(SolverOptions)` takes switches. `RecordSteps = false` skips building the worked steps (`Steps` is empty).
-The solutions, `Status`, `Method`, `Discarded`, `Requirements` and `Warnings` are the same as with the default options.
+The solutions, `Status`, `Method`, `Description`, `Discarded`, `Requirements` and `Warnings` are the same as with the default options.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverOptionsExamples.cs#SolverOptions)]
 
-`RecordSteps` is the only switch so far. Skipping the result checks or a final simplification is not offered: each check
+`WorkLimit` and a `CancellationToken` end searches that would run too long, for example coupled polynomial systems of
+higher degree. The limit counts work (elimination, factorisation, root isolation, weighted by the size of the numbers),
+not time, so it gives the same result on every machine. It is off by default. A reached limit is not an error and not
+"no solution": `Limit` says during which part it was reached, `Status` is `Unknown` or `Partial`, and `HasNoSolution` is
+`false`. Cancellation throws `OperationCanceledException`. `DynamicalSystem.FixedPoints`, `Bifurcations` and `Regions`
+of the [dynamics module](../modules/dynamics.md) take the same arguments.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverOptionsExamples.cs#SolverLimit)]
+
+The units have no meaning outside the solver and may change between versions. Methods registered from outside and custom
+optimizers are not interrupted while they run; a direct call of `PolynomialIdeal.Solve` or a factorisation has no limit.
+
+Skipping the result checks or a final simplification is not offered: each check
 in the solver either filters solutions, which must stay, or decides whether a value is exact, which changes the answer.
 
 ## Numerical solutions

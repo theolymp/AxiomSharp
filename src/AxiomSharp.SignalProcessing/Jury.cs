@@ -23,7 +23,7 @@ public enum Stability
 public sealed record JuryCondition(string Description, bool Satisfied);
 
 /// <summary>The result of the Jury test: the class, the conditions checked and the rows of the Jury table.</summary>
-public sealed record JuryResult(Stability Stability, IReadOnlyList<JuryCondition> Conditions, IReadOnlyList<Rational[]> Table)
+public sealed partial record JuryResult(Stability Stability, IReadOnlyList<JuryCondition> Conditions, IReadOnlyList<Rational[]> Table)
 {
     /// <summary>Whether all roots lie strictly inside the unit circle.</summary>
     public bool IsStable => Stability == Stability.Stable;

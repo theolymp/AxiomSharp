@@ -12,14 +12,14 @@ public class AlgebraGroebnerExamples
     public void ParametricRankCases()
     {
         #region ParametricRankCases
-        var a = Expression.Variable("a");
-        var b = Expression.Variable("b");
+        var a = Var.New();
+        var b = Var.New();
         Expression C(int n) => n;
         // det [[a,1,1],[1,b,1],[1,1,1]] = (a - 1)(b - 1); all 2x2 minors vanish only at a = b = 1
         var m = new AxiomSharp.LinearAlgebra.Matrix(new[,] { { a, C(1), C(1) }, { C(1), b, C(1) }, { C(1), C(1), C(1) } });
-        var cases = ParametricLinearAlgebra.RankCases(m, "a", "b");
+        var cases = ParametricLinearAlgebra.RankCases(m, a, b);
         // rank 3: no equation; rank 2: a b - a - b + 1 = 0 but not a = b = 1; rank 1: a - 1 = 0, b - 1 = 0
-        int rankAt = cases.Single(c => c.Contains(("a", 1), ("b", 7))).Rank;      // 2
+        int rankAt = cases.Single(c => c.Contains(a.Is(1), b.Is(7))).Rank;      // 2
         #endregion
 
         Assert.Equal([3, 2, 1], cases.Select(c => c.Rank));
@@ -85,17 +85,20 @@ public class AlgebraGroebnerExamples
         var direct = (a * a + b * b - 5, a * b - 2).Solve(a, b);     // (a, b) = (1, 2), (2, 1), (-1, -2), (-2, -1)
 
         var ring = new MultivariatePolynomialRing("x", "y");
-        var x = ring.Variable("x");
-        var y = ring.Variable("y");
+        var X = ring.Variable("x");
+        var Y = ring.Variable("y");
 
         // x^2 + y^2 = 5, x y = 2: the lex basis contains the eliminant y^4 - 5 y^2 + 4 = (y^2 - 1)(y^2 - 4)
-        var system = new PolynomialIdeal(x * x + y * y - 5, x * y - 2);
+        var system = new PolynomialIdeal(X * X + Y * Y - 5, X * Y - 2);
         var solution = system.Solve();                        // (1, 2), (2, 1), (-1, -2), (-2, -1)
 
         // eliminating t from x = t^2, y = t^3 gives the implicit equation of the cusp
-        var withT = new MultivariatePolynomialRing("t", "x", "y");
-        var (t, X, Y) = (withT.Variable("t"), withT.Variable("x"), withT.Variable("y"));
-        var cusp = new PolynomialIdeal(X - t * t, Y - t.Power(3)).Eliminate("t");   // < x^3 - y^2 >
+        var t = Var.New();
+        var x = Var.New();
+        var y = Var.New();
+        var withT = new MultivariatePolynomialRing(t, x, y);
+        var cusp = new PolynomialIdeal(withT.FromExpression(x - t * t), withT.FromExpression(y - Expression.Pow(t, 3)))
+            .Eliminate(t);                                    // < x^3 - y^2 >
         #endregion
 
         Assert.True(direct.IsComplete);

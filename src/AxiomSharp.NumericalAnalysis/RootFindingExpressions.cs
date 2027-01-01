@@ -53,7 +53,7 @@ public static partial class RootFinding
     public static RootResult NewtonRaphson(Expression function, Expression derivative, Expression variable, Rational initialGuess,
         EvaluationContext? context = null, Rational tolerance = default, int maxIterations = 100) =>
         NewtonCore(NumericHelpers.Func1(function, variable, context), NumericHelpers.Func1(derivative, variable, context),
-            initialGuess, tolerance, maxIterations, NumericHelpers.Bits(context), CancellationToken.None, "Newton-Raphson");
+            initialGuess, tolerance, maxIterations, NumericHelpers.Bits(context), CancellationToken.None, RootFindingMethod.NewtonRaphson);
 
     /// <summary>Secant method for a symbolic function.</summary>
     public static RootResult SecantMethod(Expression function, Expression variable, Rational x0, Rational x1,
@@ -101,7 +101,7 @@ public static partial class RootFinding
             var found = CertifiedRoots.Find(function, variable, a, b);
             if (found.IsComplete)
             {
-                return [.. found.Roots.Select(r => new RootResult(r.Value, r.Exact is null ? f(r.Value) : Rational.Zero, 0, true, "Interval Newton"))];
+                return [.. found.Roots.Select(r => new RootResult(r.Value, r.Exact is null ? f(r.Value) : Rational.Zero, 0, true, RootFindingMethod.IntervalNewton))];
             }
         }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { }

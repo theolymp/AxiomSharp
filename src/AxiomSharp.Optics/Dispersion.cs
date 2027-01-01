@@ -70,12 +70,17 @@ public sealed record Dispersion
             : Expression.Sqrt(n2).Tidy();
     }
 
-    /// <summary>The index at a wavelength given as a length, for coefficients that belong to <paramref name="unit"/>.</summary>
-    public Expression Index(Quantity wavelength, PhysicalUnit unit)
+    /// <summary>
+    /// The index at a wavelength with a unit (a plain number means metres), for coefficients that belong to <paramref name="unit"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="unit"/> is not a length.</exception>
+    public Expression Index(Si<LengthKind> wavelength, PhysicalUnit unit)
     {
-        ArgumentNullException.ThrowIfNull(wavelength);
         ArgumentNullException.ThrowIfNull(unit);
-        return Index(Expression.Constant(wavelength.In(unit)));
+        var metres = OpticsMath.Given(wavelength, nameof(wavelength));
+        return unit.Dimensions == Dimensions.LengthDimension && unit.PiPower == 0
+            ? Index((metres / Expression.Constant(unit.Factor)).Tidy())
+            : throw new ArgumentException($"{unit.Symbol} is not a unit of length.", nameof(unit));
     }
 
     /// <summary>The Abbe number $V = (n_d - 1)/(n_F - n_C)$ for three wavelengths chosen by the caller (middle, short, long).</summary>

@@ -37,10 +37,49 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
         : this(dimensions, [.. vector.Elements.Select(EvaluateConstant)]) { }
 
     /// <summary>Creates a vector quantity from components given in <paramref name="unit"/> (for example <c>"km/h"</c>); they are converted exactly to SI.</summary>
-    public static VectorQuantity Of(string unit, params Rational[] components)
+    public static VectorQuantity Of(string unit, params Rational[] components) => Of(PhysicalUnit.Parse(unit), components);
+
+    /// <summary>Creates a vector quantity from components given in <paramref name="unit"/> (for example <see cref="PhysicalUnit.KilometerPerHour"/>); they are converted exactly to SI.</summary>
+    /// <exception cref="ArgumentException">The unit is affine (°C, °F) or carries a power of $\pi$ (degrees): no exact component in SI.</exception>
+    public static VectorQuantity Of(PhysicalUnit unit, params Rational[] components)
     {
-        var u = PhysicalUnit.Parse(unit);
-        return new(u.Dimensions, [.. components.Select(c => c * u.Factor)]);
+        ArgumentNullException.ThrowIfNull(unit);
+        ArgumentNullException.ThrowIfNull(components);
+        if (unit.IsAffine || unit.PiPower != 0)
+        {
+            throw new ArgumentException($"Vector components cannot be given in {unit}: the SI values would not be exact multiples.", nameof(unit));
+        }
+
+        return new(unit.Dimensions, [.. components.Select(c => c * unit.Factor)]);
+    }
+
+    /// <summary>
+    /// A vector from expressions in <paramref name="unit"/>, such as <c>Of("m", 3, Expression.Sqrt(3))</c>. The
+    /// components are rationals: a rational expression is kept exactly, an irrational one is rounded to
+    /// <see cref="RationalMath.DefaultDigits"/> digits.
+    /// </summary>
+    /// <exception cref="ArgumentException">A component contains letters.</exception>
+    public static VectorQuantity Of(string unit, params Expression[] components) => Of(PhysicalUnit.Parse(unit), components);
+
+    /// <inheritdoc cref="Of(string, Expression[])"/>
+    public static VectorQuantity Of(PhysicalUnit unit, params Expression[] components)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        return Of(unit, components.Select(c => EvaluateConstant(c.Simplify())).ToArray());
+    }
+
+    /// <summary>
+    /// The vector in the plane with a magnitude and an angle against the $x$ axis, counterclockwise:
+    /// $(m\cos\varphi,\ m\sin\varphi)$, such as <c>Of(10.Newtons().ToQuantity(), 30.Degrees())</c>. A plain number as angle means
+    /// radians. Irrational components are rounded to <see cref="RationalMath.DefaultDigits"/> digits.
+    /// </summary>
+    /// <exception cref="ArgumentException">The angle contains letters.</exception>
+    public static VectorQuantity Of(Quantity magnitude, Si<Angle> angle)
+    {
+        var size = magnitude.SIValue;
+        return new(magnitude.Dimensions,
+            EvaluateConstant((size * Expression.Cos(angle.Value)).Simplify()),
+            EvaluateConstant((size * Expression.Sin(angle.Value)).Simplify()));
     }
 
     private static Rational EvaluateConstant(Expression e)
@@ -75,9 +114,19 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     public Quantity Component(int i) => new(_components[i], Unit);
 
     /// <summary>The components expressed in <paramref name="unit"/> (exact conversion).</summary>
-    public Rational[] In(string unit)
+    public Rational[] In(string unit) => In(PhysicalUnit.Parse(unit));
+
+    /// <summary>The components expressed in <paramref name="unit"/>.</summary>
+    /// <exception cref="ArgumentException">The unit is affine (°C, °F): a vector component has no zero point.</exception>
+    public Rational[] In(PhysicalUnit unit)
     {
-        var f = Unit.ConversionFactorTo(PhysicalUnit.Parse(unit));
+        ArgumentNullException.ThrowIfNull(unit);
+        if (unit.IsAffine)
+        {
+            throw new ArgumentException($"Vector components cannot be given in {unit}: it has a shifted zero point.", nameof(unit));
+        }
+
+        var f = Unit.ConversionFactorTo(unit);
         return [.. _components.Select(c => c * f)];
     }
 

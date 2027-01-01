@@ -7,7 +7,13 @@ namespace AxiomSharp.NumericalAnalysis;
 public static partial class RootFinding
 {
     /// <summary>The result of a root search in <typeparamref name="T"/>: the root, $f$ there, the iterations and whether the tolerance was met.</summary>
-    public sealed record RootResult<T>(T Root, T FunctionValue, int Iterations, bool Converged, string Method);
+    public sealed record RootResult<T>(T Root, T FunctionValue, int Iterations, bool Converged, RootFindingMethod Method)
+    {
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     // default(T) tolerance: 1e-12 (Half and float cannot reach it and stop at maxIterations or a stalled step)
     private static T TolOf<T>(T tolerance) where T : INumber<T> =>
@@ -30,12 +36,12 @@ public static partial class RootFinding
 
         if (T.IsZero(fa))
         {
-            return new(a, fa, 0, true, "Bisection");
+            return new(a, fa, 0, true, RootFindingMethod.Bisection);
         }
 
         if (T.IsZero(fb))
         {
-            return new(b, fb, 0, true, "Bisection");
+            return new(b, fb, 0, true, RootFindingMethod.Bisection);
         }
 
         var two = T.CreateChecked(2);
@@ -53,7 +59,7 @@ public static partial class RootFinding
             if (T.Sign(fa) * T.Sign(fmid) < 0) { b = mid; } else { a = mid; fa = fmid; }
             k++;
         }
-        return new(mid, fmid, k, T.Abs(fmid) < tol || T.Abs(b - a) <= tol, "Bisection");
+        return new(mid, fmid, k, T.Abs(fmid) < tol || T.Abs(b - a) <= tol, RootFindingMethod.Bisection);
     }
 
     /// <summary>
@@ -69,13 +75,13 @@ public static partial class RootFinding
         {
             if (T.Abs(fx) < tol)
             {
-                return new(x, fx, k, true, "Newton-Raphson");
+                return new(x, fx, k, true, RootFindingMethod.NewtonRaphson);
             }
 
             var d = derivative(x);
             if (T.IsZero(d))
             {
-                return new(x, fx, k, false, "Newton-Raphson");
+                return new(x, fx, k, false, RootFindingMethod.NewtonRaphson);
             }
 
             var step = fx / d;
@@ -83,10 +89,10 @@ public static partial class RootFinding
             fx = function(x);
             if (T.Abs(step) < tol)
             {
-                return new(x, fx, k + 1, true, "Newton-Raphson");
+                return new(x, fx, k + 1, true, RootFindingMethod.NewtonRaphson);
             }
         }
-        return new(x, fx, maxIterations, T.Abs(fx) < tol, "Newton-Raphson");
+        return new(x, fx, maxIterations, T.Abs(fx) < tol, RootFindingMethod.NewtonRaphson);
     }
 
     /// <summary>
@@ -102,12 +108,12 @@ public static partial class RootFinding
         {
             if (T.Abs(f1) < tol)
             {
-                return new(x1, f1, k, true, "Secant");
+                return new(x1, f1, k, true, RootFindingMethod.Secant);
             }
 
             if (f1 == f0)
             {
-                return new(x1, f1, k, false, "Secant");
+                return new(x1, f1, k, false, RootFindingMethod.Secant);
             }
 
             var x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
@@ -115,10 +121,10 @@ public static partial class RootFinding
             f1 = function(x1);
             if (T.Abs(x1 - x0) < tol)
             {
-                return new(x1, f1, k + 1, true, "Secant");
+                return new(x1, f1, k + 1, true, RootFindingMethod.Secant);
             }
         }
-        return new(x1, f1, maxIterations, T.Abs(f1) < tol, "Secant");
+        return new(x1, f1, maxIterations, T.Abs(f1) < tol, RootFindingMethod.Secant);
     }
 
     /// <summary>
@@ -146,7 +152,7 @@ public static partial class RootFinding
             var m = (c - b) / two;
             if (T.Abs(fb) < tol || T.Abs(m) <= tol)
             {
-                return new(b, fb, k, true, "Brent");
+                return new(b, fb, k, true, RootFindingMethod.Brent);
             }
 
             if (T.Abs(e) >= tol && T.Abs(fa) > T.Abs(fb))
@@ -176,7 +182,7 @@ public static partial class RootFinding
             b += T.Abs(d) > tol ? d : (m > T.Zero ? tol : -tol);
             fb = function(b);
         }
-        return new(b, fb, maxIterations, T.Abs(fb) < tol, "Brent");
+        return new(b, fb, maxIterations, T.Abs(fb) < tol, RootFindingMethod.Brent);
     }
 
     /// <summary>
@@ -203,13 +209,13 @@ public static partial class RootFinding
             fc = function(c);
             if (T.Abs(fc) < tol || T.Abs(b - a) < tol)
             {
-                return new(c, fc, k + 1, true, "Regula Falsi");
+                return new(c, fc, k + 1, true, RootFindingMethod.RegulaFalsi);
             }
 
             if (T.Sign(fc) == T.Sign(fb)) { b = c; fb = fc; if (side == -1) { fa /= two; } side = -1; }
             else { a = c; fa = fc; if (side == 1) { fb /= two; } side = 1; }
         }
-        return new(c, fc, maxIterations, T.Abs(fc) < tol, "Regula Falsi");
+        return new(c, fc, maxIterations, T.Abs(fc) < tol, RootFindingMethod.RegulaFalsi);
     }
 
     /// <summary>
@@ -230,12 +236,12 @@ public static partial class RootFinding
 
         if (T.IsZero(fa))
         {
-            return new(a, fa, 0, true, "Ridders");
+            return new(a, fa, 0, true, RootFindingMethod.Ridders);
         }
 
         if (T.IsZero(fb))
         {
-            return new(b, fb, 0, true, "Ridders");
+            return new(b, fb, 0, true, RootFindingMethod.Ridders);
         }
 
         T x = a, fx = fa, two = T.CreateChecked(2);
@@ -246,14 +252,14 @@ public static partial class RootFinding
             var root = T.Sqrt(fm * fm - fa * fb);
             if (T.IsZero(root))
             {
-                return new(m, fm, k + 1, T.Abs(fm) < tol, "Ridders");
+                return new(m, fm, k + 1, T.Abs(fm) < tol, RootFindingMethod.Ridders);
             }
 
             x = m + (m - a) * T.CreateChecked(T.Sign(fa - fb)) * fm / root;
             fx = function(x);
             if (T.Abs(fx) < tol)
             {
-                return new(x, fx, k + 1, true, "Ridders");
+                return new(x, fx, k + 1, true, RootFindingMethod.Ridders);
             }
 
             if (T.Sign(fm) != T.Sign(fx)) { a = m; fa = fm; b = x; fb = fx; }
@@ -261,9 +267,9 @@ public static partial class RootFinding
             else { a = x; fa = fx; }
             if (T.Abs(b - a) < tol)
             {
-                return new(x, fx, k + 1, true, "Ridders");
+                return new(x, fx, k + 1, true, RootFindingMethod.Ridders);
             }
         }
-        return new(x, fx, maxIterations, T.Abs(fx) < tol, "Ridders");
+        return new(x, fx, maxIterations, T.Abs(fx) < tol, RootFindingMethod.Ridders);
     }
 }

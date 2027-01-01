@@ -22,10 +22,16 @@ public static partial class Interpolation
     /// $a_0,a_1,\dots$ with $P=\sum a_kx^k$ for Lagrange, Hermite and Chebyshev interpolation, the divided differences
     /// $f[x_0,\dots,x_k]$ for Newton interpolation, and $p_0,\dots,p_m,q_0,\dots,q_n$ for rational interpolation.
     /// </remarks>
-    public record InterpolationResult(
+    public partial record InterpolationResult(
         Expression Polynomial,
         Rational[] Coefficients,
-        string Method);
+        InterpolationMethod Method)
+    {
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     private static Expression C(Rational r) => Expression.Constant(r);
 
@@ -126,7 +132,7 @@ public static partial class Interpolation
             Steps.AddFormula("Sum of all terms", $"P(x) = {Poly(Padded(monomial, Math.Max(n, 1)))}");
         }
 
-        return new InterpolationResult(polynomial, Padded(monomial, n)[..n], "Lagrange");
+        return new InterpolationResult(polynomial, Padded(monomial, n)[..n], InterpolationMethod.Lagrange);
     }
 
     // ------------------------------------------------------------------ Newton
@@ -183,7 +189,7 @@ public static partial class Interpolation
             coefficients[i] = table[0, i];
         }
 
-        return new InterpolationResult(polynomial, coefficients, "Newton");
+        return new InterpolationResult(polynomial, coefficients, InterpolationMethod.Newton);
     }
 
     // ------------------------------------------------------------------ Hermite
@@ -251,7 +257,7 @@ public static partial class Interpolation
             Steps.AddFormula("Hermite polynomial", $"H(x) = {Poly(Padded(monomial, m))}");
         }
 
-        return new InterpolationResult(polynomial, Padded(monomial, m), "Hermite");
+        return new InterpolationResult(polynomial, Padded(monomial, m), InterpolationMethod.Hermite);
     }
 
     // ------------------------------------------------------------------ splines
@@ -284,9 +290,9 @@ public static partial class Interpolation
         /// Result of a spline construction: the polynomial pieces and the boundary condition
         /// (<c>"Natural"</c>, <c>"Clamped"</c> or <c>"Linear"</c>).
         /// </summary>
-        public record SplineResult(
+        public partial record SplineResult(
             SplineSegment[] Segments,
-            string BoundaryCondition);
+            SplineBoundary BoundaryCondition);
 
         private static void Check(Rational[] x, Rational[] y)
         {
@@ -390,7 +396,7 @@ public static partial class Interpolation
                     }
                 }
             }
-            return new SplineResult(segments, slopeStart is null ? "Natural" : "Clamped");
+            return new SplineResult(segments, slopeStart is null ? SplineBoundary.Natural : SplineBoundary.Clamped);
         }
 
         /// <summary>
@@ -534,7 +540,7 @@ public static partial class Interpolation
             segments[i] = new CubicSpline.SplineSegment(yValues[i], (yValues[i + 1] - yValues[i]) / (xValues[i + 1] - xValues[i]),
                 Rational.Zero, Rational.Zero, xValues[i], xValues[i + 1]);
         }
-        return new CubicSpline.SplineResult(segments, "Linear");
+        return new CubicSpline.SplineResult(segments, SplineBoundary.Linear);
     }
 
     // ------------------------------------------------------------------ barycentric
@@ -542,7 +548,7 @@ public static partial class Interpolation
     /// <summary>
     /// Barycentric form of the interpolation polynomial: $P(x)=\dfrac{\sum_j \frac{w_j}{x-x_j}y_j}{\sum_j\frac{w_j}{x-x_j}}$ with $w_j=\prod_{k\ne j}(x_j-x_k)^{-1}$.
     /// </summary>
-    public sealed record BarycentricInterpolant(Rational[] Nodes, Rational[] Values, Rational[] Weights)
+    public sealed partial record BarycentricInterpolant(Rational[] Nodes, Rational[] Values, Rational[] Weights)
     {
         /// <summary>Evaluates in $O(n)$ operations (returns the data value exactly at a node).</summary>
         public Rational Evaluate(Rational x)
@@ -637,7 +643,7 @@ public static partial class Interpolation
         var ys = xs.Select(function).ToArray();
         NumericHelpers.Values("Chebyshev nodes", "x", xs);
         var r = LagrangeInterpolation(xs, ys);
-        return r with { Method = "Chebyshev" };
+        return r with { Method = InterpolationMethod.Chebyshev };
     }
 
     /// <summary>Chebyshev interpolation of a symbolic function.</summary>
@@ -774,6 +780,6 @@ public static partial class Interpolation
         {
             Steps.AddFormula("Solve the homogeneous system $p(x_i)-y_iq(x_i)=0$", $"p(x) = {Poly(p)},\\quad q(x) = {Poly(q)}", rule: "rational interpolation");
         }
-        return new InterpolationResult(FromMonomials(p, x) / FromMonomials(q, x), v, "Rational");
+        return new InterpolationResult(FromMonomials(p, x) / FromMonomials(q, x), v, InterpolationMethod.Rational);
     }
 }

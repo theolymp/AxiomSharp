@@ -280,7 +280,7 @@ refined by 60 bisection steps; a sign change across a pole, where $\lvert f_i - 
 
 `InteractiveOptions` controls size (`Width`, `Height`), `EnableZoom` and `EnablePan` (the Chart.js zoom plugin),
 `ShowGrid`, `ShowAxes` (axes through the origin or at the edges), `EnableExport` (export buttons), `EnableAnimation`
-(the explorer's animation controls) and `Theme` (`light` or `dark`). The pages load their scripts (MathJax 3.2.2,
+(the explorer's animation controls) and `Theme` (`PlotTheme.Light` or `PlotTheme.Dark`). The pages load their scripts (MathJax 3.2.2,
 Chart.js 4.4.1, chartjs-plugin-zoom 2.0.1 with Hammer.js 2.0.8, Plotly 2.35.2, all with pinned versions) from public CDNs, so
 viewing them requires internet access. Titles, names and labels are HTML-encoded, numbers are written in the invariant culture,
 and colours that are not plain CSS colour tokens are replaced by black.

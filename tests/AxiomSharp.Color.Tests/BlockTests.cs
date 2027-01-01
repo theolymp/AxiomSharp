@@ -1,4 +1,5 @@
 using AxiomSharp.Colors;
+using AxiomSharp.TestSupport;
 
 namespace AxiomSharp.Color.Tests;
 
@@ -67,9 +68,10 @@ public class BlockTests
         Assert.Equal(source[0].ToOklab(), lab[63]);
         Assert.Equal(0.4f, back[63].R, 1e-5f);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        ColorBlocks.ToOklab(source, lab);
-        ColorBlocks.ToSrgb(lab, back);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocated.Bytes(() =>
+        {
+            ColorBlocks.ToOklab(source, lab);
+            ColorBlocks.ToSrgb(lab, back);
+        }));
     }
 }

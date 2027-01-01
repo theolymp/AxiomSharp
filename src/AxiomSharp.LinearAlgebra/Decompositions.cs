@@ -15,7 +15,7 @@ public static partial class Decompositions
     public record QRDecomposition(Matrix Q, Matrix R);
 
     /// <summary>Eigenvalue decomposition result: the eigenvectors are the columns of <see cref="Eigenvectors"/>.</summary>
-    public record EigenDecomposition(Vector Eigenvalues, Matrix Eigenvectors)
+    public partial record EigenDecomposition(Vector Eigenvalues, Matrix Eigenvectors)
     {
         /// <summary>True if the columns of <see cref="Eigenvectors"/> are a basis of eigenvectors. False if an eigenvalue is
         /// defective (the missing columns are then generalised eigenvectors) or its eigenspace could not be determined.</summary>
@@ -37,7 +37,7 @@ public static partial class Decompositions
     /// <param name="GeometricMultiplicity">$\dim\ker(A - \lambda I)$.</param>
     /// <param name="Eigenvectors">A basis of the eigenspace (genuine eigenvectors only).</param>
     /// <param name="Chains">Jordan chains $p_1, \dots, p_k$ with $(A - \lambda I)p_1 = 0$ and $(A - \lambda I)p_j = p_{j-1}$, longest first.</param>
-    public sealed record Eigenspace(Expression Eigenvalue, int AlgebraicMultiplicity, int GeometricMultiplicity,
+    public sealed partial record Eigenspace(Expression Eigenvalue, int AlgebraicMultiplicity, int GeometricMultiplicity,
         ImmutableArray<Vector> Eigenvectors, ImmutableArray<ImmutableArray<Vector>> Chains)
     {
         /// <summary>True if there are fewer independent eigenvectors than the algebraic multiplicity.</summary>
@@ -107,13 +107,25 @@ public static partial class Decompositions
     public static Expression CharacteristicPolynomial(Matrix a, string variable = "lambda", EvaluationContext? context = null)
         => CharacteristicPolynomial((Matrix<Expression>)a, variable, context);
 
+    /// <inheritdoc cref="CharacteristicPolynomial(Matrix{Expression}, VariableExpression, EvaluationContext?)"/>
+    public static Expression CharacteristicPolynomial(Matrix a, VariableExpression variable, EvaluationContext? context = null)
+        => CharacteristicPolynomial((Matrix<Expression>)a, variable, context);
+
     /// <summary>
     /// Characteristic polynomial $\det(\lambda I - A)$ (the division-free Berkowitz algorithm, exactly for
     /// rational matrices and symbolically via <see cref="Berkowitz"/> otherwise), as an expression in
     /// <paramref name="variable"/>.
     /// </summary>
     public static Expression CharacteristicPolynomial(Matrix<Expression> a, string variable = "lambda", EvaluationContext? context = null)
+        => CharacteristicPolynomial(a, Expression.Variable(variable), context);
+
+    /// <summary>
+    /// Characteristic polynomial $\det(tI - A)$ as an expression in the variable <paramref name="variable"/> itself (a variable
+    /// that occurs in the entries under the same name stays a different one).
+    /// </summary>
+    public static Expression CharacteristicPolynomial(Matrix<Expression> a, VariableExpression variable, EvaluationContext? context = null)
     {
+        ArgumentNullException.ThrowIfNull(variable);
         if (!a.IsSquare)
         {
             throw new ArgumentException("Characteristic polynomial requires a square matrix");
@@ -125,7 +137,7 @@ public static partial class Decompositions
         }
 
         var c = new Matrix<Rational>(r).CharacteristicPolynomial().Coefficients;
-        var x = Expression.Variable(variable);
+        var x = variable;
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = c.Length - 1; i >= 0; i--)
         {
@@ -449,7 +461,7 @@ public static partial class Decompositions
     /// <param name="Trigonometric">The trigonometric form, valid where $\Delta \le 0$ and $p \lt 0$ (always the case for a real symmetric
     /// matrix that is not a multiple of $I$); equal to <paramref name="Cardano"/> when $p = 0$ identically.</param>
     /// <param name="IsSymmetric">True if the entries satisfy $a_{ij} = a_{ji}$ structurally (real symmetric for real parameters).</param>
-    public sealed record CubicEigenvalues(Expression Trace, Expression MinorSum, Expression Determinant, Expression P, Expression Q,
+    public sealed partial record CubicEigenvalues(Expression Trace, Expression MinorSum, Expression Determinant, Expression P, Expression Q,
         Expression Discriminant, ImmutableArray<Expression> Cardano, ImmutableArray<Expression> Trigonometric, bool IsSymmetric)
     {
         /// <summary>The eigenvalues from a factorisation, valid for all values of the variables, if the characteristic polynomial has a
@@ -562,7 +574,7 @@ public static partial class Decompositions
     /// <param name="Eigenvalues">The eigenvalues found, each repeated according to its multiplicity.</param>
     /// <param name="Remainder">The part of the characteristic polynomial in <c>lambda</c> that is still unsolved (1 if nothing is left).</param>
     /// <param name="IsComplete">True if all $n$ eigenvalues are in <paramref name="Eigenvalues"/>.</param>
-    public sealed record SymbolicSpectrum(ImmutableArray<Expression> Eigenvalues, Expression Remainder, bool IsComplete);
+    public sealed partial record SymbolicSpectrum(ImmutableArray<Expression> Eigenvalues, Expression Remainder, bool IsComplete);
 
     /// <summary>The same for a <see cref="Matrix"/> node (delegates to the generic matrix).</summary>
     public static SymbolicSpectrum SymbolicEigenvalues(Matrix a, EvaluationContext? context = null)
@@ -973,7 +985,7 @@ public static partial class Decompositions
             }
             // the nested radicals of coefficients with many letters grow beyond what the simplifier handles (it does not terminate in reasonable time):
             // then the formulas are built for the letters _p, _q, _r and the coefficients are put in afterwards, without simplification
-            bool large = p.ToString().Length + q.ToString().Length + r.ToString().Length > 60;
+            bool large = ExpressionText.Key(p).Length + ExpressionText.Key(q).Length + ExpressionText.Key(r).Length > 60;
             var (pf, qf, rf) = large ? (Expression.Variable("_p"), Expression.Variable("_q"), Expression.Variable("_r")) : (p, q, r);
             Expression Insert(Expression e) => large ? e.Substitute("_p", p).Substitute("_q", q).Substitute("_r", r) : e;
 
@@ -1380,6 +1392,14 @@ public static partial class Decompositions
         var root = Expression.Sqrt(disc);
         var l1 = ((trace - root) * half).Simplify();
         var l2 = ((trace + root) * half).Simplify();
+        if (trace is ConstantExpression { Value.IsZero: true })
+        {
+            // trace 0: the roots are ±sqrt(-det), without the factors 1/2 and 4 that would cancel
+            var magnitude = Expression.Sqrt((-det).Simplify()).Simplify();
+            l1 = (-magnitude).Simplify();
+            l2 = magnitude;
+        }
+
         if (IsZeroDeep(disc))
         {
             l1 = l2 = Norm(trace * half);

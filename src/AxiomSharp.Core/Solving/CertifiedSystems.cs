@@ -8,17 +8,17 @@ namespace AxiomSharp.Core.Solving;
 /// <param name="Lower">Lower corner of the proved enclosure.</param>
 /// <param name="Upper">Upper corner of the proved enclosure.</param>
 /// <param name="IsExact"><c>true</c> if <paramref name="Value"/> solves the system exactly.</param>
-public sealed record CertifiedPoint(Rational[] Value, Rational[] Lower, Rational[] Upper, bool IsExact);
+public sealed partial record CertifiedPoint(Rational[] Value, Rational[] Lower, Rational[] Upper, bool IsExact);
 
 /// <summary>A box in which neither the presence nor the absence of a solution could be proved.</summary>
 /// <param name="Lower">Lower corner.</param>
 /// <param name="Upper">Upper corner.</param>
-public sealed record UndecidedBox(Rational[] Lower, Rational[] Upper);
+public sealed partial record UndecidedBox(Rational[] Lower, Rational[] Upper);
 
 /// <summary>The proved solutions of a system in a box together with the boxes that stayed open.</summary>
 /// <param name="Points">The solutions, ordered by their coordinates.</param>
 /// <param name="Undecided">Boxes that may hold further solutions; empty if the list is proved to be complete.</param>
-public sealed record CertifiedPointSet(IReadOnlyList<CertifiedPoint> Points, IReadOnlyList<UndecidedBox> Undecided)
+public sealed partial record CertifiedPointSet(IReadOnlyList<CertifiedPoint> Points, IReadOnlyList<UndecidedBox> Undecided)
 {
     /// <summary><c>true</c> if it is proved that the box holds no other solutions.</summary>
     public bool IsComplete => Undecided.Count == 0;
@@ -90,6 +90,7 @@ public static class CertifiedSystems
             int boxes = 0;
             while (work.Count > 0)
             {
+                WorkBudget.Current?.Charge(SearchStage.Search, 16);
                 var X = work.Pop();
                 if (++boxes > limit || unsupported) { Open(X); continue; }
                 switch (Test(ref X, out var region))

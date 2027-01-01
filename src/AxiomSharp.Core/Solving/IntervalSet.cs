@@ -367,6 +367,15 @@ internal static class RealOrder
             return d.IsNegative ? -1 : 1;
         }
 
+        // the same sum of the same terms, such as -2(-u - π) and 2u + 2π: proved without the costly paths below
+        var terms = new Dictionary<Expression, Rational>();
+        Collect(a, Rational.One, terms);
+        Collect(b, -Rational.One, terms);
+        if (terms.Values.All(c => c.IsZero))
+        {
+            return 0;
+        }
+
         using (Steps.Record())
         {
             if ((a - b).Simplify() is ConstantExpression { Value: var exact })
@@ -385,10 +394,28 @@ internal static class RealOrder
 
             return Real.TryCompare(ra, rb, Real.ComparisonDigits, out int sign) ? sign : 0;
         }
-        catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException)
+        catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException and not SearchLimitException)
         {
             return 0; // no Real form (for example RootOf): equal to the precision available
         }
+    }
+
+    // writes factor * e as a sum of terms with rational coefficients; a number is the term 1
+    private static void Collect(Expression e, Rational factor, Dictionary<Expression, Rational> terms)
+    {
+        switch (e)
+        {
+            case ConstantExpression { IsApproximate: false } c: Add(Expression.Constant(Rational.One), factor * c.Value); break;
+            case AddExpression s: Collect(s.Left, factor, terms); Collect(s.Right, factor, terms); break;
+            case SubtractExpression s: Collect(s.Left, factor, terms); Collect(s.Right, -factor, terms); break;
+            case NegateExpression n: Collect(n.Operand, -factor, terms); break;
+            case MultiplyExpression { Left: ConstantExpression { IsApproximate: false } c } m: Collect(m.Right, factor * c.Value, terms); break;
+            case MultiplyExpression { Right: ConstantExpression { IsApproximate: false } c } m: Collect(m.Left, factor * c.Value, terms); break;
+            case DivideExpression { Right: ConstantExpression { IsApproximate: false, Value.IsZero: false } c } d: Collect(d.Left, factor / c.Value, terms); break;
+            default: Add(e, factor); break;
+        }
+
+        void Add(Expression term, Rational c) => terms[term] = terms.TryGetValue(term, out var sum) ? sum + c : c;
     }
 
     // Sorting and merging interval endpoints compares the same endpoint expressions many times; their 60-digit values

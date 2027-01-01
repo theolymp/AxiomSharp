@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Solving;
 using AxiomSharp.Core.Algebra;
 
 namespace AxiomSharp.AlgebraicStructures;
@@ -138,6 +139,7 @@ public static partial class Groebner
         };
         while (open.Count > 0)
         {
+            WorkBudget.Current?.Charge(SearchStage.Elimination, (long)dimension * (echelon.Count + 1));
             var (m, origin) = open.First();
             open.Remove(m);
             if (leading.Any(l => l.Divides(m)))

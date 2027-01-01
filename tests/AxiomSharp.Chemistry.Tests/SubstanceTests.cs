@@ -1,4 +1,5 @@
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Chemistry.Tests;
 
@@ -104,10 +105,10 @@ public class SubstanceTests
     public void Masses()
     {
         // 2 * 1.008 + 15.999
-        Assert.Equal(R(18015, 1000), ChemicalFormula.Parse("H2O").MolarMass().Value);
+        Assert.Equal(R(18015, 1000000), ChemicalFormula.Parse("H2O").MolarMass().Value);
         Assert.Equal(R(2016, 18015), ChemicalFormula.Parse("H2O").MassFractions()[Element.Of("H")]);
         Assert.Throws<InvalidOperationException>(() => ChemicalFormula.Parse("TcO4-").MolarMass());
-        Assert.Equal(R(97) + 4 * R(15999, 1000), ChemicalFormula.Parse("TcO4-").MolarMass(("Tc", 97)).Value);
+        Assert.Equal(R(97, 1000) + 4 * R(15999, 1000000), ChemicalFormula.Parse("TcO4-").MolarMass(("Tc", 97.GramsPerMole())).Value);
         Assert.Equal("CH2O", ChemicalFormula.Parse("C6H12O6").Empirical().ToString());
     }
 

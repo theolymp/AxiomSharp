@@ -896,7 +896,7 @@ public record PlotStyle
 /// <summary>
 /// Result of a plotting operation containing metadata and statistics.
 /// </summary>
-public record PlotResult
+public partial record PlotResult
 {
     /// <summary>Number of points actually drawn (for histograms the number of data values).</summary>
     public int PointCount { get; init; }

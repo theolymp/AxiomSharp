@@ -191,7 +191,7 @@ public sealed class EqualizerBand
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Shape} f={Frequency} G={GainDb} dB Q={Q}";
+    public override string ToString() => $"{Shape} f={Frequency} G={ExpressionText.Factor(GainDb)} dB Q={Q}";
 }
 
 /// <summary>Cascades of equaliser bands.</summary>

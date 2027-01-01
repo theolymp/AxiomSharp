@@ -61,7 +61,7 @@ public sealed record PolynomialSolutionCell(
 /// <see cref="PolynomialIdeal.Decompose"/>). The cells may overlap; none is empty; no cells means no solutions.
 /// </summary>
 /// <param name="Cells">The pieces, the generic ones first.</param>
-public sealed record PolynomialSolutionSet(IReadOnlyList<PolynomialSolutionCell> Cells)
+public sealed partial record PolynomialSolutionSet(IReadOnlyList<PolynomialSolutionCell> Cells)
 {
     /// <summary>The dimension of the solution set (the largest cell dimension); $-1$ if there is no solution.</summary>
     public int Dimension => Cells.Count == 0 ? -1 : Cells.Max(c => c.Dimension);

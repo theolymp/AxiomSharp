@@ -392,7 +392,7 @@ internal static class RangeAnalysis
                         case "lambertw": return [new(Ext.Of(-Rational.One), true, Ext.PosInf, false)];
                         case "lambertwm": return [new(Ext.NegInf, false, Ext.Of(-Rational.One), true)];
                         case "arctan" or "atan": return SameSign(arg, Ext.Of(2));
-                        case "ln" or "log" when arg.All(i => ConditionAnalysis.Holds(i, RelationKind.Greater)):
+                        case "ln" or "log" or "log10" or "log2" when arg.All(i => ConditionAnalysis.Holds(i, RelationKind.Greater)):
                             return SameSign(Map(arg, i => Iv.Add(i, Iv.Point(-Rational.One)))!, Ext.PosInf);
                         case "sqrt":
                             {

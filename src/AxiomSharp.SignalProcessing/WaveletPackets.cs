@@ -7,7 +7,7 @@ namespace AxiomSharp.SignalProcessing;
 /// The bands of a wavelet packet transform in natural order: after one level (approximation, detail), after two (aa, ad, da, dd), and so
 /// on. All bands have the same length. The order is that of the filter tree, not of increasing frequency.
 /// </summary>
-public sealed record WaveletPacket(IReadOnlyList<Sequence> Bands);
+public sealed partial record WaveletPacket(IReadOnlyList<Sequence> Bands);
 
 /// <summary>One band of a wavelet packet tree: the band number <paramref name="Index"/> (natural order) after <paramref name="Level"/> splits.</summary>
 /// <param name="Level">The depth in the tree, 0 for the signal itself.</param>
@@ -28,7 +28,7 @@ public sealed record WaveletPacketNode(int Level, int Index, Sequence Coefficien
 /// <summary>
 /// A basis chosen from a wavelet packet tree: the bands from left to right, which together cover the tree, and the total cost.
 /// </summary>
-public sealed record WaveletPacketBasis(IReadOnlyList<WaveletPacketNode> Nodes, Rational Cost);
+public sealed partial record WaveletPacketBasis(IReadOnlyList<WaveletPacketNode> Nodes, Rational Cost);
 
 /// <summary>
 /// An additive cost for best-basis selection: the cost of a band is the sum of the costs of its values.

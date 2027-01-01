@@ -45,6 +45,10 @@ public static class TransformationRules
     public static (Expression Result, Expression Substitution) TrigonometricSubstitution(Expression expr, VariableExpression variable, TrigSubstitutionType type, string newVariable = "θ")
         => SymbolIsolation.Run([expr], variable, (e, name) => TrigonometricSubstitution(e[0], name, type, newVariable), static (r, restore, _) => (restore(r.Result), restore(r.Substitution)));
 
+    /// <summary>The substitution with the new variable as an object, which the result then contains.</summary>
+    public static (Expression Result, Expression Substitution) TrigonometricSubstitution(Expression expr, VariableExpression variable, TrigSubstitutionType type, VariableExpression newVariable)
+        => Into(expr, variable, newVariable, (e, name, placeholder) => TrigonometricSubstitution(e, name, type, placeholder));
+
     /// <summary>Form of the overload that takes the variable by name.</summary>
     public static (Expression Result, Expression Substitution) TrigonometricSubstitution(Expression expr, string variable, TrigSubstitutionType type, string newVariable = "θ")
     {
@@ -63,6 +67,10 @@ public static class TransformationRules
     /// <summary>Hyperbolic substitution: $x = a\sinh t$ for $\sqrt{x^2+a^2}$ and $x = a\cosh t$, $t \ge 0$, for $\sqrt{x^2-a^2}$.</summary>
     public static (Expression Result, Expression Substitution) HyperbolicSubstitution(Expression expr, VariableExpression variable, string newVariable = "t")
         => SymbolIsolation.Run([expr], variable, (e, name) => HyperbolicSubstitution(e[0], name, newVariable), static (r, restore, _) => (restore(r.Result), restore(r.Substitution)));
+
+    /// <summary>The substitution with the new variable as an object, which the result then contains.</summary>
+    public static (Expression Result, Expression Substitution) HyperbolicSubstitution(Expression expr, VariableExpression variable, VariableExpression newVariable)
+        => Into(expr, variable, newVariable, (e, name, placeholder) => HyperbolicSubstitution(e, name, placeholder));
 
     /// <summary>Form of the overload that takes the variable by name.</summary>
     public static (Expression Result, Expression Substitution) HyperbolicSubstitution(Expression expr, string variable, string newVariable = "t")
@@ -83,6 +91,10 @@ public static class TransformationRules
     /// </summary>
     public static (Expression Result, Expression Substitution) WeierstrassSubstitution(Expression expr, VariableExpression variable, string newVariable = "t")
         => SymbolIsolation.Run([expr], variable, (e, name) => WeierstrassSubstitution(e[0], name, newVariable), static (r, restore, _) => (restore(r.Result), restore(r.Substitution)));
+
+    /// <summary>The substitution with the new variable as an object, which the result then contains.</summary>
+    public static (Expression Result, Expression Substitution) WeierstrassSubstitution(Expression expr, VariableExpression variable, VariableExpression newVariable)
+        => Into(expr, variable, newVariable, (e, name, placeholder) => WeierstrassSubstitution(e, name, placeholder));
 
     /// <summary>Form of the overload that takes the variable by name.</summary>
     public static (Expression Result, Expression Substitution) WeierstrassSubstitution(Expression expr, string variable, string newVariable = "t")
@@ -117,6 +129,10 @@ public static class TransformationRules
     /// </summary>
     public static (Expression Result, Expression Substitution) EulerSubstitution(Expression expr, VariableExpression variable, int eulerType = 1, string newVariable = "t")
         => SymbolIsolation.Run([expr], variable, (e, name) => EulerSubstitution(e[0], name, eulerType, newVariable), static (r, restore, _) => (restore(r.Result), restore(r.Substitution)));
+
+    /// <summary>The Euler substitution with the new variable as an object, which the result then contains.</summary>
+    public static (Expression Result, Expression Substitution) EulerSubstitution(Expression expr, VariableExpression variable, int eulerType, VariableExpression newVariable)
+        => Into(expr, variable, newVariable, (e, name, placeholder) => EulerSubstitution(e, name, eulerType, placeholder));
 
     /// <summary>Form of the overload that takes the variable by name.</summary>
     public static (Expression Result, Expression Substitution) EulerSubstitution(Expression expr, string variable, int eulerType = 1, string newVariable = "t")
@@ -222,5 +238,24 @@ public static class TransformationRules
         public override Expression VisitFunction(FunctionExpression e) => e.GetType() == typeof(FunctionExpression)
             ? new FunctionExpression(e.FunctionName, Apply(e.Argument))
             : e.WithChildren([.. e.GetChildren().Select(Apply)]);
+    }
+
+    // the name-based rule writes a placeholder, which is then replaced by the caller's new variable
+    private static (Expression Result, Expression Substitution) Into(Expression expr, VariableExpression variable, VariableExpression newVariable,
+        Func<Expression, string, string, (Expression Result, Expression Substitution)> rule)
+    {
+        ArgumentNullException.ThrowIfNull(expr);
+        ArgumentNullException.ThrowIfNull(variable);
+        ArgumentNullException.ThrowIfNull(newVariable);
+        if (variable.Symbol == newVariable.Symbol)
+        {
+            throw new ArgumentException("The new variable must differ from the variable it replaces.", nameof(newVariable));
+        }
+
+        const string Placeholder = "__new";
+        var (result, substitution) = SymbolIsolation.Run([expr], variable, (e, name) => rule(e[0], name, Placeholder),
+            static (r, restore, _) => (restore(r.Result), restore(r.Substitution)));
+        var put = new Dictionary<Symbol, Expression> { [new VariableExpression(Placeholder).Symbol] = newVariable };
+        return (result.ReplaceSymbols(put), substitution.ReplaceSymbols(put));
     }
 }

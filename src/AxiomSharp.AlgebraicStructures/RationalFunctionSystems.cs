@@ -9,7 +9,7 @@ namespace AxiomSharp.AlgebraicStructures;
 /// The conditions under which the solution holds: $d \ne 0$ for every denominator $d$ (and every divisor) of the input, and
 /// $\det \ne 0$ for the numerator of the determinant of the system with cleared denominators. Intermediate pivots are not conditions.
 /// </param>
-public sealed record RationalFunctionSolution(Matrix Solution, Expression Determinant, ImmutableArray<Condition> Conditions);
+public sealed partial record RationalFunctionSolution(Matrix Solution, Expression Determinant, ImmutableArray<Condition> Conditions);
 
 public static partial class MultivariatePolynomials
 {

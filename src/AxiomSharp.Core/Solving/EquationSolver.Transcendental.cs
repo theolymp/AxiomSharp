@@ -40,7 +40,7 @@ public partial class EquationSolver
             Steps.Add(s, rule: "interval Newton method");
         }
 
-        return new SolutionResult([.. found.Roots.Select(r => r.ToExpression())], "Interval Newton method", exact, [.. steps]) { IsComplete = found.IsComplete };
+        return new SolutionResult([.. found.Roots.Select(r => r.ToExpression())], SolutionMethod.IntervalNewton, exact, [.. steps]) { IsComplete = found.IsComplete };
     }
 
     private static string Show(Rational? value, string infinity = "∞") => value is { } v ? v.IsInteger ? v.ToString() : v.ToDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture) : infinity;

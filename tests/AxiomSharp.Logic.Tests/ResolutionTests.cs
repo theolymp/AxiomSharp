@@ -124,7 +124,7 @@ public class ResolutionTests
         // two-literal clauses; factoring P(x) or P(y) to P(x) gives the refutation.
         var result = Resolution.Refute([X.ForAll(Y.ForAll(P(X) | P(Y))), X.ForAll(Y.ForAll(!P(X) | !P(Y)))]);
         Assert.True(result.IsProved);
-        Assert.Contains(result.Proof, c => c.Rule == "factoring");
+        Assert.Contains(result.Proof, c => c.Rule == ClauseRule.Factoring);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class ResolutionTests
         };
         var result = Resolution.Prove(Eq(Op(A, B), Op(B, A)), group, 20000);
         Assert.Equal(ResolutionStatus.Proved, result.Status);
-        Assert.Contains(result.Proof, c => c.Rule is "paramodulation" or "demodulation");
+        Assert.Contains(result.Proof, c => c.Rule is ClauseRule.Paramodulation or ClauseRule.Demodulation);
         Assert.True(result.Proof[^1].IsEmpty);
         Assert.True(result.ClausesGenerated < 1000);
         // the equality axioms do not find this proof within the same limit

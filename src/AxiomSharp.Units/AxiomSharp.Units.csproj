@@ -18,6 +18,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AxiomSharp.Calculus" />
     <InternalsVisibleTo Include="AxiomSharp.Physics" />
+    <InternalsVisibleTo Include="AxiomSharp.Circuits" />
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 

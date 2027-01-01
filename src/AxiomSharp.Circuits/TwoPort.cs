@@ -5,7 +5,7 @@ namespace AxiomSharp.Circuits;
 /// <summary>A parameter matrix of a two-port with the conditions under which it holds.</summary>
 /// <param name="Values">The $2 \times 2$ matrix.</param>
 /// <param name="Conditions">Conditions of the circuit and of the conversion.</param>
-public sealed record TwoPortParameters(Matrix Values, ImmutableArray<Condition> Conditions)
+public sealed partial record TwoPortParameters(Matrix Values, ImmutableArray<Condition> Conditions)
 {
     /// <summary>The entry in row and column 0 or 1.</summary>
     public Expression this[int row, int column] => Values[row, column];
@@ -143,9 +143,11 @@ public sealed class TwoPort
             throw new ArgumentException("A two-port parameter matrix is 2 by 2.", nameof(matrix));
         }
 
+        SymbolIsolation.RequireDistinctNames([matrix[0, 0], matrix[0, 1], matrix[1, 0], matrix[1, 1]]);
         var letters = new[] { matrix[0, 0], matrix[0, 1], matrix[1, 0], matrix[1, 1] }.SelectMany(e => e.GetVariables())
             .Where(v => v != Circuit.S.Name).Distinct().Order(StringComparer.Ordinal);
         var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [Circuit.S.Name, .. letters]);
+        ring.Resolve(new[] { matrix[0, 0], matrix[0, 1], matrix[1, 0], matrix[1, 1] }.SelectMany(e => e.GetSymbols()));
         var divisors = new List<MultivariatePolynomial<Rational>>();
         Ratio Parse(Expression value)
         {
@@ -205,6 +207,8 @@ public sealed partial record Circuit
     /// <exception cref="InvalidOperationException">The circuit cannot be driven at these ports.</exception>
     public TwoPort TwoPort((CircuitNode A, CircuitNode B) port1, (CircuitNode A, CircuitNode B) port2)
     {
+        port1 = (NodeOf(port1.A), NodeOf(port1.B));
+        port2 = (NodeOf(port2.A), NodeOf(port2.B));
         CheckPort(port1.A, port1.B);
         CheckPort(port2.A, port2.B);
         return Circuits.TwoPort.Read(this, port1, port2);

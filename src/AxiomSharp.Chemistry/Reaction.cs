@@ -75,7 +75,7 @@ public enum BalanceStatus
 /// For several solutions a basis of the null space, each written as a reaction; every balancing is a combination of them.
 /// </param>
 /// <param name="Reason">Why there is no unique balancing, otherwise <c>null</c>.</param>
-public sealed record Balancing(BalanceStatus Status, Reaction? Reaction, ImmutableArray<Reaction> Independent, string? Reason);
+public sealed partial record Balancing(BalanceStatus Status, Reaction? Reaction, ImmutableArray<Reaction> Independent, string? Reason);
 
 /// <summary>A reaction <c>reactants -&gt; products</c>.</summary>
 public sealed class Reaction : IEquatable<Reaction>

@@ -24,7 +24,7 @@ public static partial class GraphAlgorithms
     /// <param name="HasNegativeCycle"><c>true</c> if a negative cycle is reachable from the source (Bellman&#8211;Ford only).</param>
     /// <param name="Source">The start vertex (<c>default</c> if the result was created without one).</param>
     /// <param name="Reached">The vertices reachable from the source (<c>null</c>: decided by the sentinel distance).</param>
-    public record PathResult<TVertex>(
+    public partial record PathResult<TVertex>(
         Dictionary<TVertex, Rational> Distances,
         Dictionary<TVertex, TVertex?> Predecessors,
         bool HasNegativeCycle = false,
@@ -815,7 +815,7 @@ public static partial class GraphAlgorithms
     /// <param name="Value">The value of a maximum flow, equal to the capacity of a minimum cut.</param>
     /// <param name="Flow">The flow on every arc with positive flow, keyed by (tail, head).</param>
     /// <param name="MinCut">Vertices reachable from the source in the final residual graph (the source side of a minimum cut).</param>
-    public record FlowResult<TVertex>(
+    public partial record FlowResult<TVertex>(
         Rational Value,
         Dictionary<(TVertex From, TVertex To), Rational> Flow,
         HashSet<TVertex> MinCut) where TVertex : IEquatable<TVertex>;

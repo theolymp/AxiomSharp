@@ -113,7 +113,7 @@ public class UnitSolverTests
         // 10 m: t = sqrt(2) s, exact
         var root = Solver.Solve([(h, g * t * t / 2)], [t], h.Is(Q("10 m")), g.Is(Q("10 m/s^2")), t > 0);
         Assert.True(root.Numbers.IsExact);
-        Assert.Equal("(2^(1/2)) s", root.Exact(t)[0].ToString());
+        Assert.Equal("sqrt(2) s", root.Exact(t)[0].ToString());
         Assert.StartsWith("t ≈ 1.41421 s", root.ToString());
     }
 

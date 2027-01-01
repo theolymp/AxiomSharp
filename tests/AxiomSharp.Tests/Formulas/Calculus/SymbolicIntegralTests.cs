@@ -143,7 +143,7 @@ public class SymbolicIntegralTests
 
         // Assert: ∫ -x dx = -x²/2 + C
         Assert.Contains("AddExpression", result.GetType().Name);
-        Assert.Contains("(-", result.ToString());
+        Assert.Equal("-1/2 * x^2 + C1", result.ToString());
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class SymbolicIntegralTests
         // Assert: ∫ sin(x) dx = -cos(x) + C
         Assert.Contains("AddExpression", result.GetType().Name);
         Assert.Contains("cos", result.ToString());
-        Assert.Contains("(-", result.ToString());
+        Assert.Equal("-cos(x) + C1", result.ToString());
     }
 
     [Fact]

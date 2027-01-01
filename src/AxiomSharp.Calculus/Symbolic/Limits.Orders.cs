@@ -97,13 +97,13 @@ public static partial class Limits
                 sign = e.Numerator.IsEven ? sign : -sign;
             }
 
-            return new LimitValue(null, sign, true, "comparison of orders", true);
+            return new LimitValue(null, sign, true, (LimitMethod.OrderComparison, "comparison of orders"), true);
         }
 
         private static LimitValue Value(Expression e)
         {
             var t = e.Tidy();
-            return new LimitValue((t as ConstantExpression)?.Value, 0, true, "comparison of orders", true) { Symbolic = t };
+            return new LimitValue((t as ConstantExpression)?.Value, 0, true, (LimitMethod.OrderComparison, "comparison of orders"), true) { Symbolic = t };
         }
 
         private static bool IsNonZero(Expression e)

@@ -7,7 +7,7 @@ namespace AxiomSharp.Docs.Tests;
 public class PhysicsFormulaTests
 {
     // One test value per variable name, chosen so that every rearrangement (also the square roots) is real.
-    private static readonly Dictionary<string, Rational> Values = new()
+    internal static readonly Dictionary<string, Rational> Values = new()
     {
         ["s"] = 3,
         ["t"] = 2,

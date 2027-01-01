@@ -31,6 +31,12 @@
     <ProjectReference Include="../AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <ProjectReference Include="../AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <ProjectReference Include="../AxiomSharp.Finance/AxiomSharp.Finance.csproj" />
+    <ProjectReference Include="../AxiomSharp.Astronomy/AxiomSharp.Astronomy.csproj" />
+    <ProjectReference Include="../AxiomSharp.Earth/AxiomSharp.Earth.csproj" />
+    <ProjectReference Include="../AxiomSharp.Biology/AxiomSharp.Biology.csproj" />
+    <ProjectReference Include="../AxiomSharp.Languages/AxiomSharp.Languages.csproj" />
+    <ProjectReference Include="../AxiomSharp.Dynamics/AxiomSharp.Dynamics.csproj" />
     <ProjectReference Include="../AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
     <ProjectReference Include="../AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
     <ProjectReference Include="../AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />

@@ -12,6 +12,10 @@ public sealed partial class TransferFunction
     private const int MaxPadeOrder = 64;
     private const int MaxDelayCrossovers = 1000;
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public static TransferFunction PadeDelay(DurationValue time, int order) =>
+        PadeDelay(time.Seconds, order);
+
     /// <summary>
     /// The diagonal Padé approximation of order $n$ of the dead time $e^{-sT}$: $R_{n,n}(sT) = Q(-sT)/Q(sT)$ with
     /// $Q(x) = \sum_{k=0}^{n} \frac{(2n-k)!\,n!}{(2n)!\,k!\,(n-k)!} x^k$. It is an all-pass, stable, and agrees with $e^{-sT}$ up to the
@@ -44,6 +48,10 @@ public sealed partial class TransferFunction
         Steps.AddFormula($"Padé approximation of order {order} of the dead time", result.ToLatex());
         return result;
     }
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DelayedTransferFunction WithDelay(DurationValue time) =>
+        WithDelay(time.Seconds);
 
     /// <summary>This system behind the real dead time $T$: $G(s)\,e^{-sT}$.</summary>
     public DelayedTransferFunction WithDelay(Rational time)

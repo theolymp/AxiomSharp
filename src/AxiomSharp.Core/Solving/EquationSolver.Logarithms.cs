@@ -1,11 +1,15 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Simplification;
 
 namespace AxiomSharp.Core.Solving;
 
 public partial class EquationSolver
 {
     private sealed record LogTerm(Rational Coefficient, Expression Argument);
+
+    // Coefficient · Factor · [ln Argument] / [ln Base]; Base zero: no denominator
+    private sealed record ConstantPart(Rational Coefficient, Expression? Factor, Rational Base, Rational? Argument);
 
     /// <summary>
     /// Equations in logarithms of polynomials. Monomial arguments $u_i = c_i x^{n_i}$ use $\ln u_i = \ln|c_i| + n_i t$ with
@@ -121,108 +125,383 @@ public partial class EquationSolver
             }
         }
 
-        return new SolutionResult([.. roots.Distinct()], "Logarithm identities", exact, [.. steps]);
+        return new SolutionResult([.. roots.Distinct()], SolutionMethod.LogarithmIdentities, exact, [.. steps]);
     }
 
-    // sum of rational multiples of logarithms plus a constant: one logarithm of a product
-    private static SolutionResult? CombinedLogarithms(Expression f, string variable)
+    // k·(sum of rational multiples of logarithms, over one common ln g or none) plus constants: one logarithm of a product.
+    // With onlyNew, equations the later methods already solve are left to them.
+    private static SolutionResult? CombinedLogarithms(Expression f, string variable, bool onlyNew = false)
     {
         var terms = new List<LogTerm>();
-        var constants = new List<(Rational Coefficient, Expression? Value)>();
-        if (!Split(f, Rational.One) || terms.Count == 0 || terms.Any(t => FunctionInversion.RationalPolynomial(t.Argument, variable) is null))
+        var constants = new List<ConstantPart>();
+        var denominators = new List<Expression>();
+        Expression? factor = null;                      // the common constant factor k of the logarithm terms
+        Rational? commonBase = null;                    // the common g of the denominators ln g; zero: none
+        bool never = false;                             // a logarithm of a number that is not positive
+        if (f.GetVariables().Count != 1 || !f.ContainsVariable(variable) || !Split(f, Rational.One, null, Rational.Zero) || terms.Count == 0)
         {
             return null;
         }
 
-        var scale = terms.Select(t => t.Coefficient).Concat(constants.Where(c => c.Value is not null).Select(c => c.Coefficient))
+        var g = commonBase!.Value;
+        var fractions = new List<(Expression Numerator, Expression? Denominator)>();
+        foreach (var term in terms)
+        {
+            if (AsFraction(term.Argument, variable) is not { } u || FunctionInversion.RationalPolynomial(u.Numerator, variable) is null
+                || (u.Denominator is { } d && FunctionInversion.RationalPolynomial(d, variable) is null))
+            {
+                return null;
+            }
+
+            fractions.Add(u);
+        }
+
+        if (onlyNew && !never && g.IsZero && factor is null)
+        {
+            // one logarithm, ln u - ln v, and arguments that are all polynomials without a new shape are solved elsewhere
+            var distinct = terms.Select(t => t.Argument).Distinct().Count();
+            if (distinct < 2 || (constants.Count == 0 && terms.Count == 2 && terms[0].Coefficient == -terms[1].Coefficient
+                    && Rational.Abs(terms[0].Coefficient).IsOne))
+            {
+                return null;
+            }
+        }
+
+        var positive = string.Join(", ", terms.Select(t => $"{t.Argument} > 0").Distinct());
+        if (never)
+        {
+            var none = "A logarithm of a number that is not positive is not real: the equation is nowhere defined";
+            Steps.Add(none, null, rule: "domain check");
+            return new SolutionResult([], SolutionMethod.LogarithmIdentities, true, [none]);
+        }
+
+        // divide by k: the logarithms of x on the left, K = k_e + ln Q + E on the right
+        var parts = new List<(Rational Rational, Rational Number, Rational Power, Expression? Other)>();
+        foreach (var c in constants)
+        {
+            if (Divide(c) is not { } part)
+            {
+                return null;
+            }
+
+            parts.Add(part);
+        }
+
+        var scale = terms.Select(t => t.Coefficient).Concat(parts.Where(p => !p.Number.IsOne).Select(p => p.Power))
             .Aggregate(System.Numerics.BigInteger.One, (l, q) => l / System.Numerics.BigInteger.GreatestCommonDivisor(l, q.Denominator) * q.Denominator);
         Expression left = Expression.Constant(Rational.One), right = Expression.Constant(Rational.One);
-        foreach (var (coefficient, argument) in terms.Select(t => (t.Coefficient, t.Argument))
-                     .Concat(constants.Where(c => c.Value is not null).Select(c => (c.Coefficient, c.Value!))))
+        for (int i = 0; i < terms.Count; i++)
         {
-            var n = coefficient * scale;
+            var n = terms[i].Coefficient * scale;
             if (Rational.Abs(n) > 16)
             {
                 return null;
             }
 
             int size = (int)Rational.Abs(n).Numerator;
-            var power = size == 1 ? argument : Expression.Pow(argument, Expression.Constant(new Rational(size)));
-            if (n.IsNegative) { right *= power; }
-            else { left *= power; }
+            var (numerator, denominator) = fractions[i];
+            if (n.IsNegative)
+            {
+                right *= Power(numerator, size);
+                if (denominator is not null) { left *= Power(denominator, size); }
+            }
+            else
+            {
+                left *= Power(numerator, size);
+                if (denominator is not null) { right *= Power(denominator, size); }
+            }
         }
 
-        // the constant summands K move into the right-hand side as e^(-K)
-        var shift = constants.Where(c => c.Value is null).Aggregate(Rational.Zero, (s, c) => s + c.Coefficient) * scale;
+        var number = Rational.One;
+        var shift = Rational.Zero;
+        Expression? exponent = null;
+        foreach (var part in parts)
+        {
+            shift -= part.Rational * scale;                 // the constants change sides
+            if (!part.Number.IsOne)
+            {
+                var e = -part.Power * scale;
+                if (Rational.Abs(e) > 64)
+                {
+                    return null;
+                }
+
+                number *= Rational.Power(part.Number, (int)e.Numerator);
+            }
+
+            if (part.Other is { } other)
+            {
+                var scaled = Expression.Constant(new Rational(-scale)) * other;
+                exponent = exponent is null ? scaled : exponent + scaled;
+            }
+        }
+
         if (!shift.IsZero)
         {
-            right *= Expression.Exp(Expression.Constant(-shift));
+            var k = Expression.Constant(shift);
+            exponent = exponent is null ? k : k + exponent;
+        }
+
+        if (!number.IsOne)
+        {
+            right = Expression.Constant(number) * right;
+        }
+
+        if (exponent is not null)
+        {
+            right *= Expression.Exp(exponent.Simplify());
         }
 
         left = left.Simplify();
         right = right.Simplify();
         var equation = (left - right).Expand().Simplify();
+        var step = $"Combine the logarithms, ln u + ln v = ln(u v): {left} = {right}, with {positive}";
+        if (equation.IsZero)
+        {
+            // without the conditions that another one implies: x > 0 makes x x > 0 superfluous
+            var needed = DomainFilter.Prune(
+            [
+                .. terms.Select(t => t.Argument).Distinct()
+                    .Select(u => new Requirement(u > Expression.Constant(Rational.Zero), "argument of ln")),
+                .. denominators.Distinct().Select(d => new Requirement(d.NotEqualTo(Expression.Constant(Rational.Zero)), "a denominator must not vanish")),
+            ]);
+            var every = $"Both sides are equal: every {variable} with {string.Join(", ", needed.Select(r => r.Condition))} solves the equation";
+            Steps.Add(step, equation, rule: "logarithm of a product");
+            Steps.Add(every, null, rule: "identity");
+            return new SolutionResult([], SolutionMethod.Identity, true, [step, every]) { Requirements = [.. needed] };
+        }
+
         if (PolynomialSolver.Coefficients(equation, variable) is not { } coefficients)
         {
             return null;
         }
 
         var degree = coefficients.Where(k => !k.Value.Simplify().IsZero).Select(k => k.Key).DefaultIfEmpty(0).Max();
-        if (degree == 0 || (!shift.IsZero && degree > 2) || FunctionInversion.SolveForReals(equation, variable) is not { } outcome)
+        if (degree == 0)
+        {
+            if (equation is not ConstantExpression && SignAt(equation, variable, Expression.Constant(Rational.Zero)) is null or 0)
+            {
+                return null;
+            }
+
+            Steps.Add(step, equation, rule: "logarithm of a product");
+            return new SolutionResult([], SolutionMethod.LogarithmIdentities, true, [step, $"The difference of the sides is {equation}, never zero"]);
+        }
+
+        if ((exponent is not null && degree > 2) || FunctionInversion.SolveForReals(equation, variable) is not { } outcome)
         {
             return null;
         }
 
-        var positive = string.Join(", ", terms.Select(t => $"{t.Argument} > 0").Distinct());
-        var step = $"Combine the logarithms, ln u + ln v = ln(u v): {left} = {right}, with {positive}";
         var steps = new List<string> { step };
         Steps.Add(step, equation, rule: "logarithm of a product");
         var kept = new List<Expression>();
         foreach (var root in outcome.Roots)
         {
-            var signs = terms.Select(t => (t.Argument, Sign: SignAt(t.Argument, variable, root))).ToList();
-            if (signs.FirstOrDefault(s => s.Sign is <= 0) is { Argument: { } bad })
+            string? reason = null;
+            for (int i = 0; i < terms.Count && reason is null; i++)
             {
-                var reason = $"Discard {variable} = {root}: the argument {bad} of a logarithm is not positive";
-                steps.Add(reason);
-                Steps.Add(reason, root, rule: "domain check");
+                var (numerator, denominator) = fractions[i];
+                var bad = $"Discard {variable} = {root}: the argument {terms[i].Argument} of a logarithm is not positive";
+                var sign = SignAt(numerator, variable, root) * (denominator is null ? 1 : SignAt(denominator, variable, root));
+                if (sign is null && !IsZeroAt(numerator, variable, root) && (denominator is null || !IsZeroAt(denominator, variable, root)))
+                {
+                    return null;                       // the sign is not proved: refuse
+                }
+
+                if (sign is null or <= 0)
+                {
+                    reason = bad;
+                }
+            }
+
+            if (reason is null && denominators.Any(d => IsZeroAt(d, variable, root)))
+            {
+                reason = $"Discard {variable} = {root}: a denominator of the equation vanishes there";
+            }
+
+            if (reason is null)
+            {
+                kept.Add(root);
                 continue;
             }
 
-            if (signs.Any(s => s.Sign is null))
-            {
-                return null;
-            }
-
-            kept.Add(root);
+            steps.Add(reason);
+            Steps.Add(reason, root, rule: "domain check");
         }
 
-        return new SolutionResult([.. kept], "Logarithm identities", outcome.IsExact, [.. steps, .. outcome.Steps]);
+        return new SolutionResult([.. kept], SolutionMethod.LogarithmIdentities, outcome.IsExact, [.. steps, .. outcome.Steps]);
 
-        bool Split(Expression e, Rational c)
+        static Expression Power(Expression u, int n) => n == 1 ? u : Expression.Pow(u, Expression.Constant(new Rational(n)));
+
+        // c = r·k'·[ln q]/[ln g'], divided by k/[ln g]
+        (Rational, Rational, Rational, Expression?)? Divide(ConstantPart c)
+        {
+            bool sameFactor = Equals(c.Factor, factor);
+            var r = c.Coefficient;
+            if (sameFactor)
+            {
+                if (c.Argument is not { } q)
+                {
+                    if (c.Base == g) { return (r, Rational.One, Rational.Zero, null); }              // r
+                    if (c.Base.IsZero) { return (Rational.Zero, g, r, null); }                       // r ln g
+                }
+                else
+                {
+                    if (c.Base == g) { return (Rational.Zero, q, r, null); }                        // r ln q
+                    if (c.Base.IsZero && LogarithmSums.Primitive(q) is var (root, m) && root == g)
+                    {
+                        return (r * m, Rational.One, Rational.Zero, null);                          // r ln q / ln g
+                    }
+                }
+            }
+
+            Expression other = Expression.Constant(r);
+            if (!sameFactor && c.Factor is not null) { other *= c.Factor; }
+            if (c.Argument is { } argument) { other *= Expression.Log(Expression.Constant(argument)); }
+            if (!c.Base.IsZero) { other /= Expression.Log(Expression.Constant(c.Base)); }
+            if (!g.IsZero) { other *= Expression.Log(Expression.Constant(g)); }
+            if (!sameFactor && factor is not null) { other /= factor; }
+            return (Rational.Zero, Rational.One, Rational.Zero, other);
+        }
+
+        // c·k·e/ln b, with b = 0 for no base
+        bool Split(Expression e, Rational c, Expression? k, Rational b)
         {
             if (!e.GetVariables().Contains(variable))
             {
-                // ln q with a positive rational q is a factor, a rational number a summand
                 switch (e)
                 {
-                    case ConstantExpression { Value: var k }: constants.Add((c * k, null)); return true;
-                    case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: ConstantExpression { Value: var q } } when q > Rational.Zero:
-                        constants.Add((c, Expression.Constant(q))); return true;
+                    case ConstantExpression { Value: var v }:
+                        if (!v.IsZero) { constants.Add(new(c * v, k, b, null)); }
+                        return true;
+                    case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: ConstantExpression { Value: var q } }:
+                        if (q <= Rational.Zero) { never = true; }
+                        else if (!q.IsOne) { constants.Add(new(c, k, b, q)); }
+                        return true;
                 }
             }
 
             switch (e)
             {
-                case AddExpression s: return Split(s.Left, c) && Split(s.Right, c);
-                case SubtractExpression s: return Split(s.Left, c) && Split(s.Right, -c);
-                case NegateExpression n: return Split(n.Operand, -c);
-                case MultiplyExpression { Left: ConstantExpression { Value: var k } } m: return Split(m.Right, c * k);
-                case MultiplyExpression { Right: ConstantExpression { Value: var k } } m: return Split(m.Left, c * k);
-                case DivideExpression { Right: ConstantExpression { Value: { IsZero: false } k } } d: return Split(d.Left, c / k);
-                case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var u }: terms.Add(new(c, u)); return true;
-                default: return false;
+                case AddExpression s: return Split(s.Left, c, k, b) && Split(s.Right, c, k, b);
+                case SubtractExpression s: return Split(s.Left, c, k, b) && Split(s.Right, -c, k, b);
+                case NegateExpression n: return Split(n.Operand, -c, k, b);
+                case MultiplyExpression { Left: ConstantExpression { Value: var v } } m: return Split(m.Right, c * v, k, b);
+                case MultiplyExpression { Right: ConstantExpression { Value: var v } } m: return Split(m.Left, c * v, k, b);
+                case DivideExpression { Right: ConstantExpression { Value: { IsZero: false } v } } d: return Split(d.Left, c / v, k, b);
+                case MultiplyExpression m when IsFactor(m.Left): return Split(m.Right, c, Times(k, m.Left), b);
+                case MultiplyExpression m when IsFactor(m.Right): return Split(m.Left, c, Times(k, m.Right), b);
+                case DivideExpression { Right: FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: ConstantExpression { Value: var q } } } d
+                    when b.IsZero && LogarithmSums.Primitive(q) is var (root, exponent):
+                    return Split(d.Left, c / exponent, k, root);
             }
+
+            if (!e.GetVariables().Contains(variable))
+            {
+                if (!IsFactor(e)) { return false; }
+                constants.Add(new(c, Times(k, e), b, null));
+                return true;
+            }
+
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var u })
+            {
+                if (terms.Count == 0) { (factor, commonBase) = (k, b); }
+                else if (!Equals(factor, k) || commonBase != b) { return false; }
+                terms.Add(new(c, u));
+                return true;
+            }
+
+            // x·(1/(x ln 2)) and similar: a constant where it is defined
+            if (CancelledConstant(e, variable) is not { } simplified)
+            {
+                return false;
+            }
+
+            CollectDenominators(e);
+            return Split(simplified, c, k, b);
+        }
+
+        // a constant factor that is proved to be non-zero
+        bool IsFactor(Expression e) => !e.GetVariables().Contains(variable)
+            && SignAt(e, variable, Expression.Constant(Rational.Zero)) is 1 or -1;
+
+        static Expression Times(Expression? a, Expression b) => a is null ? b : a * b;
+
+        void CollectDenominators(Expression e)
+        {
+            if (e is DivideExpression d && d.Right.GetVariables().Contains(variable))
+            {
+                denominators.Add(d.Right);
+            }
+
+            foreach (var child in e.GetChildren())
+            {
+                CollectDenominators(child);
+            }
+        }
+    }
+
+    // a product or quotient of constants and polynomials whose polynomials cancel to a number, as constant factors alone
+    private static Expression? CancelledConstant(Expression e, string variable)
+    {
+        Expression numerator = Expression.Constant(Rational.One), denominator = Expression.Constant(Rational.One);
+        var above = new List<Expression>();
+        var below = new List<Expression>();
+        if (!Factors(e, false))
+        {
+            return null;
+        }
+
+        var top = FunctionInversion.RationalPolynomial(numerator, variable);
+        var bottom = FunctionInversion.RationalPolynomial(denominator, variable);
+        if (top is null || bottom is null || top.Count == 0 || bottom.Count == 0 || top.Keys.Max() != bottom.Keys.Max())
+        {
+            return null;
+        }
+
+        var ratio = top[top.Keys.Max()] / bottom[bottom.Keys.Max()];
+        if (top.Count != bottom.Count || bottom.Any(k => !top.TryGetValue(k.Key, out var t) || t != ratio * k.Value))
+        {
+            return null;
+        }
+
+        Expression result = Expression.Constant(ratio);
+        foreach (var factor in above)
+        {
+            result *= factor;
+        }
+
+        foreach (var factor in below)
+        {
+            result /= factor;
+        }
+
+        return result;
+
+        bool Factors(Expression node, bool inverted)
+        {
+            if (!node.GetVariables().Contains(variable))
+            {
+                (inverted ? below : above).Add(node);
+                return true;
+            }
+
+            switch (node)
+            {
+                case MultiplyExpression m: return Factors(m.Left, inverted) && Factors(m.Right, inverted);
+                case DivideExpression d: return Factors(d.Left, inverted) && Factors(d.Right, !inverted);
+                case NegateExpression n: above.Add(Expression.Constant(Rational.NegativeOne)); return Factors(n.Operand, inverted);
+            }
+
+            if (FunctionInversion.RationalPolynomial(node, variable) is null)
+            {
+                return false;
+            }
+
+            if (inverted) { denominator *= node; }
+            else { numerator *= node; }
+            return true;
         }
     }
 

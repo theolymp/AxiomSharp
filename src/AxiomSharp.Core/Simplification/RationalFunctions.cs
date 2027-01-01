@@ -63,11 +63,12 @@ internal static class RationalFunctions
         {
             return CancelByName(numerator, denominator);
         }
-        // polynomials know names only: different symbols with the same name must not cancel, and the result gets the original symbols back
+        // polynomials know names only: symbols with one name get names of their own, and the result gets the original symbols back
         var symbols = numerator.GetSymbols().Union(denominator.GetSymbols()).ToList();
         if (symbols.Select(s => new VariableExpression(s).Name).Distinct().Count() < symbols.Count)
         {
-            return null;
+            return SymbolIsolation.Distinct<Expression?>([numerator, denominator], [], static (e, _) => TryCancel(e[0], e[1]),
+                static (cancelled, back) => cancelled is null ? null : back(cancelled));
         }
 
         var result = CancelByName(numerator, denominator);

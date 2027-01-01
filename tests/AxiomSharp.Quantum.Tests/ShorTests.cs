@@ -77,7 +77,7 @@ public class ShorTests
         Assert.Equal((3, 5), (r15.Factor1, r15.Factor2));
         Assert.Equal(2, r15.Base);
         Assert.Equal(4, r15.Order);
-        Assert.Equal("order finding", r15.Method);
+        Assert.Equal(ShorMethod.OrderFinding, r15.Method);
 
         // N = 21: a = 2 has order 6, 2^3 = 8 ≢ -1, gcd(7, 21) = 7.
         var r21 = QuantumAlgorithms.Shor(21);
@@ -88,11 +88,11 @@ public class ShorTests
     [Fact]
     public void Shor_ClassicalShortcutsAndRejectedBases()
     {
-        Assert.Equal("even", QuantumAlgorithms.Shor(22).Method);
+        Assert.Equal(ShorMethod.EvenNumber, QuantumAlgorithms.Shor(22).Method);
         var nine = QuantumAlgorithms.Shor(27);
-        Assert.Equal(("perfect power", 3), (nine.Method, nine.Factor1));
+        Assert.Equal((ShorMethod.PerfectPower, 3), (nine.Method, nine.Factor1));
         var lucky = QuantumAlgorithms.Shor(15, a: 6);                 // gcd(6, 15) = 3
-        Assert.Equal(("gcd(a, N)", 3), (lucky.Method, lucky.Factor1));
+        Assert.Equal((ShorMethod.CommonDivisor, 3), (lucky.Method, lucky.Factor1));
         Assert.Throws<ArgumentException>(() => QuantumAlgorithms.Shor(13));
         // 14 ≡ -1 (mod 15) has order 2 and 14^1 ≡ -1: no factor from this base.
         Assert.Throws<ArgumentException>(() => QuantumAlgorithms.Shor(15, a: 14));

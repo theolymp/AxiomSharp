@@ -17,17 +17,17 @@ public static partial class TimeSeriesAnalysis
     /// <summary>
     /// Time series decomposition result
     /// </summary>
-    public record TimeSeriesDecomposition(
+    public partial record TimeSeriesDecomposition(
         IReadOnlyList<Rational> Trend,
         IReadOnlyList<Rational> Seasonal,
         IReadOnlyList<Rational> Residual,
-        string DecompositionType
+        DecompositionModel DecompositionType
     );
 
     /// <summary>
     /// Autoregressive model parameters
     /// </summary>
-    public record ARModel(
+    public partial record ARModel(
         IReadOnlyList<Rational> Coefficients,
         Rational Intercept,
         Rational Variance,
@@ -37,7 +37,7 @@ public static partial class TimeSeriesAnalysis
     /// <summary>
     /// Moving average model parameters
     /// </summary>
-    public record MAModel(
+    public partial record MAModel(
         IReadOnlyList<Rational> Coefficients,
         Rational Variance,
         int Order
@@ -55,7 +55,7 @@ public static partial class TimeSeriesAnalysis
     /// <param name="MAOrder">$q$.</param>
     /// <param name="SumOfSquares">Conditional sum of squares $S$ at the estimate, if the model was fitted.</param>
     /// <param name="Converged"><c>false</c> if the Gauss-Newton iteration hit its iteration limit.</param>
-    public record ARIMAModel(
+    public partial record ARIMAModel(
         IReadOnlyList<Rational> ARCoefficients,
         IReadOnlyList<Rational> MACoefficients,
         Rational Intercept,
@@ -77,7 +77,7 @@ public static partial class TimeSeriesAnalysis
     /// <summary>
     /// Autocorrelation function result
     /// </summary>
-    public record AutocorrelationResult(
+    public partial record AutocorrelationResult(
         IReadOnlyList<Rational> Autocorrelations,
         IReadOnlyList<Rational> PartialAutocorrelations,
         IReadOnlyList<Rational> Lags,
@@ -128,7 +128,7 @@ public static partial class TimeSeriesAnalysis
             trend.Select(t => t ?? Rational.Zero).ToList(),
             seasonal,
             residual,
-            "Additive"
+            DecompositionModel.Additive
         );
     }
 
@@ -160,7 +160,7 @@ public static partial class TimeSeriesAnalysis
         var seasonal = logDecomposition.Seasonal.Select(v => RationalMath.Exp(v)).ToList();
         var residual = logDecomposition.Residual.Select(v => RationalMath.Exp(v)).ToList();
 
-        return new TimeSeriesDecomposition(trend, seasonal, residual, "Multiplicative");
+        return new TimeSeriesDecomposition(trend, seasonal, residual, DecompositionModel.Multiplicative);
     }
 
     /// <summary>
@@ -422,10 +422,19 @@ public static partial class TimeSeriesAnalysis
     public record UnitRootTestResult(
         Rational TestStatistic,
         Rational PValue,
-        string TestName,
+        StatisticalTest TestName,
         string Conclusion,
         Rational CriticalValue
-    );
+    )
+    {
+        /// <summary>The test as readable text.</summary>
+        public string Description { get => _description ?? TestName.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+
+        /// <summary>Always true: the p-value and the critical value are MacKinnon approximations.</summary>
+        public bool IsApproximate => true;
+    }
 
     /// <summary>
     /// Augmented Dickey-Fuller test for a unit root (constant, no trend)
@@ -509,7 +518,7 @@ public static partial class TimeSeriesAnalysis
         return new UnitRootTestResult(
             testStatistic,
             pValue,
-            "Augmented Dickey-Fuller Test",
+            StatisticalTest.AugmentedDickeyFuller,
             $"{conclusion} (ADF = {StatSteps.Decimal(testStatistic, 4)}, critical = {StatSteps.Decimal(criticalValue, 3)}, α = {alpha})",
             criticalValue
         );

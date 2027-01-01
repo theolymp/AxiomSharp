@@ -39,7 +39,7 @@ public class IntegerSearchTests
     public void Divisors()
     {
         var s = Solver.Solve(x * y - 12, x, y);
-        Assert.Equal((12, SolutionStatus.Complete, "Divisors"), (s.Points.Length, s.Status, s.Method));
+        Assert.Equal((12, SolutionStatus.Complete, SolutionMethod.Divisors), (s.Points.Length, s.Status, s.Method));
         Assert.Equal(["-8,-7", "-8,7", "-4,-1", "-4,1", "4,-1", "4,1", "8,-7", "8,7"], Text(Solver.Solve(x * x - y * y - 15, x, y)));
         // 1/x + 1/y = 1/2 as 2x + 2y = xy, i.e. (x - 2)(y - 2) = 4
         Assert.Equal(["-2,1", "0,0", "1,-2", "3,6", "4,4", "6,3"], Text(Solver.Solve([(2 * x + 2 * y, x * y)], [x, y])));
@@ -55,7 +55,7 @@ public class IntegerSearchTests
         Assert.True(Solver.Solve(x * x - 3 * y * y - 2, x, y).HasNoSolution);
         var s = Solver.Solve(x * x + y * y - 4 * z - 3, x, y, z);
         Assert.True(s.HasNoSolution);
-        Assert.Equal("Residues modulo 4", s.Method);
+        Assert.Equal("Residues modulo 4", s.Description);
     }
 
     [Fact]

@@ -7,13 +7,15 @@ namespace AxiomSharp.Physics;
 /// <remarks>
 /// The dimension follows from the unit. <see cref="Variable"/> is a variable of its own (not the shared one of the name)
 /// that carries the unit, so the unit-aware solver and <c>Evaluate</c> with quantities check every formula built from it.
+/// The variables of the catalogue are the objects of <see cref="PhysicsVariables"/>: a <see cref="PhysicalVariable{TKind}"/> says
+/// what it measures, so that <c>u.Is(12.Volts())</c> does not take a current.
 /// </remarks>
 /// <param name="Name">Name of the variable in the expression (<c>"v0"</c>).</param>
 /// <param name="Symbol">LaTeX symbol (<c>"v_0"</c>).</param>
 /// <param name="Quantity">Name of the physical quantity (<c>"initial velocity"</c>).</param>
 /// <param name="Unit">The unit (<see cref="PhysicalUnit.One"/> for dimensionless variables).</param>
 /// <param name="DefaultValue">Exact value used when the caller does not bind the variable (physical constants), otherwise <c>null</c>.</param>
-public sealed record PhysicalVariable(
+public record PhysicalVariable(
     string Name, string Symbol, string Quantity, PhysicalUnit Unit, Rational? DefaultValue = null)
 {
     /// <summary>A variable with its unit written as text (<c>"m/s"</c>, <c>"kg*m^2"</c>); empty text means dimensionless.</summary>
@@ -58,7 +60,7 @@ public sealed record PhysicalVariable(
 /// the law, its rearrangement for the unknown, the substitution of the known values and the result with its unit.
 /// </para>
 /// </remarks>
-public sealed class PhysicalFormula : IMathFormattable
+public sealed partial class PhysicalFormula : IMathFormattable
 {
     private readonly IReadOnlyDictionary<string, Expression> _solutions;
     private readonly IReadOnlyDictionary<string, PhysicalVariable> _variables;
@@ -132,7 +134,7 @@ public sealed class PhysicalFormula : IMathFormattable
     public IReadOnlyList<PhysicalVariable> Variables { get; }
 
     /// <summary>
-    /// Names of the variables with a listed rearrangement. <see cref="SolveFor"/> also isolates every other variable that
+    /// Names of the variables with a listed rearrangement. <see cref="SolveFor(string)"/> also isolates every other variable that
     /// occurs exactly once, and <see cref="SolveAll(string, EvaluationContext)"/> handles polynomial, rational and radical
     /// equations in any variable.
     /// </summary>

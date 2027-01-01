@@ -16,6 +16,9 @@ public sealed class GroebnerSystemSolver : ISystemSolver
     /// <inheritdoc/>
     public string Name => "Gröbner basis";
 
+    /// <inheritdoc/>
+    public SolutionMethod Method => SolutionMethod.GroebnerBasis;
+
     [ModuleInitializer]
     [SuppressMessage("Usage", "CA2255:The 'ModuleInitializer' attribute should not be used in libraries",
         Justification = "Announces the method to SystemSolvers once per process.")]

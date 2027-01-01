@@ -11,13 +11,13 @@ namespace AxiomSharp.Control;
 /// <param name="K">The optimal gain for $u = -Kx$ ($m \times n$).</param>
 /// <param name="ClosedLoopPoles">The eigenvalues of $A - BK$.</param>
 /// <param name="IsStable">Whether the closed loop is asymptotically stable (left half plane, or inside the unit circle for the discrete problem).</param>
-public sealed record LqrResult(double[,] P, double[,] K, Complex[] ClosedLoopPoles, bool IsStable);
+public sealed partial record LqrResult(double[,] P, double[,] K, Complex[] ClosedLoopPoles, bool IsStable);
 
 /// <summary>An exact LQR solution in closed form (entries may contain square roots).</summary>
 /// <param name="P">The scalar Riccati solution, or <c>null</c> for matrix solutions (see <see cref="RiccatiMatrix"/>).</param>
 /// <param name="K">The gain $K$ (one row) for $u = -Kx$.</param>
 /// <param name="ClosedLoopPolynomial">The monic closed-loop characteristic polynomial, coefficients in descending powers of $s$.</param>
-public sealed record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial)
+public sealed partial record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial)
 {
     /// <summary>The symmetric Riccati solution of <see cref="Lqr.TwoByTwo"/> and <see cref="Lqr.Continuous(StateSpace, Matrix, Rational)"/>; <c>null</c> for the scalar problems, which use <see cref="P"/>.</summary>
     public Matrix? RiccatiMatrix { get; init; }

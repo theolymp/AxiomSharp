@@ -21,13 +21,13 @@ public static partial class SeriesAnalysis
         if (oscillating.Count > 0)
         {
             Steps.AddFormula("Asymptotic expansion: the terms do not tend to 0", form, test);
-            return (new(Convergence.Divergent, false, test), "");
+            return (new(Convergence.Divergent, false, (ConvergenceTest.AsymptoticExpansion, test)), "");
         }
 
         if (growing.Count > 0)
         {
             Steps.AddFormula("Asymptotic expansion: a part which does not alternate decays no faster than 1/n", form, test);
-            return (new(Convergence.Divergent, false, test), "");
+            return (new(Convergence.Divergent, false, (ConvergenceTest.AsymptoticExpansion, test)), "");
         }
 
         if (a.Error <= 1)
@@ -40,7 +40,7 @@ public static partial class SeriesAnalysis
         Steps.AddFormula(absolute
             ? "Asymptotic expansion: every term decays faster than 1/n"
             : "Asymptotic expansion: the slow terms alternate and decrease (Leibniz), the rest converges absolutely", form, test);
-        return (new(Convergence.Convergent, absolute, test), "");
+        return (new(Convergence.Convergent, absolute, (ConvergenceTest.AsymptoticExpansion, test)), "");
     }
 
     /// <summary>$\sum c\,n^{-e}(\ln n)^k(-1)^{an} + O(n^{-E})$ up to powers of $\ln n$, with rational $c$ and $e$.</summary>

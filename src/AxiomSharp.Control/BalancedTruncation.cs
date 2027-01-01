@@ -14,7 +14,7 @@ namespace AxiomSharp.Control;
 /// $2\sum\sigma_i$ over the distinct discarded singular values, rounded up: no frequency has $\sigma_{\max}(G(j\omega) - G_r(j\omega))$ above it
 /// (discrete time: on the unit circle), up to the rounding of the entries of <paramref name="Model"/>. It is 0 if only unreachable or unobservable states are left out.
 /// </param>
-public sealed record BalancedTruncationResult<TSystem>(TSystem Model, ImmutableArray<Rational> HankelSingularValues, Rational ErrorBound);
+public sealed partial record BalancedTruncationResult<TSystem>(TSystem Model, ImmutableArray<Rational> HankelSingularValues, Rational ErrorBound);
 
 public sealed partial class StateSpace
 {

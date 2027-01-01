@@ -10,10 +10,10 @@ namespace AxiomSharp.Optimization;
 /// <param name="Value">The payoff to the row player under optimal play.</param>
 /// <param name="Row">An optimal mixed strategy of the row player (not necessarily the only one).</param>
 /// <param name="Column">An optimal mixed strategy of the column player (not necessarily the only one).</param>
-public sealed record MatrixGameSolution(Rational Value, ImmutableArray<Rational> Row, ImmutableArray<Rational> Column);
+public sealed partial record MatrixGameSolution(Rational Value, ImmutableArray<Rational> Row, ImmutableArray<Rational> Column);
 
 /// <summary>A Nash equilibrium of a bimatrix game with the expected payoffs.</summary>
-public sealed record NashEquilibrium(ImmutableArray<Rational> Row, ImmutableArray<Rational> Column, Rational RowPayoff, Rational ColumnPayoff);
+public sealed partial record NashEquilibrium(ImmutableArray<Rational> Row, ImmutableArray<Rational> Column, Rational RowPayoff, Rational ColumnPayoff);
 
 /// <summary>The equilibria of a bimatrix game.</summary>
 /// <param name="Equilibria">All extreme equilibria. For a non-degenerate game these are all equilibria.</param>
@@ -21,10 +21,10 @@ public sealed record NashEquilibrium(ImmutableArray<Rational> Row, ImmutableArra
 /// True if some mixed strategy has more pure best responses than it has pure strategies in its support. Then there may be
 /// infinitely many equilibria: each one is a convex combination of extreme ones, but not every combination is an equilibrium.
 /// </param>
-public sealed record NashResult(ImmutableArray<NashEquilibrium> Equilibria, bool IsDegenerate);
+public sealed partial record NashResult(ImmutableArray<NashEquilibrium> Equilibria, bool IsDegenerate);
 
 /// <summary>The strategies (indices into the original matrices) that survive the elimination of dominated ones.</summary>
-public sealed record DominanceResult(ImmutableArray<int> Rows, ImmutableArray<int> Columns);
+public sealed partial record DominanceResult(ImmutableArray<int> Rows, ImmutableArray<int> Columns);
 
 /// <summary>
 /// Finite games with exact payoffs: matrix games by linear programming, equilibria of bimatrix games, elimination of strictly
@@ -57,7 +57,7 @@ public static class GameTheory
         var result = LinearProgramming.SolveInequalityForm(Ones(n), new Matrix(a), Ones(m), maximize: true, maxIterations: 100_000);
         if (!result.Optimal)
         {
-            throw new InvalidOperationException("The linear program did not finish: " + result.Status);
+            throw new InvalidOperationException("The linear program did not finish: " + (result.Status == ProgramStatus.IterationLimit ? "Max iterations reached" : result.Status.ToString()));
         }
 
         var total = result.ObjectiveValue;

@@ -5,7 +5,7 @@ namespace AxiomSharp.AlgebraicStructures;
 /// <param name="Error">The received word minus <paramref name="Codeword"/>.</param>
 /// <param name="Distance">The Hamming weight of <paramref name="Error"/>.</param>
 /// <param name="IsUnique">True if no other codeword is as close.</param>
-public sealed record NearestCodeword<T>(IReadOnlyList<T> Codeword, IReadOnlyList<T> Error, int Distance, bool IsUnique);
+public sealed partial record NearestCodeword<T>(IReadOnlyList<T> Codeword, IReadOnlyList<T> Error, int Distance, bool IsUnique);
 
 /// <summary>
 /// A linear $[n, k]$ code over a finite field $\mathrm{GF}(q)$: a $k$-dimensional subspace of $\mathrm{GF}(q)^n$, given by a
@@ -223,9 +223,15 @@ public sealed class LinearCode<T> where T : IEquatable<T>
 
     /// <summary>The weight enumerator $W_C(x, y) = \sum_w A_w x^{n-w} y^w$.</summary>
     public Expression WeightEnumerator(string x = "x", string y = "y")
+        => WeightEnumerator(Expression.Variable(x), Expression.Variable(y));
+
+    /// <summary>The weight enumerator in the variables <paramref name="x"/> and <paramref name="y"/> themselves.</summary>
+    public Expression WeightEnumerator(VariableExpression x, VariableExpression y)
     {
+        ArgumentNullException.ThrowIfNull(x);
+        ArgumentNullException.ThrowIfNull(y);
         var weights = Weights();
-        Expression vx = Expression.Variable(x), vy = Expression.Variable(y);
+        Expression vx = x, vy = y;
         Expression sum = Expression.Constant(Rational.Zero);
         for (int w = 0; w <= Length; w++)
         {

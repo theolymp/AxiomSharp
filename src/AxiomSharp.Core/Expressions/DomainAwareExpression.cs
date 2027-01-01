@@ -94,7 +94,7 @@ public abstract record DomainAwareExpression : Expression
 /// </summary>
 /// <param name="InnerExpression">The wrapped expression</param>
 /// <param name="Constraints">The required domain for each variable, keyed by variable name</param>
-public record DomainConstrainedExpression(
+public partial record DomainConstrainedExpression(
     Expression InnerExpression,
     IReadOnlyDictionary<string, object> Constraints
 ) : DomainAwareExpression
@@ -135,7 +135,7 @@ public static class ExpressionDomainInference
     {
         return functionName switch
         {
-            "log" or "ln" => InferLogDomain(argument, variableDomains),
+            "log" or "ln" or "log10" or "log2" => InferLogDomain(argument, variableDomains),
             "sqrt" => InferSqrtDomain(argument, variableDomains),
             "sin" or "cos" or "tan" => RealNumbers,
             "exp" => RealNumbers,

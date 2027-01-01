@@ -89,7 +89,9 @@ public sealed class SimplificationEngine
         context ??= new SimplificationContext();
         context.CurrentStep = 0;
 
-        return SimplifyRecursive(expression, context);
+        return Approximation.In(expression)
+            ? Approximation.Through(expression, e => SimplifyRecursive(e, context))
+            : SimplifyRecursive(expression, context);
     }
 
     private Expression SimplifyRecursive(Expression expression, SimplificationContext context)
@@ -231,7 +233,7 @@ public sealed class SimplificationEngine
 /// <param name="SimplifiedExpression">The expression after simplification</param>
 /// <param name="StepsApplied">The number of simplification steps applied</param>
 /// <param name="TraceLog">Detailed log of the simplification process</param>
-public sealed record SimplificationResult(
+public sealed partial record SimplificationResult(
     Expression OriginalExpression,
     Expression SimplifiedExpression,
     int StepsApplied,
@@ -264,11 +266,15 @@ public static class SimplificationExtensions
     private static readonly SimplificationEngine DefaultEngine = SimplificationEngine.CreateDefault();
 
     /// <summary>
-    /// Simplifies this expression using the default simplification engine.
+    /// Simplifies this expression using the default simplification engine. A sum or difference whose normal form
+    /// (<see cref="Expression.Simplify"/>) is zero, such as $m n - n m$, gives $0$.
     /// </summary>
     public static Expression SimplifyFully(this Expression expression)
     {
-        return DefaultEngine.Simplify(expression);
+        var result = DefaultEngine.Simplify(expression);
+        return result is AddExpression or SubtractExpression && result.Simplify() is ConstantExpression { Value.IsZero: true } zero
+            ? zero
+            : result;
     }
 
     /// <summary>

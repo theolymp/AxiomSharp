@@ -13,7 +13,7 @@ namespace AxiomSharp.Control;
 /// The monic characteristic polynomial of the error dynamics, $A - LC$ or $A - AMC$, coefficients in descending powers; all its roots are
 /// stable.
 /// </param>
-public sealed record ExactKalmanResult(Matrix Covariance, Expression[] Gain, Expression[] ErrorPolynomial);
+public sealed partial record ExactKalmanResult(Matrix Covariance, Expression[] Gain, Expression[] ErrorPolynomial);
 
 /// <summary>A steady-state Kalman filter with rational covariance and gain.</summary>
 /// <param name="Covariance">The error covariance $P$.</param>

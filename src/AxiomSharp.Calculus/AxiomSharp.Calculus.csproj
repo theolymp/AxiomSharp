@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AxiomSharp.Control" />
+    <InternalsVisibleTo Include="AxiomSharp.Dynamics" />
     <InternalsVisibleTo Include="AxiomSharp.Physics" />
     <InternalsVisibleTo Include="AxiomSharp.SignalProcessing" />
   </ItemGroup>

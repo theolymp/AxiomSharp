@@ -14,7 +14,7 @@ namespace AxiomSharp.Optimization;
 /// <param name="Equations">Polynomials in the variables whose common zeros are the critical points of this value.</param>
 /// <param name="Dimension">The dimension of the complex solution set: $0$ for finitely many points, $1$ for curves.</param>
 /// <param name="Point">One exact real point of the set, which proves that it is not empty.</param>
-public sealed record CriticalComponent(Expression Value, IReadOnlyList<Expression> Equations, int Dimension, Vector Point)
+public sealed partial record CriticalComponent(Expression Value, IReadOnlyList<Expression> Equations, int Dimension, Vector Point)
 {
     /// <summary>Expressions $g \le 0$ that restrict the common zeros of <see cref="Equations"/>: inactive inequality constraints.</summary>
     public IReadOnlyList<Expression> Inequalities { get; init; } = [];
@@ -29,6 +29,12 @@ public static partial class ConstrainedOptimization
     // A critical point in the interior of R says nothing about the ends of a declared range, and may lie outside it.
     private static bool IsWholeLine(VariableExpression v) =>
         Assumptions.DomainOf(v) is var d && d.Set >= NumberSet.Real && d.Range.Equals(IntervalSet.All);
+
+    // Listed variables that share a name: the polynomial ring behind the exact methods needs one name per variable.
+    private static bool Homonyms(Expression[] variables) =>
+        variables.All(v => v is VariableExpression)
+        && variables.Cast<VariableExpression>().Select(v => v.Name).Distinct().Count() < variables.Length
+        && variables.Distinct().Count() == variables.Length;
 
     /// <summary>
     /// All critical points of a polynomial on the set $h_i = 0$, also whole curves and surfaces of them, grouped by the objective
@@ -56,6 +62,17 @@ public static partial class ConstrainedOptimization
         ArgumentNullException.ThrowIfNull(objective);
         ArgumentNullException.ThrowIfNull(constraints);
         ArgumentNullException.ThrowIfNull(variables);
+
+        if (Homonyms(variables))
+        {
+            return SymbolIsolation.Distinct([objective, .. constraints.Select(c => c.Function)], [.. variables.Cast<VariableExpression>()],
+                (e, v) => CriticalSet(e[0], [.. constraints.Select((c, i) => c with { Function = e[i + 1] })], v),
+                (result, back) => result?.Select(r => r with
+                {
+                    Equations = [.. r.Equations.Select(back)],
+                    Inequalities = [.. r.Inequalities.Select(back)],
+                }).ToList());
+        }
 
         int n = variables.Length, m = constraints.Count;
         var inequalities = Enumerable.Range(0, m).Where(i => constraints[i].Type == ConstraintType.Inequality).ToArray();

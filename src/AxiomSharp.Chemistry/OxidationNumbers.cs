@@ -35,7 +35,7 @@ public static class Oxidation
     /// <summary>The oxidation numbers of a species.</summary>
     /// <param name="species">The formula.</param>
     /// <param name="known">Numbers the caller knows, which take precedence over the rules.</param>
-    public static OxidationStates Numbers(ChemicalFormula species, params (string Element, Rational Number)[] known)
+    public static OxidationStates Numbers(ChemicalFormula species, params (Element Element, Rational Number)[] known)
     {
         ArgumentNullException.ThrowIfNull(species);
         ArgumentNullException.ThrowIfNull(known);
@@ -53,7 +53,7 @@ public static class Oxidation
             return new(species, values);
         }
 
-        var given = known.ToDictionary(k => Element.Of(k.Element), k => k.Number);
+        var given = known.ToDictionary(k => k.Element, k => k.Number);
         if (given.Count == 0)
         {
             Salt(species, counts, given);
@@ -148,6 +148,10 @@ public static class Oxidation
 
         return new(species, values);
     }
+
+    /// <summary>The oxidation numbers with the elements of the known values named by symbol.</summary>
+    public static OxidationStates Numbers(ChemicalFormula species, (string Element, Rational Number) first, params (string Element, Rational Number)[] others) =>
+        Numbers(species, [.. (others ?? []).Prepend(first).Select(k => (Element.Of(k.Element), k.Number))]);
 
     private static bool IsMetal(Element e) =>
         e.AtomicNumber is 13 or 31 or 49 or 50 or (>= 81 and <= 84) or (>= 113 and <= 116)

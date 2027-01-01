@@ -7,7 +7,13 @@ namespace AxiomSharp.Optimization;
 public static partial class UnconstrainedOptimization
 {
     /// <summary>The result of a minimisation in <typeparamref name="T"/>: the point, $f$ there, the iterations and whether the gradient test was met.</summary>
-    public sealed record OptimizationResult<T>(T[] Point, T Value, int Iterations, bool Converged, string Method);
+    public sealed partial record OptimizationResult<T>(T[] Point, T Value, int Iterations, bool Converged, OptimizationMethod Method)
+    {
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     /// <summary>
     /// The BFGS quasi-Newton method in <typeparamref name="T"/> for $f$ and its gradient given as delegates: the inverse
@@ -35,7 +41,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, "BFGS");
+                return new(x, fx, k, true, OptimizationMethod.Bfgs);
             }
 
             var p = new T[n];
@@ -102,12 +108,12 @@ public static partial class UnconstrainedOptimization
             }
             if (s.All(v => T.IsZero(v)))
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "BFGS");
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
             }
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "BFGS");
+        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
     }
 
     /// <summary>
@@ -129,7 +135,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, "L-BFGS");
+                return new(x, fx, k, true, OptimizationMethod.LimitedMemoryBfgs);
             }
 
             var q = (T[])g.Clone();
@@ -188,12 +194,12 @@ public static partial class UnconstrainedOptimization
             }
             if (s.All(v => T.IsZero(v)))
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "L-BFGS");
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
             }
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "L-BFGS");
+        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
     }
 
     /// <summary>
@@ -220,7 +226,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, "Conjugate Gradient");
+                return new(x, fx, k, true, OptimizationMethod.ConjugateGradient);
             }
 
             if (DotOf(g, d) >= T.Zero)
@@ -241,7 +247,7 @@ public static partial class UnconstrainedOptimization
 
             if (stalled)
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "Conjugate Gradient");
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
             }
 
             T num = T.Zero;
@@ -258,7 +264,7 @@ public static partial class UnconstrainedOptimization
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "Conjugate Gradient");
+        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
     }
 
     private static T DotOf<T>(T[] a, T[] b) where T : INumber<T>

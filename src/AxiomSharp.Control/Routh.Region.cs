@@ -81,10 +81,10 @@ public static partial class Routh
         ArgumentNullException.ThrowIfNull(k2);
         if (s.Name == k1.Name || s.Name == k2.Name || k1.Name == k2.Name)
         {
-            throw new ArgumentException("The variable and the parameters must differ.", nameof(k2));
+            throw new ArgumentException("The variable and the two parameters must be variables with different names.", nameof(k2));
         }
 
-        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [s.Name, k1.Name, k2.Name]);
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, VariableList.Of(s, k1, k2));
         var p = ring.TryFromExpression(characteristic)
             ?? throw new ArgumentException("A polynomial with rational coefficients in s and the two parameters is needed.", nameof(characteristic));
         int n = p.DegreeIn(0);

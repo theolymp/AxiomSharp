@@ -24,7 +24,7 @@ public sealed record Eigenpair(int Index, Expression Eigenvalue, Expression Eige
 /// <param name="Exponent">The exponent $r$ (a root of the indicial equation; $0$ for a power series).</param>
 /// <param name="Coefficients">The exact coefficients $a_0 = 1, a_1, \dots$.</param>
 /// <param name="Partial">The truncated series as an expression.</param>
-public sealed record SeriesSolution(Rational Exponent, IReadOnlyList<Rational> Coefficients, Expression Partial);
+public sealed partial record SeriesSolution(Rational Exponent, IReadOnlyList<Rational> Coefficients, Expression Partial);
 
 /// <summary>
 /// Linear systems of differential equations, series solutions (Frobenius), Sturm–Liouville eigenvalue problems and separation of

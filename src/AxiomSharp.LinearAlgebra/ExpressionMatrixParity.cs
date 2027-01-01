@@ -156,6 +156,10 @@ public static class ExpressionMatrixParity
         public Expression CharacteristicPolynomialExpression(string variable = "lambda", EvaluationContext? context = null)
             => Decompositions.CharacteristicPolynomial((Matrix)m, variable, context);
 
+        /// <summary>The characteristic polynomial as an expression in the variable <paramref name="variable"/> itself.</summary>
+        public Expression CharacteristicPolynomialExpression(VariableExpression variable, EvaluationContext? context = null)
+            => Decompositions.CharacteristicPolynomial((Matrix)m, variable, context);
+
         /// <summary>The condition number.</summary>
         public Expression ConditionNumber(EvaluationContext? context = null) => ExpressionDecompositions.ConditionNumber(m, context);
     }

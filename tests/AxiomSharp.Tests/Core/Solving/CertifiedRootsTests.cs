@@ -38,7 +38,7 @@ public class CertifiedRootsTests
     [Fact]
     public void Bounded_ranges_include_their_ends()
     {
-        Assert.Equal("{0, pi, (2 * pi)}", Roots(Fn.Sin(X), 0, 7));
+        Assert.Equal("{0, pi, 2 * pi}", Roots(Fn.Sin(X), 0, 7));
         Assert.Equal("{1}", Roots(X * X - 1, 1, 5));
         Assert.Equal("{}", Roots(X * X - 1, new Rational(1001, 1000), 5));
         // double roots without a sign change
@@ -66,7 +66,7 @@ public class CertifiedRootsTests
     public void Polynomials_with_multiplicities()
     {
         Assert.Equal("{-1 (multiplicity 3), 2 (multiplicity 2)}", Roots((Expression.Pow(X + 1, 3) * Expression.Pow(X - 2, 2)).Expand()));
-        Assert.Equal("{(-(2^(1/2))) (multiplicity 2), (2^(1/2)) (multiplicity 2)}", Roots(Expression.Pow(X, 4) - 4 * Expression.Pow(X, 2) + 4));
+        Assert.Equal("{-sqrt(2) (multiplicity 2), sqrt(2) (multiplicity 2)}", Roots(Expression.Pow(X, 4) - 4 * Expression.Pow(X, 2) + 4));
     }
 
     [Fact]

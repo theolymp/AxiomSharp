@@ -42,10 +42,9 @@ public sealed record ClauseLiteral(bool Positive, string Predicate, ImmutableArr
 /// </summary>
 /// <param name="Id">Number of the clause in the proof search (1-based).</param>
 /// <param name="Literals">The literals (no duplicates).</param>
-/// <param name="Rule">"input", "equality axiom", "resolution", "factoring", "equality resolution", "paramodulation" or
-/// "demodulation".</param>
+/// <param name="Rule">How the clause was derived.</param>
 /// <param name="Parents">Ids of the clauses it was derived from (empty for input clauses).</param>
-public sealed record Clause(int Id, ImmutableArray<ClauseLiteral> Literals, string Rule, ImmutableArray<int> Parents) : IMathFormattable
+public sealed record Clause(int Id, ImmutableArray<ClauseLiteral> Literals, ClauseRule Rule, ImmutableArray<int> Parents) : IMathFormattable
 {
     /// <summary><c>true</c> for the empty clause $\square$ (a contradiction).</summary>
     public bool IsEmpty => Literals.IsEmpty;
@@ -88,7 +87,7 @@ public enum EqualityHandling
 /// <param name="Proof">For <see cref="ResolutionStatus.Proved"/>: the clauses of the refutation, ending with $\square$; otherwise empty.</param>
 /// <param name="InputClauses">The clauses of the premises and of the negated conclusion.</param>
 /// <param name="ClausesGenerated">Number of clauses created during the search.</param>
-public sealed record ResolutionResult(ResolutionStatus Status, IReadOnlyList<Clause> Proof, IReadOnlyList<Clause> InputClauses, int ClausesGenerated)
+public sealed partial record ResolutionResult(ResolutionStatus Status, IReadOnlyList<Clause> Proof, IReadOnlyList<Clause> InputClauses, int ClausesGenerated)
 {
     /// <summary><c>true</c> if the conclusion was proved.</summary>
     public bool IsProved => Status == ResolutionStatus.Proved;
@@ -155,14 +154,14 @@ public static class Resolution
     public static ResolutionResult Refute(IEnumerable<BooleanExpression> formulas, int maxClauses = DefaultMaxClauses,
         EqualityHandling equality = EqualityHandling.Paramodulation)
     {
-        var list = formulas.Select(Close).ToList();
+        var list = SymbolSeparation.Separate([.. formulas.Select(Close)]);
         using (Steps.Section("Resolution"))
         {
             var prover = new Prover(maxClauses);
             var inputs = ToClauseLiterals(list);
             foreach (var lits in inputs)
             {
-                prover.AddInput(lits, "input");
+                prover.AddInput(lits, ClauseRule.Input);
             }
 
             if (prover.Symbols.Equality)
@@ -171,7 +170,7 @@ public static class Resolution
                 {
                     foreach (var lits in EqualityAxioms(prover.Symbols))
                     {
-                        prover.AddInput(lits, "equality axiom");
+                        prover.AddInput(lits, ClauseRule.EqualityAxiom);
                     }
                 }
                 else
@@ -183,7 +182,7 @@ public static class Resolution
             {
                 foreach (var c in prover.Inputs)
                 {
-                    Steps.AddFormula($"Clause {c.Id} ({c.Rule})", c.ToLatex(), "clause form");
+                    Steps.AddFormula($"Clause {c.Id} ({c.Rule.Describe()})", c.ToLatex(), "clause form");
                 }
             }
 
@@ -194,7 +193,7 @@ public static class Resolution
                 {
                     foreach (var c in result.Proof.Where(c => c.Parents.Length > 0))
                     {
-                        Steps.AddFormula($"Clause {c.Id}: {c.Rule} of {string.Join(" and ", c.Parents)}", c.ToLatex(), c.Rule);
+                        Steps.AddFormula($"Clause {c.Id}: {c.Rule.Describe()} of {string.Join(" and ", c.Parents)}", c.ToLatex(), c.Rule.Describe());
                     }
                 }
 
@@ -215,8 +214,8 @@ public static class Resolution
     /// </summary>
     public static IReadOnlyList<Clause> ToClauses(BooleanExpression formula)
     {
-        var lits = ToClauseLiterals([Close(formula)]);
-        return [.. lits.Select((l, i) => new Clause(i + 1, l, "input", []))];
+        var lits = ToClauseLiterals(SymbolSeparation.Separate([Close(formula)]));
+        return [.. lits.Select((l, i) => new Clause(i + 1, l, ClauseRule.Input, []))];
     }
 
     /// <summary>
@@ -482,7 +481,7 @@ public static class Resolution
 
             if (s is FunctionTerm fs)
             {
-                if (t is not FunctionTerm ft || fs.Name != ft.Name || fs.Arguments.Count != ft.Arguments.Count)
+                if (t is not FunctionTerm ft || fs.Name != ft.Name || !ReferenceEquals(fs.Symbol, ft.Symbol) || fs.Arguments.Count != ft.Arguments.Count)
                 {
                     return false;
                 }
@@ -564,7 +563,7 @@ public static class Resolution
 
             if (t is FunctionTerm f)
             {
-                return f.Arguments.Count == 0 ? f : new FunctionTerm(f.Name, [.. f.Arguments.Select(a => Apply(a, sigma))]);
+                return f.Arguments.Count == 0 ? f : f with { Arguments = [.. f.Arguments.Select(a => Apply(a, sigma))] };
             }
 
             var children = t.GetChildren();
@@ -581,7 +580,7 @@ public static class Resolution
 
             if (t is FunctionTerm f)
             {
-                return f.Arguments.Count == 0 ? f : new FunctionTerm(f.Name, [.. f.Arguments.Select(a => Rename(a, map))]);
+                return f.Arguments.Count == 0 ? f : f with { Arguments = [.. f.Arguments.Select(a => Rename(a, map))] };
             }
 
             var children = t.GetChildren();
@@ -624,7 +623,7 @@ public static class Resolution
             }
             if (pattern is FunctionTerm fp)
             {
-                if (target is not FunctionTerm ft || fp.Name != ft.Name || fp.Arguments.Count != ft.Arguments.Count)
+                if (target is not FunctionTerm ft || fp.Name != ft.Name || !ReferenceEquals(fp.Symbol, ft.Symbol) || fp.Arguments.Count != ft.Arguments.Count)
                 {
                     return false;
                 }
@@ -790,7 +789,7 @@ public static class Resolution
         /// <summary>Built-in equality: equality resolution, paramodulation and demodulation.</summary>
         public bool Equational;
 
-        public void AddInput(ImmutableArray<ClauseLiteral> lits, string rule)
+        public void AddInput(ImmutableArray<ClauseLiteral> lits, ClauseRule rule)
         {
             Symbols.Add(lits);
             var c = New(lits, rule, []);
@@ -798,7 +797,7 @@ public static class Resolution
             _queue.Enqueue(c, (Weight(c), c.Id));
         }
 
-        private Clause New(ImmutableArray<ClauseLiteral> lits, string rule, ImmutableArray<int> parents)
+        private Clause New(ImmutableArray<ClauseLiteral> lits, ClauseRule rule, ImmutableArray<int> parents)
         {
             if (parents.Length > 0)
             {
@@ -899,18 +898,18 @@ public static class Resolution
 
         private ResolutionResult Unknown() => new(ResolutionStatus.Unknown, [], Inputs, _all.Count);
 
-        private IEnumerable<(ImmutableArray<ClauseLiteral> Literals, string Rule, ImmutableArray<int> Parents)> Inferences(Clause given)
+        private IEnumerable<(ImmutableArray<ClauseLiteral> Literals, ClauseRule Rule, ImmutableArray<int> Parents)> Inferences(Clause given)
         {
             foreach (var lits in Factors(given))
             {
-                yield return (lits, "factoring", [given.Id]);
+                yield return (lits, ClauseRule.Factoring, [given.Id]);
             }
 
             if (Equational)
             {
                 foreach (var lits in EqualityResolvents(given))
                 {
-                    yield return (lits, "equality resolution", [given.Id]);
+                    yield return (lits, ClauseRule.EqualityResolution, [given.Id]);
                 }
             }
 
@@ -924,7 +923,7 @@ public static class Resolution
                 ImmutableArray<int> parents = other.Id == given.Id ? [given.Id] : [other.Id, given.Id];
                 foreach (var lits in Resolvents(given, other))
                 {
-                    yield return (lits, "resolution", parents);
+                    yield return (lits, ClauseRule.Resolution, parents);
                 }
 
                 if (!Equational)
@@ -935,20 +934,20 @@ public static class Resolution
                 var renamed = Rename(given.Literals);
                 foreach (var lits in Paramodulants(renamed, other.Literals))
                 {
-                    yield return (lits, "paramodulation", parents);
+                    yield return (lits, ClauseRule.Paramodulation, parents);
                 }
 
                 if (other.Id != given.Id)
                 {
                     foreach (var lits in Paramodulants(other.Literals, renamed))
                     {
-                        yield return (lits, "paramodulation", [other.Id, given.Id]);
+                        yield return (lits, ClauseRule.Paramodulation, [other.Id, given.Id]);
                     }
                 }
             }
         }
 
-        private Clause? Offer(ImmutableArray<ClauseLiteral> lits, string rule, ImmutableArray<int> parents)
+        private Clause? Offer(ImmutableArray<ClauseLiteral> lits, ClauseRule rule, ImmutableArray<int> parents)
         {
             if (IsTautology(lits) || Equational && HasTrivialEquation(lits))
             {
@@ -1285,7 +1284,7 @@ public static class Resolution
                 return null;
             }
 
-            return New(simplified, "demodulation", [c.Id, .. used.Distinct()]);
+            return New(simplified, ClauseRule.Demodulation, [c.Id, .. used.Distinct()]);
         }
 
         // rewrite to normal form: innermost, with l theta -> r theta whenever l theta > r theta

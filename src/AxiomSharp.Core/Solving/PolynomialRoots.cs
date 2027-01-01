@@ -228,6 +228,11 @@ public static class PolynomialRoots
     /// <exception cref="ArgumentException">The expression is not such a polynomial.</exception>
     public static ImmutableArray<Rational> CoefficientsOf(Expression polynomial, string variable)
     {
+        if (Approximation.In(polynomial))
+        {
+            throw new ArgumentException("The polynomial has approximate coefficients (≈); exact roots and factors need exact ones.", nameof(polynomial));
+        }
+
         var c = PolynomialSolver.Coefficients(polynomial.Simplify(), variable) ?? PolynomialSolver.Coefficients(polynomial, variable)
             ?? throw new ArgumentException($"The expression is not a polynomial in {variable}.", nameof(polynomial));
         int degree = c.Count == 0 ? 0 : c.Keys.Max();
@@ -412,8 +417,10 @@ public static class PolynomialRoots
         var chosen = new List<int>();
         (Polynomial<Rational>, List<int>)? result = null;
 
+        var budget = WorkBudget.Current;
         bool Recurse(int start, int size, Polynomial<Rational> product)
         {
+            budget?.Charge(SearchStage.Factorisation, k);
             if (size == k)
             {
                 var scaled = product.Scale(lead);
@@ -699,12 +706,16 @@ public static class PolynomialRoots
         var z = start.Select(s => new ComplexOf<Rational>(Rational.FromDouble(s.Real), Rational.FromDouble(s.Imaginary))).ToArray();
         int precision = Math.Max(digits + 8, 20);
 
+        var budget = WorkBudget.Current;
+        long size = m.IntegerForm().Coefficients.Max(c => (long)c.GetBitLength()) / 64 + 1;
         for (int attempt = 0; attempt < 12; attempt++)
         {
             ForceReal(z, realCount);
             var unit = new Rational(1, BigInteger.Pow(10, precision));
             for (int iter = 0; iter < 200; iter++)
             {
+                // n^2 products of numbers that grow with the precision and the coefficients
+                budget?.Charge(SearchStage.RootIsolation, (long)n * n * (precision / 16 + size));
                 var w = Corrections(m, z);
                 if (w is null) { Perturb(z, unit); continue; }
                 var maxW = w.Max(c => Rational.Abs(c.Re) + Rational.Abs(c.Im));

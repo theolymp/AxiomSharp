@@ -392,7 +392,7 @@ public static partial class GraphAlgorithms
     /// <summary>Result of a maximum bipartite matching.</summary>
     /// <param name="Pairs">The matching edges as (left vertex, right vertex).</param>
     /// <param name="VertexCover">A minimum vertex cover; by König's theorem it has exactly as many vertices as the matching has edges.</param>
-    public record MatchingResult<TVertex>(List<(TVertex Left, TVertex Right)> Pairs, HashSet<TVertex> VertexCover)
+    public partial record MatchingResult<TVertex>(List<(TVertex Left, TVertex Right)> Pairs, HashSet<TVertex> VertexCover)
         where TVertex : IEquatable<TVertex>
     {
         /// <summary>Number of matching edges $\nu(G)$.</summary>

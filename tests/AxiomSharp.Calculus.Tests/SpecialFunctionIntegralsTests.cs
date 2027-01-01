@@ -267,7 +267,7 @@ public class SpecialFunctionIntegralsTests
         var result = SpecialFunctionIntegrals.IntegrateGaussian(a, x);
 
         // Assert
-        Assert.Equal("Gaussian Error Function", result.FunctionType);
+        Assert.Equal(SpecialFunctionKind.GaussianErrorFunction, result.FunctionType);
         Assert.True(result.Parameters.ContainsKey("a"));
         Assert.Equal(new Rational(2), result.Parameters["a"]);
         Assert.NotNull(result.Result);
@@ -287,7 +287,7 @@ public class SpecialFunctionIntegralsTests
         var result = SpecialFunctionIntegrals.IntegrateGaussian(a, x, zero, infinity);
 
         // Assert
-        Assert.Equal("Complete Gaussian Integral", result.FunctionType);
+        Assert.Equal(SpecialFunctionKind.CompleteGaussianIntegral, result.FunctionType);
         Assert.True(result.Parameters.ContainsKey("a"));
         Assert.Equal(new Rational(3), result.Parameters["a"]);
         Assert.Contains("√π", result.IntegralForm);
@@ -306,7 +306,7 @@ public class SpecialFunctionIntegralsTests
         var result = SpecialFunctionIntegrals.IntegrateBessel(order, a, x, power);
 
         // Assert
-        Assert.Equal("Bessel J_0 with x", result.FunctionType);
+        Assert.Equal("Bessel J_0 with x", result.Description);
         Assert.True(result.Parameters.ContainsKey("a"));
         Assert.Equal(new Rational(2), result.Parameters["a"]);
         Assert.Contains("J_1", result.IntegralForm);
@@ -324,7 +324,7 @@ public class SpecialFunctionIntegralsTests
         var result = SpecialFunctionIntegrals.IntegrateBessel(order, a, x);
 
         // Assert
-        Assert.Equal("Bessel J_2", result.FunctionType);
+        Assert.Equal("Bessel J_2", result.Description);
         Assert.True(result.RequiresNumericalEvaluation);
         Assert.Contains("J_2", result.IntegralForm);
     }
@@ -341,7 +341,7 @@ public class SpecialFunctionIntegralsTests
         var result = SpecialFunctionIntegrals.IntegrateByParts(u, dv, variable);
 
         // Assert
-        Assert.Equal("Integration by Parts", result.FunctionType);
+        Assert.Equal(SpecialFunctionKind.IntegrationByParts, result.FunctionType);
         Assert.True(result.RequiresNumericalEvaluation);
         Assert.Contains("∫", result.IntegralForm);
         Assert.Contains($"({u})({dv})", result.IntegralForm);

@@ -377,7 +377,7 @@ public static partial class Antiderivatives
         }
         else
         {
-            swap = string.CompareOrdinal(r1.ToString(), r2.ToString()) < 0;
+            swap = string.CompareOrdinal(ExpressionText.Key(r1), ExpressionText.Key(r2)) < 0;
         }
 
         if (swap)

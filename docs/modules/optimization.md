@@ -115,7 +115,7 @@ value. A stationary point need not be a minimum: check the second-order conditio
 
 Polynomial equalities that are linear combinations of earlier ones (such as $2x+2y=2$ after $x+y=1$) are removed first and
 get the multiplier $0$. The multipliers of dependent constraints are not unique; this is one valid choice. If such a
-combination reads $0=d\ne0$ the problem is infeasible: `Converged` is `false` and `Method` says "infeasible".
+combination reads $0=d\ne0$ the problem is infeasible: `Converged` is `false` and `Description` says "infeasible" (`Method` is an `OptimizationMethod`).
 
 **KKT conditions (with inequalities).** For $L=f+\sum\lambda_ih_i+\sum\mu_jg_j$ a regular local minimiser satisfies
 $\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$. With inequalities
@@ -230,7 +230,7 @@ if no $d_i\gt0$ exists the problem is unbounded.
 | `SolveInequalityForm` | maximise or minimise $c^{\top}x$ s.t. $Ax\le b$, $x\ge0$ (adds the slacks); `DualVariables` are the shadow prices |
 
 The simplex methods work in exact rational arithmetic without any tolerance: the result is the exact vertex, and
-`Status` is `"Optimal"`, `"Infeasible"`, `"Unbounded"` or `"Max iterations reached"`. The textbook example
+`Status` is a `ProgramStatus`: `Optimal`, `Infeasible`, `Unbounded` or `IterationLimit`. The textbook example
 *maximise $3x+5y$ s.t. $x\le4$, $2y\le12$, $3x+2y\le18$* has the optimum
 $(x,y)=(2,6)$ with value $36$; the shadow prices $y=(0,\tfrac32,1)$ satisfy $b^{\top}y=4\cdot0+12\cdot\tfrac32+18\cdot1=36$ (strong duality).
 

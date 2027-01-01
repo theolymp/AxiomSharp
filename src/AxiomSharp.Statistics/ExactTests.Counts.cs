@@ -100,7 +100,7 @@ public static partial class ExactTests
         var difference = new Rational(observed, scale * a.Length * b.Length);
         var p = new Rational(extreme, all);
         Steps.Add($"Permutation distribution of the sum of the first sample: difference of means = {difference}, p = {p}");
-        return Result("Permutation test for the difference of means", difference, p, alpha, "the two means differ");
+        return Result(StatisticalTest.Permutation, difference, p, alpha, "the two means differ");
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public static partial class ExactTests
 
         var p = new Rational(extreme, BigInteger.Pow(probability.Denominator, trials));
         Steps.Add($"Exact binomial distribution B({trials}, {probability}): k = {successes}, p = {p}");
-        return Result("Binomial test (exact)", successes, p, alpha, "the success probability differs from the hypothesised value");
+        return Result(StatisticalTest.Binomial, successes, p, alpha, "the success probability differs from the hypothesised value");
     }
 
     /// <summary>
@@ -184,6 +184,6 @@ public static partial class ExactTests
         ArgumentOutOfRangeException.ThrowIfNegative(yesNo);
         ArgumentOutOfRangeException.ThrowIfNegative(noYes);
         var test = Binomial(yesNo, checked(yesNo + noYes), new Rational(1, 2), alternative, alpha);
-        return Result("McNemar test (exact)", yesNo, test.PValue, alpha, "the two marginal probabilities differ");
+        return Result(StatisticalTest.McNemar, yesNo, test.PValue, alpha, "the two marginal probabilities differ");
     }
 }

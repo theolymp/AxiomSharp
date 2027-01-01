@@ -9,11 +9,11 @@ namespace AxiomSharp.Antennas;
 public sealed record PlanarArray(LinearArray X, LinearArray Y)
 {
     /// <summary>The array factor at the polar angle $\theta$ (from the $z$ axis) and the azimuth $\varphi$.</summary>
-    public ComplexExpression Factor(Expression theta, Expression phi)
+    public ComplexExpression Factor(Si<AngleKind> theta, Si<AngleKind> phi)
     {
-        ArgumentNullException.ThrowIfNull(theta);
-        ArgumentNullException.ThrowIfNull(phi);
-        return X.FactorAt(Fn.Sin(theta) * Fn.Cos(phi)) * Y.FactorAt(Fn.Sin(theta) * Fn.Sin(phi));
+        var t = Wavelengths.Angle(theta, nameof(theta));
+        var p = Wavelengths.Angle(phi, nameof(phi));
+        return X.FactorAt(Fn.Sin(t) * Fn.Cos(p)) * Y.FactorAt(Fn.Sin(t) * Fn.Sin(p));
     }
 
     /// <summary>Steers the beam to $(\theta_0, \varphi_0)$ given by its direction cosines along $x$ and $y$.</summary>

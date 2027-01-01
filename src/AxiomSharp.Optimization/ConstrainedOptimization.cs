@@ -51,15 +51,20 @@ public static partial class ConstrainedOptimization
     /// <c>LagrangeMultipliers</c>: one value per constraint in the order given (estimates for the penalty and barrier methods); <c>null</c> if there are no constraints.
     /// <c>SlackVariables</c>: $-g_j(x)$ for the inequality constraints in the order given ($\ge0$ at feasible points); <c>null</c> if there are none.
     /// </remarks>
-    public record ConstrainedOptimizationResult(
+    public partial record ConstrainedOptimizationResult(
         Vector Solution,
         Expression ObjectiveValue,
         Vector? LagrangeMultipliers,
         Vector? SlackVariables,
         int Iterations,
         bool Converged,
-        string Method)
+        OptimizationMethod Method)
     {
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+
         /// <summary>The solution as exact numbers.</summary>
         public Rational[] Point => ToArray(Solution, null);
     }
@@ -248,7 +253,7 @@ public static partial class ConstrainedOptimization
         }
     }
 
-    private static ConstrainedOptimizationResult Result(Smooth f, ConSet cs, Rational[] x, Rational[] lambda, int iterations, bool converged, string method) =>
+    private static ConstrainedOptimizationResult Result(Smooth f, ConSet cs, Rational[] x, Rational[] lambda, int iterations, bool converged, OptimizationMethod method) =>
         new(ToVector(x), Expression.Constant(f.F(x)), ToVectorOrNull(lambda), cs.Slacks(x), iterations, converged, method);
 
     private static (Expression[] Vars, Rational[] Start) Default(Vector start, EvaluationContext? ctx) =>
@@ -296,7 +301,7 @@ public static partial class ConstrainedOptimization
             Steps.Add("The equality constraints are inconsistent: the problem is infeasible");
             var f = Smooth.FromExpression(objective, variables, context, false);
             var cs = ConSet.Build(constraints, variables, context, false);
-            return Result(f, cs, start, Zeros(constraints.Count), 0, false, "Lagrange (infeasible: inconsistent equalities)");
+            return Result(f, cs, start, Zeros(constraints.Count), 0, false, OptimizationMethod.LagrangeMultipliers) with { Description = "Lagrange (infeasible: inconsistent equalities)" };
         }
 
         if (redundant.Count > 0)
@@ -316,7 +321,7 @@ public static partial class ConstrainedOptimization
         if (constraints.Count == 0)
         {
             var u = UnconstrainedOptimization.NewtonsMethod(objective, variables, start, maxIterations, Tol(tolerance), context);
-            return new ConstrainedOptimizationResult(u.Solution, u.ObjectiveValue, null, null, u.Iterations, u.Converged, "Lagrange (unconstrained)");
+            return new ConstrainedOptimizationResult(u.Solution, u.ObjectiveValue, null, null, u.Iterations, u.Converged, OptimizationMethod.LagrangeMultipliers) { Description = "Lagrange (unconstrained)" };
         }
 
         return constraints.Any(c => c.Type != ConstraintType.Equality)
@@ -400,7 +405,7 @@ public static partial class ConstrainedOptimization
         if (m == 0)
         {
             var u = UnconstrainedOptimization.NewtonsMethod(objective, variables, start, maxIterations, tol, context);
-            return new ConstrainedOptimizationResult(u.Solution, u.ObjectiveValue, null, null, u.Iterations, u.Converged, "Lagrange (unconstrained)");
+            return new ConstrainedOptimizationResult(u.Solution, u.ObjectiveValue, null, null, u.Iterations, u.Converged, OptimizationMethod.LagrangeMultipliers) { Description = "Lagrange (unconstrained)" };
         }
         int bits = Bits(context);
         var x = start;
@@ -473,7 +478,7 @@ public static partial class ConstrainedOptimization
             lam = Limit(Add(lam, dz[n..], Rational.One), bits);
             if (Diverged(x, limit)) { k++; break; }
         }
-        return Result(f, cs, x, lam, k, converged, "Lagrange Multipliers");
+        return Result(f, cs, x, lam, k, converged, OptimizationMethod.LagrangeMultipliers);
     }
 
     // Feasible outer rounds whose inner minimisation ran out of iterations in a row: the penalised function has no minimiser in reach.
@@ -588,7 +593,7 @@ public static partial class ConstrainedOptimization
             if (NoMinimiser(unfinished)) { break; }
             mu *= 10;
         }
-        return Result(f, cs, x, lam, total, converged, "Penalty Method");
+        return Result(f, cs, x, lam, total, converged, OptimizationMethod.Penalty);
     }
 
     // ------------------------------------------------------------------ barrier
@@ -774,7 +779,7 @@ public static partial class ConstrainedOptimization
             }
         }
 
-        return Result(f, all, x, lambda, inner?.Iterations ?? 0, inner?.Converged ?? true, "Barrier Method");
+        return Result(f, all, x, lambda, inner?.Iterations ?? 0, inner?.Converged ?? true, OptimizationMethod.Barrier);
     }
 
     // reduced row echelon form over the rationals; returns the reduced matrix and the pivot column of each non-zero row
@@ -978,7 +983,7 @@ public static partial class ConstrainedOptimization
             }
             mu /= 10;
         }
-        return (Result(f, cs, x, lam, total, converged, "Barrier Method"), x, stopped);
+        return (Result(f, cs, x, lam, total, converged, OptimizationMethod.Barrier), x, stopped);
     }
 
     // ------------------------------------------------------------------ augmented Lagrangian
@@ -1111,7 +1116,7 @@ public static partial class ConstrainedOptimization
 
             previousViolation = viol;
         }
-        return Result(f, cs, x, lam, total, converged, "Augmented Lagrangian");
+        return Result(f, cs, x, lam, total, converged, OptimizationMethod.AugmentedLagrangian);
     }
 
     // ------------------------------------------------------------------ SQP
@@ -1287,6 +1292,6 @@ public static partial class ConstrainedOptimization
 
             if (Diverged(x, limit)) { k++; break; }
         }
-        return Result(f, cs, x, lam, k, converged, "SQP");
+        return Result(f, cs, x, lam, k, converged, OptimizationMethod.SequentialQuadraticProgramming);
     }
 }

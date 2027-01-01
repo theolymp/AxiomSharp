@@ -59,11 +59,18 @@ public static class FourierSeries
     public static FourierSeriesResult Compute(IReadOnlyList<FourierPiece> pieces, VariableExpression variable, Expression halfPeriod)
     {
         Checked([.. pieces.Select(p => p.Function)], variable);
-        return Compute(pieces, variable.Name, halfPeriod).For(variable);
+        return ByName(pieces, variable.Name, halfPeriod).For(variable);
     }
 
     /// <summary>Fourier series of a piecewise defined function; the pieces must cover $[-L, L]$.</summary>
     public static FourierSeriesResult Compute(IReadOnlyList<FourierPiece> pieces, string variable, Expression halfPeriod)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+        // the name means the variable of that name in the pieces, and the result gives that one back
+        return ByName(pieces, variable, halfPeriod).For(SymbolIsolation.Meant([.. pieces.SelectMany(p => p.Function.GetSymbols())], variable));
+    }
+
+    private static FourierSeriesResult ByName(IReadOnlyList<FourierPiece> pieces, string variable, Expression halfPeriod)
     {
         ArgumentNullException.ThrowIfNull(pieces);
         if (pieces.Count == 0)

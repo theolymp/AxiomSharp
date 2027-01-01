@@ -31,11 +31,11 @@ public static partial class ConstrainedOptimization
 
             if (Best(points) is { } exact)
             {
-                return Build(exact, 0, "Lagrange Multipliers");
+                return Build(exact, 0, OptimizationMethod.LagrangeMultipliers);
             }
 
             var f = Smooth.FromExpression(objective, variables, context, false);
-            return Result(f, ConSet.Build(constraints, variables, context, false), start, Zeros(constraints.Count), 0, false, "Lagrange Multipliers");
+            return Result(f, ConSet.Build(constraints, variables, context, false), start, Zeros(constraints.Count), 0, false, OptimizationMethod.LagrangeMultipliers);
         }
 
         var newton = Newton(objective, constraints, variables, start, maxIterations, tolerance, context);
@@ -44,7 +44,7 @@ public static partial class ConstrainedOptimization
             points.Add(FromNewton(newton, constraints, used, variables, context));
         }
 
-        return Best(points) is { } best ? Build(best, newton.Iterations, "Lagrange Multipliers") : newton;
+        return Best(points) is { } best ? Build(best, newton.Iterations, OptimizationMethod.LagrangeMultipliers) : newton;
     }
 
     // Enumerates the active sets of the inequalities and keeps the KKT point with the smallest objective value.
@@ -127,8 +127,8 @@ public static partial class ConstrainedOptimization
         }
 
         return Best(found) is { } best
-            ? Build(best, total, "KKT active sets")
-            : Result(f, cs, start, Zeros(constraints.Count), total, false, "KKT active sets");
+            ? Build(best, total, OptimizationMethod.KktActiveSets)
+            : Result(f, cs, start, Zeros(constraints.Count), total, false, OptimizationMethod.KktActiveSets);
     }
 
     private static KktPoint? Best(IReadOnlyList<KktPoint> points)
@@ -145,7 +145,7 @@ public static partial class ConstrainedOptimization
         return best;
     }
 
-    private static ConstrainedOptimizationResult Build(KktPoint p, int iterations, string method) =>
+    private static ConstrainedOptimizationResult Build(KktPoint p, int iterations, OptimizationMethod method) =>
         new(new Vector(p.Point), p.Value, p.Multipliers.Length == 0 ? null : new Vector(p.Multipliers),
             p.Slacks.Length == 0 ? null : new Vector(p.Slacks), iterations, true, method);
 

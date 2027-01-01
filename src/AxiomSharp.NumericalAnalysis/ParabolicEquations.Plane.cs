@@ -7,7 +7,7 @@ namespace AxiomSharp.NumericalAnalysis;
 /// <summary>Grid values of a solution $u(x, y, t)$ at equidistant times.</summary>
 /// <param name="T">The times $t_0 = 0, \dots, t_K$.</param>
 /// <param name="Frames">The grid values at each time.</param>
-public sealed record PlaneEvolution(ImmutableArray<double> T, ImmutableArray<PlaneGridSolution> Frames)
+public sealed partial record PlaneEvolution(ImmutableArray<double> T, ImmutableArray<PlaneGridSolution> Frames)
 {
     /// <summary>$u(x, y, t)$, bilinear in space and linear in time between the grid values.</summary>
     public double At(double x, double y, double t)

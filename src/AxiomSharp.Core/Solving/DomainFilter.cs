@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -13,11 +14,20 @@ namespace AxiomSharp.Core.Solving;
 /// </summary>
 internal static class DomainFilter
 {
-    public static EquationSolver.SolutionResult Apply(Expression equation, string name, Symbol? symbol, EquationSolver.SolutionResult result)
+    public static EquationSolver.SolutionResult Apply(Expression equation, string name, Symbol? symbol, EquationSolver.SolutionResult result,
+        bool? unitIntroduced = null)
     {
+        // an i that the equation does not contain was brought in by the method: it is the imaginary unit of complex roots
+        bool unit = unitIntroduced ?? !ContainsUnit(equation);
+        Expression simplified;
+        using (Steps.Suppress())
+        {
+            simplified = equation.Simplify();
+        }
+
         if (result.Solutions.IsEmpty)
         {
-            return result;
+            return result.Method == SolutionMethod.Identity && symbol is not null ? OfIdentity(equation, simplified, symbol, result) : result;
         }
         // declared domain for the checks (guards carry their own reasons); the effective domain decides the real reading
         var domain = symbol is null ? Domain.Dynamic : symbol.Domain;
@@ -59,6 +69,11 @@ internal static class DomainFilter
                 }
             }
 
+            if (why is null && symbol is not null)
+            {
+                why = CheckDefinition(equation, simplified, symbol, s, own);
+            }
+
             if (why is null)
             {
                 foreach (var r in s.DefinitionConditions(real))
@@ -70,7 +85,7 @@ internal static class DomainFilter
                 foreach (var r in own)
                 {
                     var c = r.Condition.Simplify();
-                    if (c is Condition.Constant { Value: true } || IsAlwaysTrue(c))
+                    if (c is Condition.Constant { Value: true } || IsAlwaysTrue(c) || unit && IsTrueOfTheUnit(c))
                     {
                         continue;
                     }
@@ -101,7 +116,7 @@ internal static class DomainFilter
         }
 
         var pruned = Prune([.. requirements.Select(r => r with { Condition = r.Condition.Simplify() })
-            .Where(r => r.Condition is not Condition.Constant { Value: true } && !IsAlwaysTrue(r.Condition))]);
+            .Where(r => r.Condition is not Condition.Constant { Value: true } && !IsAlwaysTrue(r.Condition) && !(unit && IsTrueOfTheUnit(r.Condition)))]);
         foreach (var r in pruned)
         {
             Steps.Add($"Condition: {r}", rule: "domain check");
@@ -135,6 +150,90 @@ internal static class DomainFilter
     }
 
     /// <summary>
+    /// Whether the equation is defined at <paramref name="s"/>: the reason if it is not. Open conditions are added to
+    /// <paramref name="own"/>. Solutions with letters are only checked for parts that simplification removes.
+    /// </summary>
+    private static string? CheckDefinition(Expression equation, Expression simplified, Symbol symbol, Expression s, List<Requirement> own)
+    {
+        var value = new Dictionary<Symbol, Expression> { [symbol] = s };
+        bool numeric = s.GetVariables().IsEmpty;
+        foreach (var part in DefinitionOfEquation.Parts(equation, SystemDispatch.IsReal(s, equation)))
+        {
+            // with letters, the methods that keep a part invert it and so stay in its domain
+            if (!numeric && !DefinitionOfEquation.Lost(simplified, part.Node))
+            {
+                continue;
+            }
+
+            var (holds, condition) = Holds(part, value);
+            if (holds == true)
+            {
+                continue;
+            }
+
+            if (holds == false)
+            {
+                return $"{part.Condition} ({part.Reason})";
+            }
+
+            own.Add(new(condition, part.Reason));
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether the condition holds with these values (<c>null</c>: not decided), and the condition with them put in.</summary>
+    public static (bool? Holds, Condition Condition) Holds(DefinitionOfEquation.Part part, Dictionary<Symbol, Expression> values)
+    {
+        var condition = part.Condition.ToCondition().ReplaceSymbols(values).Simplify();
+        if (condition is Condition.Constant { Value: var known })
+        {
+            return (known, condition);
+        }
+
+        if (IsAlwaysTrue(condition) || IsNeverTrue(condition))
+        {
+            return (IsAlwaysTrue(condition), condition);
+        }
+
+        var left = part.Condition.Left.ReplaceSymbols(values);
+        if (!left.GetVariables().IsEmpty || EquationSolver.SignOfConstant(left) is not { } sign)
+        {
+            return (null, condition);
+        }
+
+        return (part.Condition.Kind switch
+        {
+            InequalityKind.Greater => sign > 0,
+            InequalityKind.GreaterOrEqual => sign >= 0,
+            InequalityKind.Less => sign < 0,
+            InequalityKind.LessOrEqual => sign <= 0,
+            _ => sign != 0,
+        }, condition);
+    }
+
+    // every x solves it, as far as the equation is defined
+    private static EquationSolver.SolutionResult OfIdentity(Expression equation, Expression simplified, Symbol symbol, EquationSolver.SolutionResult result)
+    {
+        var needed = DefinitionOfEquation.Parts(equation, Assumptions.DomainOf(symbol).IsReal || symbol.Domain.IsDynamic)
+            .Where(p => DefinitionOfEquation.Lost(simplified, p.Node))
+            .Select(p => new Requirement(p.Condition.ToCondition().Simplify(), p.Reason))
+            .Where(r => r.Condition is not Condition.Constant { Value: true } && !IsAlwaysTrue(r.Condition))
+            .ToList();
+        if (needed.Count == 0)
+        {
+            return result;
+        }
+
+        var all = Prune([.. result.Requirements, .. needed]);
+        return result with
+        {
+            Requirements = [.. all],
+            TransformationSteps = result.TransformationSteps.Add("Every x where the equation is defined: " + string.Join(", ", all.Select(r => r.Condition))),
+        };
+    }
+
+    /// <summary>
     /// The same checks for the solution of a system, where <c>result.Solutions[i]</c> belongs to <c>unknowns[i]</c>:
     /// the values form one tuple, which is kept or discarded as a whole.
     /// </summary>
@@ -155,6 +254,7 @@ internal static class DomainFilter
         var requirements = new List<Requirement>();
         var warnings = ImmutableArray.CreateBuilder<string>();
         var steps = result.TransformationSteps;
+        bool unit = !equations.Any(ContainsUnit);
         for (int i = 0; i < unknowns.Length; i++)
         {
             var one = Apply(equations[i], new VariableExpression(unknowns[i]).Name, unknowns[i], result with
@@ -163,7 +263,7 @@ internal static class DomainFilter
                 TransformationSteps = [],
                 Requirements = [],
                 SolutionRequirements = ImmutableDictionary<Expression, ImmutableArray<Requirement>>.Empty,
-            });
+            }, unit);
             discarded.AddRange(one.Discarded);
             warnings.AddRange(one.Warnings);
             steps = steps.AddRange(one.TransformationSteps);
@@ -272,7 +372,7 @@ internal static class DomainFilter
     private static string SetName(Domain d) => d.Set == NumberSet.Integer ? "ℤ" : "ℚ";
 
     /// <summary>Removes duplicates and conditions implied by another condition on the same single symbol.</summary>
-    private static List<Requirement> Prune(List<Requirement> all)
+    internal static List<Requirement> Prune(List<Requirement> all)
     {
         var distinct = new List<Requirement>();
         foreach (var r in all)
@@ -337,6 +437,51 @@ internal static class DomainFilter
 
         return kind == RelationKind.NotEqual
             || kind is RelationKind.Greater or RelationKind.GreaterOrEqual && exponent.Range is not null;
+    }
+
+    private static bool ContainsUnit(Expression e) => e.GetVariables().Contains("i");
+
+    // a condition on i alone that the imaginary unit certainly satisfies, such as i != 0 or (i/2)^2 != -1
+    private static bool IsTrueOfTheUnit(Condition c)
+    {
+        if (c is not Condition.Relation { Kind: RelationKind.NotEqual } r || OneSymbol(c) is not { } symbol || symbol.ToString() != "i")
+        {
+            return false;
+        }
+
+        try
+        {
+            using (Steps.Suppress())
+            {
+                return AtUnit(r.Left - r.Right) is { } value && Rational.Abs(value.Re) + Rational.Abs(value.Im) > new Rational(1, BigInteger.Pow(10, 20));
+            }
+        }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    // the value with the imaginary unit put in for i, to 40 digits
+    private static ComplexOf<Rational>? AtUnit(Expression e)
+    {
+        if (e.GetVariables().IsEmpty)
+        {
+            return new(e.Evaluate(40), Rational.Zero);
+        }
+
+        return e switch
+        {
+            VariableExpression v when v.Name == "i" => ComplexOf<Rational>.I,
+            NegateExpression n => AtUnit(n.Operand) is { } a ? -a : null,
+            AddExpression b => AtUnit(b.Left) is { } l && AtUnit(b.Right) is { } m ? l + m : null,
+            SubtractExpression b => AtUnit(b.Left) is { } l && AtUnit(b.Right) is { } m ? l - m : null,
+            MultiplyExpression b => AtUnit(b.Left) is { } l && AtUnit(b.Right) is { } m ? l * m : null,
+            DivideExpression b => AtUnit(b.Left) is { } l && AtUnit(b.Right) is { } m && m != ComplexOf<Rational>.Zero ? l / m : null,
+            PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } p when Rational.Abs(k) <= 16 && AtUnit(p.Base) is { } a
+                => Enumerable.Repeat(a, Math.Abs((int)k.Numerator)).Aggregate(ComplexOf<Rational>.One, (x, y) => k.IsNegative ? x / y : x * y),
+            _ => null,
+        };
     }
 
     // a condition on one letter that no real value satisfies, such as sqrt(4a + 1) <= -1

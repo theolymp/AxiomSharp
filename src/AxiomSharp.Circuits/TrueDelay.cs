@@ -28,6 +28,9 @@ public sealed partial class GateNetwork
 {
     private const int MaxSettleTimes = 10_000;
 
+    /// <summary><see cref="TrueDelay(IReadOnlyDictionary{string, Expression}?)"/> with durations and net objects.</summary>
+    public TrueDelayResult TrueDelay(IEnumerable<(BooleanVariable Net, TimeValue Time)> arrivals) => TrueDelay(ArrivalTimes(arrivals));
+
     /// <summary>
     /// The true (sensitisable) delay, decided by a satisfiability search over the prime implicants of the gates with the largest
     /// delays. Delays and arrival times must be numbers.

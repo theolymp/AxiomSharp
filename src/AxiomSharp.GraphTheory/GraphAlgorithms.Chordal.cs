@@ -1,7 +1,7 @@
 namespace AxiomSharp.GraphTheory;
 
 /// <summary>A clique tree: the maximal cliques of a chordal graph and tree edges between their indices (a forest, one tree per component).</summary>
-public sealed record CliqueTree<TVertex>(IReadOnlyList<List<TVertex>> Cliques, IReadOnlyList<(int First, int Second)> Edges) where TVertex : IEquatable<TVertex>;
+public sealed partial record CliqueTree<TVertex>(IReadOnlyList<List<TVertex>> Cliques, IReadOnlyList<(int First, int Second)> Edges) where TVertex : IEquatable<TVertex>;
 
 /// <summary>
 /// The result of the chordality test: a perfect elimination ordering (every vertex is, together with its later neighbours, a clique), or a chordless cycle of

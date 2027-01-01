@@ -60,6 +60,12 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// </code></example>
     public virtual Expression Simplify()
     {
+        // numbers marked as approximations keep their mark, and no cache may answer with an exact twin
+        if (Approximation.In(this))
+        {
+            return Approximation.Through(this, static e => e.Simplify());
+        }
+
         // While steps are recorded the cache is bypassed, otherwise a cache hit would hide the steps.
         if (Steps.IsRecording || Simplification.RationalFunctions.IsSuppressed || Assumptions.HasAmbient)
         {
@@ -316,7 +322,9 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// </summary>
     public virtual Expression Expand()
     {
-        return Optimization.ExpressionCache.GetOrComputeExpanded(this, () => ExpandInternal());
+        return Approximation.In(this)
+            ? Approximation.Through(this, static e => e.Expand())
+            : Optimization.ExpressionCache.GetOrComputeExpanded(this, () => ExpandInternal());
     }
 
     /// <summary>
@@ -786,6 +794,28 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
 /// <param name="Value">The exact value</param>
 public record ConstantExpression(Rational Value) : Expression
 {
+    /// <summary>The value is only a numerical approximation of a number that has no closed form here (a proved root, for
+    /// example); it is written with <c>≈</c>. Equality compares the values and ignores this mark.</summary>
+    public bool IsApproximate
+    {
+        get;
+        internal init
+        {
+            field = value;
+            Approximation.Any |= value;
+        }
+    }
+
+    // the decimals an approximation was computed to, 0 if unknown; only the text depends on it
+    internal int Digits { get; init; }
+
+    /// <summary>Equal values are equal constants.</summary>
+    public virtual bool Equals(ConstantExpression? other)
+        => ReferenceEquals(this, other) || other is not null && EqualityContract == other.EqualityContract && Value == other.Value;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => Value.GetHashCode();
+
     /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
@@ -805,7 +835,15 @@ public record ConstantExpression(Rational Value) : Expression
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitConstant(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => Value.ToString(format, formatProvider);
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+        => IsApproximate && format is null or "" or "G"
+            ? "≈ " + (Digits > 0 ? RationalMath.DecimalText(Value, Digits) : Value.ToDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+            : Value.ToString(format, formatProvider);
+
+    internal static ConstantExpression Approximately(Rational value) => new(value) { IsApproximate = true };
+
+    // an approximation that is printed with the decimals it was computed to
+    internal static ConstantExpression Approximately(Rational value, int digits) => new(value) { IsApproximate = true, Digits = digits };
 }
 
 /// <summary>
@@ -1044,7 +1082,7 @@ public record AddExpression(Expression Left, Expression Right) : BinaryExpressio
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitAdd(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} + {Right})";
+    public override string ToString(string? format, IFormatProvider? formatProvider) => ExpressionText.FullBrackets ? $"({Left} + {Right})" : ExpressionText.Print(this);
 }
 
 /// <summary>
@@ -1108,7 +1146,7 @@ public record SubtractExpression(Expression Left, Expression Right) : BinaryExpr
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitSubtract(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} - {Right})";
+    public override string ToString(string? format, IFormatProvider? formatProvider) => ExpressionText.FullBrackets ? $"({Left} - {Right})" : ExpressionText.Print(this);
 }
 
 /// <summary>
@@ -1180,7 +1218,7 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitMultiply(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} * {Right})";
+    public override string ToString(string? format, IFormatProvider? formatProvider) => ExpressionText.FullBrackets ? $"({Left} * {Right})" : ExpressionText.Print(this);
 }
 
 /// <summary>
@@ -1209,6 +1247,14 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
 
         return Left.Evaluate(variables) / rightValue;
     }
+
+    // pi, e and roots of positive numbers: positive without any evaluation
+    private static bool IsPositiveNumber(Expression e) => e switch
+    {
+        FunctionExpression f => f.Equals(Expression.Pi) || f.Equals(Expression.E),
+        PowerExpression { Base: ConstantExpression b, Exponent: ConstantExpression } => b.Value > Rational.Zero,
+        _ => false,
+    };
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
@@ -1246,6 +1292,22 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
             return Simplification.LikeTerms.SimplifyProduct(new DivideExpression(left, right));
         }
 
+        // ln 8 / ln 2 = 3
+        if (right is FunctionExpression && Simplification.LogarithmSums.Quotient(left, right) is { } ratio)
+        {
+            var folded = new ConstantExpression(ratio);
+            Steps.Add("The quotient of the logarithms is rational", folded, "logarithm of a power");
+            return folded;
+        }
+
+        // c / c = 1 for a number that is certainly not 0: sqrt(2)/sqrt(2), pi/pi
+        if (IsPositiveNumber(right) && left.Equals(right))
+        {
+            var one = new ConstantExpression(Rational.One);
+            Steps.Add("A number divided by itself is 1", one, "cancel common factor");
+            return one;
+        }
+
         // P(x)/Q(x) with a non-constant gcd: cancel it, (x^2 - 1)/(x - 1) = x + 1
         if (Simplification.RationalFunctions.TryCancel(left, right) is { } cancelled)
         {
@@ -1259,7 +1321,7 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitDivide(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} / {Right})";
+    public override string ToString(string? format, IFormatProvider? formatProvider) => ExpressionText.FullBrackets ? $"({Left} / {Right})" : ExpressionText.Print(this);
 }
 
 /// <summary>
@@ -1346,6 +1408,13 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
             return denested;
         }
 
+        // sqrt(c pi^2) = sqrt(c) pi: pi and e are positive, so no absolute value is needed
+        if (exponent is ConstantExpression { Value: var rootOf } && rootOf == new Rational(1, 2) && RootOfConstantSquare(@base) is { } root)
+        {
+            Steps.Add("Take the square of a positive constant out of the root", root, "partial root");
+            return root;
+        }
+
         // square roots of perfect squares: sqrt(x^2 + 2x + 1) = |x + 1|
         if (exponent is ConstantExpression { Value: var sqrtExponent } && sqrtExponent == new Rational(1, 2) && @base is AddExpression or SubtractExpression
             && Simplification.RadicalReduction.PerfectSquareRoot(@base) is { } square)
@@ -1378,11 +1447,26 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
         return combined;
     }
 
+    private static Expression? RootOfConstantSquare(Expression radicand)
+    {
+        var (factor, rest) = radicand is MultiplyExpression { Left: ConstantExpression c, Right: var r } ? (c.Value, r) : (Rational.One, radicand);
+        if (factor <= Rational.Zero || rest is not PowerExpression { Base: FunctionExpression f, Exponent: ConstantExpression { Value: var k } }
+            || !(f.Equals(Expression.Pi) || f.Equals(Expression.E)) || !k.IsInteger || !(k / new Rational(2)).IsInteger)
+        {
+            return null;
+        }
+
+        Expression power = k == new Rational(2) ? f : new PowerExpression(f, new ConstantExpression(k / new Rational(2)));
+        return factor.IsOne ? power
+            : new MultiplyExpression(new PowerExpression(new ConstantExpression(factor), new ConstantExpression(new Rational(1, 2))), power).Simplify();
+    }
+
     /// <inheritdoc/>
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitPower(this);
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider) =>
+        !ExpressionText.FullBrackets ? ExpressionText.Print(this) :
         Exponent is ConstantExpression { Value: var e } && (!e.IsInteger || e.IsNegative) ? $"({BaseText}^({Exponent}))" : $"({BaseText}^{Exponent})";
 
     // -1^n and 1/2^n would read as -(1^n) and 1/(2^n)
@@ -1465,7 +1549,17 @@ public record NegateExpression(Expression Operand) : Expression
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitNegate(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"(-{Operand})";
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        if (!ExpressionText.FullBrackets)
+        {
+            return ExpressionText.Print(this);
+        }
+
+        // a negative operand keeps its parentheses: (-(-1)), not (--1)
+        var operand = $"{Operand}";
+        return operand.StartsWith('-') ? $"(-({operand}))" : $"(-{operand})";
+    }
 }
 
 /// <summary>
@@ -1545,6 +1639,8 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
         {
             "log" => new FunctionExpression(KnownFunctions.Ln, argument).Simplify(), // legacy alias of the canonical natural-log name
             "exp" when argument.IsZero => new ConstantExpression(Rational.One), // exp(0) = 1
+            "exp" when argument is FunctionExpression { FunctionName: "ln", Argument: ConstantExpression { Value: var a } argumentOfLog }
+                && a > Rational.Zero => argumentOfLog, // exp(ln a) = a for a > 0
             "kronecker" when argument is ConstantExpression { Value: var d } => new ConstantExpression(d.IsZero ? Rational.One : Rational.Zero), // δ_{i,k} with i − k known
             "sin" or "cos" or "tan" when Simplification.RadicalReduction.SpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } angle => angle,
             "sin" or "cos" or "tan" when Simplification.RadicalReduction.NormalizeTrig(FunctionName.ToLowerInvariant(), argument) is { } normal => normal,
@@ -1553,7 +1649,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             "tan" when argument.IsZero => new ConstantExpression(Rational.Zero), // tan(0) = 0
             "ln" when argument.IsOne => new ConstantExpression(Rational.Zero), // ln(1) = 0
             "ln" when argument is FunctionExpression { FunctionName: "e" } => new ConstantExpression(Rational.One), // ln(e) = 1
-            "arcsin" or "asin" or "arctan" or "atan" or "sinh" or "tanh" or "abs" when argument.IsZero
+            "arcsin" or "asin" or "arctan" or "atan" or "sinh" or "tanh" or "erf" or "abs" when argument.IsZero
                 => new ConstantExpression(Rational.Zero), // odd functions vanish at 0
             "lambertw" or "lambertwm" when LambertValue(FunctionName.ToLowerInvariant(), argument) is { } w => new ConstantExpression(w),
             "cosh" when argument.IsZero => new ConstantExpression(Rational.One), // cosh(0) = 1
@@ -1630,7 +1726,8 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider) =>
-        FunctionName == "pi" && Argument is ConstantExpression { Value.IsOne: true } ? "pi" : $"{FunctionName}({Argument})";
+        !ExpressionText.FullBrackets ? ExpressionText.Print(this)
+        : FunctionName == "pi" && Argument is ConstantExpression { Value.IsOne: true } ? "pi" : $"{FunctionName}({Argument})";
 }
 
 // whether a step function factor of a product (or of the numerator of a quotient) is 0 at the given point

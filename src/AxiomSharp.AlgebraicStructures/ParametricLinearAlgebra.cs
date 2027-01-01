@@ -10,7 +10,7 @@ namespace AxiomSharp.AlgebraicStructures;
 /// </summary>
 /// <param name="Vanishing">The ideal whose variety contains the cell (its reduced Gröbner basis are the equations).</param>
 /// <param name="NonVanishing">Lists of polynomials of which at least one must be non-zero (one list per inequation).</param>
-public record ParameterCell(PolynomialIdeal Vanishing, IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> NonVanishing)
+public partial record ParameterCell(PolynomialIdeal Vanishing, IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> NonVanishing)
 {
     /// <summary>True if the parameter values (all parameters bound) lie in the cell.</summary>
     public bool Contains(params ReadOnlySpan<Binding> values)
@@ -25,11 +25,11 @@ public record ParameterCell(PolynomialIdeal Vanishing, IReadOnlyList<IReadOnlyLi
 }
 
 /// <summary>The rank of $A(p)$ on a cell of the parameter space.</summary>
-public sealed record ParametricRankCase(int Rank, PolynomialIdeal Vanishing, IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> NonVanishing)
+public sealed partial record ParametricRankCase(int Rank, PolynomialIdeal Vanishing, IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> NonVanishing)
     : ParameterCell(Vanishing, NonVanishing);
 
 /// <summary>Solvability of $A(p)x = b(p)$ on a cell of the parameter space (Kronecker–Capelli).</summary>
-public sealed record ParametricSolveCase(int RankA, int RankAugmented, LinearSystemKind Kind, PolynomialIdeal Vanishing,
+public sealed partial record ParametricSolveCase(int RankA, int RankAugmented, LinearSystemKind Kind, PolynomialIdeal Vanishing,
     IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> NonVanishing) : ParameterCell(Vanishing, NonVanishing);
 
 /// <summary>
@@ -55,7 +55,14 @@ public static class ParametricLinearAlgebra
     /// <exception cref="ArgumentException">An entry is not a polynomial in the parameters with rational coefficients.</exception>
     public static ImmutableArray<ParametricRankCase> RankCases(LaMatrix a, params string[] parameters)
     {
+        ArgumentNullException.ThrowIfNull(a);
         var ring = new MultivariatePolynomialRing(parameters);
+        ring.Resolve(SymbolsOf(a));
+        return RankCases(a, ring);
+    }
+
+    private static ImmutableArray<ParametricRankCase> RankCases(LaMatrix a, MultivariatePolynomialRing ring)
+    {
         var m = Convert(ring, a);
         var ideals = DeterminantalIdeals(ring, m);
         var result = new List<ParametricRankCase>();
@@ -81,17 +88,26 @@ public static class ParametricLinearAlgebra
     }
 
     /// <summary>The rank cases for typed parameters: <c>RankCases(a, p, q)</c>.</summary>
-    public static ImmutableArray<ParametricRankCase> RankCases(LaMatrix a, params VariableList parameters) => RankCases(a, parameters.Names);
+    public static ImmutableArray<ParametricRankCase> RankCases(LaMatrix a, params VariableList parameters) =>
+        RankCases(a, new MultivariatePolynomialRing(parameters));
 
     /// <summary>Classifies $A(p)x = b(p)$ on every non-empty cell of the parameter space.</summary>
     public static ImmutableArray<ParametricSolveCase> SolveCases(LaMatrix a, LaVector b, params string[] parameters)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var ring = new MultivariatePolynomialRing(parameters);
+        ring.Resolve(SymbolsOf(a).Concat(Enumerable.Range(0, b.Dimension).SelectMany(i => b[i].GetSymbols())));
+        return SolveCases(a, b, ring);
+    }
+
+    private static ImmutableArray<ParametricSolveCase> SolveCases(LaMatrix a, LaVector b, MultivariatePolynomialRing ring)
     {
         if (b.Dimension != a.Rows)
         {
             throw new ArgumentException("The right-hand side must have one entry per row.", nameof(b));
         }
 
-        var ring = new MultivariatePolynomialRing(parameters);
         var m = Convert(ring, a);
         var augmented = new MultivariatePolynomial<Rational>[a.Rows, a.Columns + 1];
         for (int i = 0; i < a.Rows; i++)
@@ -131,7 +147,11 @@ public static class ParametricLinearAlgebra
     }
 
     /// <summary>The solution cases for typed parameters: <c>SolveCases(a, b, p, q)</c>.</summary>
-    public static ImmutableArray<ParametricSolveCase> SolveCases(LaMatrix a, LaVector b, params VariableList parameters) => SolveCases(a, b, parameters.Names);
+    public static ImmutableArray<ParametricSolveCase> SolveCases(LaMatrix a, LaVector b, params VariableList parameters) =>
+        SolveCases(a, b, new MultivariatePolynomialRing(parameters));
+
+    private static IEnumerable<Symbol> SymbolsOf(LaMatrix a) =>
+        Enumerable.Range(0, a.Rows).SelectMany(i => Enumerable.Range(0, a.Columns).SelectMany(j => a[i, j].GetSymbols())).Distinct();
 
     private static MultivariatePolynomial<Rational>[,] Convert(MultivariatePolynomialRing<Rational> ring, LaMatrix a)
     {

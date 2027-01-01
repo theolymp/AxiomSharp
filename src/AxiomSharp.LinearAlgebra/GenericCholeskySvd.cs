@@ -15,7 +15,7 @@ namespace AxiomSharp.LinearAlgebra;
 /// <typeparam name="T">The entry type.</typeparam>
 /// <param name="L">The unit lower triangular factor.</param>
 /// <param name="D">The diagonal of $D$.</param>
-public sealed record LdltFactorization<T>(Matrix<T> L, ImmutableArray<T> D) where T : INumber<T>
+public sealed partial record LdltFactorization<T>(Matrix<T> L, ImmutableArray<T> D) where T : INumber<T>
 {
     /// <summary>The entries $d_{k+1,k}$ next to the diagonal; a non-zero one belongs to a $2 \times 2$ block.</summary>
     public ImmutableArray<T> OffDiagonal { get; init; } = [.. Enumerable.Repeat(T.Zero, Math.Max(0, D.Length - 1))];
@@ -108,7 +108,7 @@ public sealed record LdltFactorization<T>(Matrix<T> L, ImmutableArray<T> D) wher
 /// <param name="U">The left singular vectors (columns).</param>
 /// <param name="S">The singular values, descending.</param>
 /// <param name="V">The right singular vectors (columns).</param>
-public sealed record SvdResult<T>(Matrix<T> U, ImmutableArray<T> S, Matrix<T> V) where T : IFloatingPointIeee754<T>
+public sealed partial record SvdResult<T>(Matrix<T> U, ImmutableArray<T> S, Matrix<T> V) where T : IFloatingPointIeee754<T>
 {
     /// <summary>The number of singular values larger than <paramref name="tolerance"/> (default $\max(m,n)\,\varepsilon\,\sigma_1$).</summary>
     public int Rank(T? tolerance = default)

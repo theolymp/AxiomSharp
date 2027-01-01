@@ -40,7 +40,14 @@ public static partial class Groebner
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(divisors);
         var ring = f.Ring;
-        var nonZero = divisors.Select(d => ring.Equals(d.Ring) ? d : throw new ArgumentException("All polynomials must belong to the same ring.", nameof(divisors))).ToList();
+        foreach (var divisor in divisors)
+        {
+            ring = ring.Equals(divisor.Ring) ? ring.Join(divisor.Ring)
+                : throw new ArgumentException("All polynomials must belong to the same ring.", nameof(divisors));
+        }
+
+        f = ring.Embed(f);
+        var nonZero = divisors.Select(ring.Embed).ToList();
         var d = ring.Domain;
         var quotients = nonZero.Select(_ => new Dictionary<Monomial, T>()).ToArray();
         var rest = new Work<T>(f);
@@ -49,6 +56,7 @@ public static partial class Groebner
         {
             int i = nonZero.FindIndex(d => !d.IsZero && d.LeadingMonomial.Divides(m));
             if (i < 0) { remainder.Add((m, c)); rest.Remove(m); continue; }
+            WorkBudget.Current?.Charge(SearchStage.Elimination, (long)nonZero[i].Terms.Count * WorkBudget.Words(c));
             var q = m.Divide(nonZero[i].LeadingMonomial);
             var a = d.Multiply(c, Inverse(d, nonZero[i].LeadingCoefficient));
             quotients[i][q] = quotients[i].TryGetValue(q, out var old) ? d.Add(old, a) : a;
@@ -136,10 +144,13 @@ public static partial class Groebner
         }
 
         var ring = input[0].Ring;
-        if (input.Any(p => !p.Ring.Equals(ring)))
+        foreach (var p in input)
         {
-            throw new ArgumentException("All generators must belong to the same ring.", nameof(generators));
+            ring = ring.Equals(p.Ring) ? ring.Join(p.Ring)
+                : throw new ArgumentException("All generators must belong to the same ring.", nameof(generators));
         }
+
+        input = [.. input.Select(ring.Embed)];
 
         if (algorithm == GroebnerAlgorithm.Modular)
         {
@@ -283,6 +294,7 @@ public static partial class Groebner
                         best = k;
                     }
                 }
+                WorkBudget.Current?.Charge(SearchStage.Elimination, pairs.Count);
                 var pair = pairs[best];
                 pairs.RemoveAt(best);
                 reductions++;
@@ -438,6 +450,7 @@ public static partial class Groebner
     /// <summary>The sparse row $a - c\,b$ (columns ascending).</summary>
     private static (int[] Cols, T[] Vals) SubtractRow<T>(ICoefficientRing<T> d, int[] ac, T[] av, T c, int[] bc, T[] bv)
     {
+        WorkBudget.Current?.Charge(SearchStage.Elimination, (long)(ac.Length + bc.Length) * WorkBudget.Words(c));
         var cols = new List<int>(ac.Length + bc.Length);
         var vals = new List<T>(ac.Length + bc.Length);
         int i = 0, j = 0;
@@ -466,6 +479,7 @@ public static partial class Groebner
         {
             var g = divisors.Find(g => g.LeadingMonomial.Divides(m));
             if (g is null) { remainder.Add((m, c)); rest.Remove(m); continue; }
+            WorkBudget.Current?.Charge(SearchStage.Elimination, (long)g.Terms.Count * WorkBudget.Words(c));
             rest.SubtractMultiple(domain.Multiply(c, Inverse(domain, g.LeadingCoefficient)), m.Divide(g.LeadingMonomial), g);
         }
         return f.Ring.FromSorted(remainder);
@@ -551,7 +565,7 @@ public enum GroebnerAlgorithm
 /// The irrational solutions, exactly: one <see cref="AlgebraicSolution"/> per irreducible factor of degree $d \ge 2$ of the
 /// eliminant of the separating element, standing for $d$ conjugate points.
 /// </param>
-public sealed record PolynomialSystemSolution(
+public sealed partial record PolynomialSystemSolution(
     IReadOnlyList<IReadOnlyDictionary<string, Rational>> Solutions,
     bool IsComplete,
     IReadOnlyList<MultivariatePolynomial<Rational>> LexicographicBasis,
@@ -569,7 +583,7 @@ public sealed record PolynomialSystemSolution(
 /// </summary>
 /// <param name="Field">The number field $\mathbb{Q}[t]/(q)$.</param>
 /// <param name="Coordinates">The coordinates $g_i(\theta)$, variable → element of <paramref name="Field"/>.</param>
-public sealed record AlgebraicSolution(NumberField Field, IReadOnlyDictionary<string, NumberFieldElement> Coordinates)
+public sealed partial record AlgebraicSolution(NumberField Field, IReadOnlyDictionary<string, NumberFieldElement> Coordinates)
 {
     /// <summary>The number $d$ of conjugate points ($d = [K : \mathbb{Q}]$).</summary>
     public int Count => Field.Degree;
@@ -692,8 +706,9 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     {
         ArgumentNullException.ThrowIfNull(ring);
         ArgumentNullException.ThrowIfNull(generators);
-        Ring = ring;
-        Generators = [.. generators.Select(ring.Embed)];
+        var list = generators.ToList();
+        Ring = list.Aggregate(ring, (joined, g) => joined.Equals(g.Ring) ? joined.Join(g.Ring) : joined);
+        Generators = [.. list.Select(Ring.Embed)];
     }
 
     /// <summary>The ideal generated by <paramref name="generators"/> (at least one, all from the same ring).</summary>
@@ -761,7 +776,7 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     public bool RadicalContains(MultivariatePolynomial<T> f)
     {
         var t = FreshName();
-        var big = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, [.. Ring.Variables, t]);
+        var big = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, [.. Ring.Variables, t]).Adopt(Ring);
         var gens = Generators.Select(big.Embed).Append(big.One - big.Variable(t) * big.Embed(f));
         return Create(big, gens).IsWholeRing;
     }
@@ -779,9 +794,9 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
         }
 
         var rest = Ring.Variables.Where(v => !variables.Contains(v)).ToArray();
-        var block = new MultivariatePolynomialRing<T>(Ring.Domain, MonomialOrder.Elimination(variables.Length), [.. variables, .. rest]);
+        var block = new MultivariatePolynomialRing<T>(Ring.Domain, MonomialOrder.Elimination(variables.Length), [.. variables, .. rest]).Adopt(Ring);
         var g = Groebner.Basis(Generators.Select(block.Embed));
-        var target = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, rest);
+        var target = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, rest).Adopt(Ring);
         var kept = g.Where(p => Enumerable.Range(0, variables.Length).All(i => p.LeadingMonomial[i] == 0)).Select(target.Embed).ToList();
         if (Steps.IsRecording)
         {
@@ -794,7 +809,19 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     }
 
     /// <summary>The elimination ideal for typed variables: <c>ideal.Eliminate(x, y)</c>.</summary>
-    public PolynomialIdeal<T> Eliminate(params VariableList variables) => Eliminate(variables.Names);
+    public PolynomialIdeal<T> Eliminate(params VariableList variables)
+    {
+        foreach (var v in variables)
+        {
+            if (Ring.Variables.Contains(v.Name) && (!Ring.Holds(v.Symbol) || variables.Count(w => w.Name == v.Name) > 1))
+            {
+                throw new ArgumentException(
+                    $"'{v.Name}' names several variables; {Ring} has one variable of that name.", nameof(variables));
+            }
+        }
+
+        return Eliminate(variables.Names);
+    }
 
     /// <summary>$I + J = \langle f_i, g_j \rangle$.</summary>
     public static PolynomialIdeal<T> operator +(PolynomialIdeal<T> a, PolynomialIdeal<T> b) => a.Create(a.Ring, a.Generators.Concat(b.Generators));
@@ -807,7 +834,7 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     public PolynomialIdeal<T> Intersect(PolynomialIdeal<T> other)
     {
         var t = FreshName();
-        var big = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, [.. Ring.Variables, t]);
+        var big = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, [.. Ring.Variables, t]).Adopt(Ring);
         var tv = big.Variable(t);
         var gens = Generators.Select(f => tv * big.Embed(f)).Concat(other.Generators.Select(g => (big.One - tv) * big.Embed(g)));
         var eliminated = Create(big, gens).Eliminate(t);
@@ -1146,6 +1173,7 @@ public sealed partial class PolynomialIdeal : PolynomialIdeal<Rational>
                 Array.Fill(combination, Rational.Zero);
                 combination[k] = Rational.One;
                 var v = ToDictionary(power);
+                WorkBudget.Current?.Charge(SearchStage.Elimination, (rows.Count + 1L) * (v.Count + 1));
                 Eliminate(v, combination);
                 if (v.Count == 0)
                 {
@@ -1182,6 +1210,7 @@ public sealed partial class PolynomialIdeal : PolynomialIdeal<Rational>
                 }
 
                 var f = a / row[pivot];
+                WorkBudget.Current?.Charge(SearchStage.Elimination, (long)row.Count * WorkBudget.Words(f));
                 foreach (var (m, c) in row)
                 {
                     var value = (v.TryGetValue(m, out var old) ? old : Rational.Zero) - f * c;

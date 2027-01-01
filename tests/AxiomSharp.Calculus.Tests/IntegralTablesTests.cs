@@ -22,7 +22,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Constant integration", result.Method);
+        Assert.Contains("Constant integration", result.Description);
         Assert.NotNull(result.Integral);
 
         // Result should be 5x
@@ -43,7 +43,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Power rule", result.Method);
+        Assert.Contains("Power rule", result.Description);
         Assert.NotNull(result.Integral);
 
         // Result should be x²/2, represented as a quotient
@@ -62,8 +62,8 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Power rule", result.Method);
-        Assert.Contains("n=3", result.Method);
+        Assert.Contains("Power rule", result.Description);
+        Assert.Contains("n=3", result.Description);
         Assert.NotNull(result.Integral);
     }
 
@@ -79,7 +79,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Logarithmic integration", result.Method);
+        Assert.Contains("Logarithmic integration", result.Description);
         Assert.NotNull(result.Integral);
 
         // Result should involve ln and abs functions
@@ -100,7 +100,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("exponential integration", result.Method);
+        Assert.Contains("exponential integration", result.Description);
         Assert.NotNull(result.Integral);
 
         // Result should be e^x
@@ -125,7 +125,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("integration", result.Method, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("integration", result.Description, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(result.Integral);
         Assert.Contains(expectedFunction, result.Integral!.ToString());
     }
@@ -146,7 +146,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("integration", result.Method, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("integration", result.Description, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(result.Integral);
         Assert.Contains(expectedFunction, result.Integral!.ToString());
     }
@@ -167,7 +167,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("by parts", result.Method, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("by parts", result.Description, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(result.Integral);
 
         // Should have domain conditions for arcsin and arccos
@@ -190,7 +190,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Integration by parts", result.Method);
+        Assert.Contains("Integration by parts", result.Description);
         Assert.NotNull(result.Integral);
         Assert.NotNull(result.Conditions);
         Assert.NotEmpty(result.Conditions);
@@ -209,7 +209,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Integration by parts", result.Method);
+        Assert.Contains("Integration by parts", result.Description);
         Assert.NotNull(result.Integral);
     }
 
@@ -226,7 +226,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Sin squared", result.Method);
+        Assert.Contains("Sin squared", result.Description);
         Assert.NotNull(result.Integral);
     }
 
@@ -243,7 +243,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Cos squared", result.Method);
+        Assert.Contains("Cos squared", result.Description);
         Assert.NotNull(result.Integral);
     }
 
@@ -260,7 +260,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Sec squared", result.Method);
+        Assert.Contains("Sec squared", result.Description);
         Assert.NotNull(result.Integral);
 
         // Result should be tan(x)
@@ -282,7 +282,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Linear argument", result.Method);
+        Assert.Contains("Linear argument", result.Description);
         Assert.NotNull(result.Integral);
     }
 
@@ -300,7 +300,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.False(result.IsExact);
-        Assert.Contains("No pattern matched", result.Method);
+        Assert.Contains("No pattern matched", result.Description);
         Assert.Null(result.Integral);
     }
 
@@ -338,7 +338,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("Constant integration", result.Method);
+        Assert.Contains("Constant integration", result.Description);
 
         // Result should be 5y
         var multiply = Assert.IsType<MultiplyExpression>(result.Integral);
@@ -360,7 +360,7 @@ public class IntegralTablesTests
 
         // Assert
         Assert.True(result.IsExact);
-        Assert.Contains("General exponential base", result.Method);
+        Assert.Contains("General exponential base", result.Description);
         Assert.NotNull(result.Integral);
         Assert.NotNull(result.Conditions);
         Assert.NotEmpty(result.Conditions);
@@ -385,12 +385,12 @@ public class IntegralTablesTests
         if (exponent == -1)
         {
             // Special case: should return ln|x|
-            Assert.Contains("Logarithmic", result.Method);
+            Assert.Contains("Logarithmic", result.Description);
         }
         else
         {
             Assert.True(result.IsExact);
-            Assert.Contains($"n={exponent}", result.Method);
+            Assert.Contains($"n={exponent}", result.Description);
             Assert.NotNull(result.Integral);
         }
     }

@@ -2,3 +2,5 @@
   href: index.md
 - name: "RSA (1978)"
   href: rsa.md
+- name: "Communication (1948)"
+  href: shannon.md

@@ -87,6 +87,23 @@ public class CalculusAnalysisExamples
     }
 
     [Fact]
+    public void VariableObjectsExample()
+    {
+        #region VariableObjects
+        var (x, u, z, re, im) = (Var.New(), Var.New(), Var.New(), Var.New(), Var.New());
+
+        // integral of cos(x^2) 2x dx with u = x^2
+        var antiderivative = IntegrationMethods.SubstitutionIntegration(Expression.Cos(u), x * x, x, u);   // sin(x^2)
+        var work = IntegralApplications.EconomicApplications.CapitalFormation(x * x, x, 3);                  // 9
+        var square = ComplexAnalysis.ComplexFunction.FromExpression(z * z, z, re, im);                       // re^2 - im^2 + 2 re im i
+        #endregion
+
+        Assert.Equal([x.Symbol], antiderivative.GetSymbols());
+        Assert.InRange(work.ToDouble(), 9 - 1e-9, 9 + 1e-9);
+        Assert.True(square.IsAnalytic(re, im));
+    }
+
+    [Fact]
     public void CurvatureAndArcLength()
     {
         #region CurvatureAndArcLength
@@ -213,8 +230,8 @@ public class CalculusAnalysisExamples
         string interval = region.Interval.ToLatex();                              // [-1, 5)
         #endregion
 
-        Assert.Equal((Convergence.Convergent, "limit comparison with a p-series"), (p.Convergence, p.Test));
-        Assert.Equal((Convergence.Convergent, "ratio test"), (ratio.Convergence, ratio.Test));
+        Assert.Equal((Convergence.Convergent, ConvergenceTest.LimitComparisonTest), (p.Convergence, p.Test));
+        Assert.Equal((Convergence.Convergent, ConvergenceTest.RatioTest), (ratio.Convergence, ratio.Test));
         Assert.False(leibniz.Absolute);
         Assert.Equal(Expression.Constant(Rational.One), telescoping);
         var pi = RationalMath.Pi(45);

@@ -308,7 +308,7 @@ public class InequalitySolverTests
     public void OtherVariables_AreRejected()
     {
         Assert.Throws<NotSupportedException>(() => Solve(X, InequalityKind.Less, Expression.Variable("a")));
-        Assert.Throws<NotSupportedException>(() => Solve(Expression.Sin(X), InequalityKind.Less, 0));
+        Assert.Throws<NotSupportedException>(() => Solve(X * Expression.Sin(X), InequalityKind.Less, 0));
     }
 
     // ---- interval sets ------------------------------------------------------------------------------

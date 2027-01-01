@@ -11,13 +11,23 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>
     /// Result of special function integration
     /// </summary>
-    public record SpecialIntegralResult(
+    public partial record SpecialIntegralResult(
         Expression Result,
-        string FunctionType,
+        SpecialFunctionKind FunctionType,
         IReadOnlyDictionary<string, Rational> Parameters,
         string IntegralForm,
         bool RequiresNumericalEvaluation = false
-    );
+    )
+    {
+        internal SpecialIntegralResult(Expression result, (SpecialFunctionKind Kind, string Text) function,
+            IReadOnlyDictionary<string, Rational> parameters, string integralForm, bool requiresNumericalEvaluation = false)
+            : this(result, function.Kind, parameters, integralForm, requiresNumericalEvaluation) => Description = function.Text;
+
+        /// <summary>The function with its order as readable text.</summary>
+        public string Description { get => _description ?? FunctionType.ToString(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     /// <summary>
     /// Gamma function Γ(n) = ∫₀^∞ t^(n-1) e^(-t) dt
@@ -169,7 +179,7 @@ public static partial class SpecialFunctionIntegrals
 
                 return new SpecialIntegralResult(
                     result,
-                    "Gaussian Error Function",
+                    (SpecialFunctionKind.GaussianErrorFunction, "Gaussian Error Function"),
                     new Dictionary<string, Rational> { ["a"] = aConst.Value },
                     $"∫e^(-{aConst.Value}x²) dx = (√π/2√{aConst.Value}) erf(√{aConst.Value} x)"
                 );
@@ -183,7 +193,7 @@ public static partial class SpecialFunctionIntegrals
 
                 return new SpecialIntegralResult(
                     result,
-                    "Complete Gaussian Integral",
+                    (SpecialFunctionKind.CompleteGaussianIntegral, "Complete Gaussian Integral"),
                     new Dictionary<string, Rational> { ["a"] = aConst.Value },
                     $"∫₀^∞ e^(-{aConst.Value}x²) dx = √π/(2√{aConst.Value})"
                 );
@@ -194,9 +204,9 @@ public static partial class SpecialFunctionIntegrals
         var generalResult = Expression.Function("GaussianIntegral", a, x);
         return new SpecialIntegralResult(
             generalResult,
-            "General Gaussian",
+            (SpecialFunctionKind.GeneralGaussian, "General Gaussian"),
             new Dictionary<string, Rational>(),
-            $"∫e^(-{a}x²) dx",
+            $"∫e^(-{ExpressionText.Factor(a)}x²) dx",
             true
         );
     }
@@ -212,9 +222,9 @@ public static partial class SpecialFunctionIntegrals
             var result = Expression.Function($"BesselIntegral_J{order}", a, x);
             return new SpecialIntegralResult(
                 result,
-                $"Bessel J_{order}",
+                (SpecialFunctionKind.Bessel, $"Bessel J_{order}"),
                 new Dictionary<string, Rational> { ["n"] = new Rational(order) },
-                $"∫J_{order}({a}x) dx",
+                $"∫J_{order}({ExpressionText.Factor(a)}x) dx",
                 true
             );
         }
@@ -230,7 +240,7 @@ public static partial class SpecialFunctionIntegrals
 
                 return new SpecialIntegralResult(
                     result,
-                    "Bessel J_0 with x",
+                    (SpecialFunctionKind.Bessel, "Bessel J_0 with x"),
                     new Dictionary<string, Rational> { ["a"] = aConst.Value },
                     $"∫x J_0({aConst.Value}x) dx = (x/{aConst.Value}) J_1({aConst.Value}x)"
                 );
@@ -241,9 +251,9 @@ public static partial class SpecialFunctionIntegrals
         var generalResult = Expression.Function($"BesselIntegral_J{order}_x{power}", a, x);
         return new SpecialIntegralResult(
             generalResult,
-            $"Bessel J_{order} with x^{power}",
+            (SpecialFunctionKind.Bessel, $"Bessel J_{order} with x^{power}"),
             new Dictionary<string, Rational> { ["n"] = new Rational(order), ["m"] = new Rational(power) },
-            $"∫x^{power} J_{order}({a}x) dx",
+            $"∫x^{ExpressionText.Base(power)} J_{order}({ExpressionText.Factor(a)}x) dx",
             true
         );
     }
@@ -267,7 +277,7 @@ public static partial class SpecialFunctionIntegrals
 
         return new SpecialIntegralResult(
             result,
-            "Integration by Parts",
+            (SpecialFunctionKind.IntegrationByParts, "Integration by Parts"),
             new Dictionary<string, Rational>(),
             $"∫({u})({dv}) = ({u})({v}) - ∫({v})({du})",
             true

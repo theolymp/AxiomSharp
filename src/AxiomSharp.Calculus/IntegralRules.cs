@@ -746,9 +746,9 @@ public static class IntegralRules
         /// <summary>
         /// Jacobi elliptic functions integrals
         /// </summary>
-        public static Expression JacobiEllipticIntegral(string function, Expression u, Expression k)
+        public static Expression JacobiEllipticIntegral(JacobiFunction function, Expression u, Expression k)
         {
-            return new MultiArgFunctionExpression($"Jacobi{function}", [u, k]);
+            return new MultiArgFunctionExpression($"Jacobi{function.ToString().ToLowerInvariant()}", [u, k]);
         }
 
         /// <summary>

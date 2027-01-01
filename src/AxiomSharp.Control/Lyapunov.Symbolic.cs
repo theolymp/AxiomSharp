@@ -90,12 +90,17 @@ public static partial class Lyapunov
 
     internal static MultivariatePolynomialRing Ring(params Matrix[] matrices)
     {
+        var entries = matrices
+            .SelectMany(m => Enumerable.Range(0, m.Rows).SelectMany(i => Enumerable.Range(0, m.Columns).Select(j => m[i, j]))).ToList();
+        SymbolIsolation.RequireDistinctNames(entries);
         var names = matrices
             .SelectMany(m => Enumerable.Range(0, m.Rows).SelectMany(i => Enumerable.Range(0, m.Columns).SelectMany(j => m[i, j].GetVariables())))
             .Distinct().Order(StringComparer.Ordinal).ToArray();
 
         // a ring needs a variable; "_" is unused when there are no letters
-        return new MultivariatePolynomialRing(MonomialOrder.Lex, names.Length == 0 ? ["_"] : names);
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, names.Length == 0 ? ["_"] : names);
+        ring.Resolve(entries.SelectMany(e => e.GetSymbols()));
+        return ring;
     }
 
     internal static MultivariatePolynomial<Rational>[,] Polynomials(MultivariatePolynomialRing ring, Matrix m, string name)

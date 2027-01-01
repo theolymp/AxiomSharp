@@ -267,16 +267,16 @@ public class DomainTests
         Assert.Equal((2 * x).Simplify(), Expression.Function("sqrt", 4 * x * x).Simplify());
         Assert.Equal(3, Root(n * n, 1, 2).Evaluate(n.Is(-3)));                        // -n
         Assert.Equal(Expression.Abs(r), Root(r * r, 1, 2));
-        Assert.Equal("((z^2)^(1/2))", Root(z * z, 1, 2).ToString());                  // nothing is known about z
-        Assert.Equal("((r^3)^(1/3))", Root(r * r * r, 1, 3).ToString());              // the root of a negative number is not real
+        Assert.Equal("sqrt(z^2)", Root(z * z, 1, 2).ToString());                  // nothing is known about z
+        Assert.Equal("(r^3)^(1/3)", Root(r * r * r, 1, 3).ToString());              // the root of a negative number is not real
         Assert.Equal((r * r).Simplify(), Root(Expression.Pow(r, 4), 1, 2));           // r^4 = (r²)², no bars needed
         // sqrt(r² z) = |r| sqrt(z) for every z; (y^r)^z = y^(r z)
         Assert.Equal(6, Expression.Function("sqrt", r * r * z).Simplify().Evaluate(r.Is(-3), z.Is(4)));
         Assert.DoesNotContain("r^2", Expression.Function("sqrt", r * r * z).Simplify().ToString());
         Assert.Equal(Expression.Pow(y, (r * z).Simplify()), Expression.Pow(Expression.Pow(y, r), z).Simplify());
-        Assert.Equal("((r^z)^2)", Expression.Pow(Expression.Pow(r, z), 2).Simplify().ToString());
+        Assert.Equal("(r^z)^2", Expression.Pow(Expression.Pow(r, z), 2).Simplify().ToString());
         // sqrt(x² y) stays a product; an odd power that cannot leave stays inside: (r^4)^(1/3) has no |r| r^(1/3)
-        Assert.Equal("((r^4)^(1/3))", Root(Expression.Pow(r, 4), 1, 3).ToString());
+        Assert.Equal("(r^4)^(1/3)", Root(Expression.Pow(r, 4), 1, 3).ToString());
         Assert.Equal(12, Root(x * x / (y * y), 1, 2).Evaluate(x.Is(24), y.Is(2)));
     }
 
@@ -290,7 +290,7 @@ public class DomainTests
         Assert.Equal((2 * ln).Simplify(), Expression.Function("ln", x * x).Simplify());
         Assert.Equal((x * x).Simplify(), Expression.Exp(2 * ln).Simplify());
         Assert.Equal((x * Expression.Abs(r)).Simplify(), Expression.Abs(x * r).Simplify());
-        Assert.Equal("ln((r^2))", Expression.Function("ln", r * r).Simplify().ToString());   // 2 ln|r|, not 2 ln r
+        Assert.Equal("ln(r^2)", Expression.Function("ln", r * r).Simplify().ToString());   // 2 ln|r|, not 2 ln r
     }
 
     [Fact]

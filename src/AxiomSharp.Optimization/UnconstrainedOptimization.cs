@@ -34,23 +34,28 @@ public static partial class UnconstrainedOptimization
     /// <remarks>
     /// <c>Gradient</c> is the gradient at the last iterate (for <see cref="NelderMead(Expression, Vector, int, Rational, EvaluationContext?)"/> evaluated at the best vertex if the objective is differentiable, otherwise zero); <c>Converged</c> reports whether the stopping criterion was met within <c>maxIterations</c>.
     /// </remarks>
-    public record OptimizationResult(
+    public partial record OptimizationResult(
         Vector Solution,
         Expression ObjectiveValue,
         Vector Gradient,
         int Iterations,
         bool Converged,
-        string Method)
+        OptimizationMethod Method)
     {
-        /// <summary>The solution as exact numbers.</summary>
+        /// <summary>The method as readable text.</summary>
+        public string Description { get => _description ?? Method.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+
+        /// <summary>The solution as rational numbers; an iteration only approximates the optimum.</summary>
         public Rational[] Point => ToArray(Solution, null);
 
-        /// <summary>The objective value as exact number.</summary>
+        /// <summary>The objective value as a rational number, an approximation.</summary>
         public Rational Value => ToRational(ObjectiveValue, null);
     }
 
-    private static OptimizationResult Wrap(Raw r, string method) =>
-        new(ToVector(r.X), Expression.Constant(r.F), ToVector(r.G), r.Iterations, r.Converged, method);
+    private static OptimizationResult Wrap(Raw r, OptimizationMethod method) =>
+        new(ToVector(r.X), ConstantExpression.Approximately(r.F), ToVector(r.G), r.Iterations, r.Converged, method);
 
     private static (Expression[] Vars, Rational[] Start) Default(Vector start, EvaluationContext? ctx) =>
         (DefaultVariables(start.Dimension), ToArray(start, ctx));
@@ -83,12 +88,12 @@ public static partial class UnconstrainedOptimization
     /// <param name="context">Constants, user functions, accuracy.</param>
     public static OptimizationResult GradientDescent(Expression objective, Expression[] variables, Rational[] start, Rational learningRate,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null) =>
-        Wrap(Solvers.GradientDescent(Build(objective, variables, context, false), start, learningRate, maxIterations, Tol(tolerance), Bits(context)), "Gradient Descent");
+        Wrap(Solvers.GradientDescent(Build(objective, variables, context, false), start, learningRate, maxIterations, Tol(tolerance), Bits(context)), OptimizationMethod.GradientDescent);
 
     /// <summary>Asynchronous gradient descent method</summary>
     public static Task<OptimizationResult> GradientDescentAsync(Expression objective, Vector initialPoint, Rational learningRate,
         int maxIterations = 1000, Rational tolerance = default, CancellationToken cancellationToken = default) =>
-        Task.Run(() => GradientDescent(objective, initialPoint, learningRate, maxIterations, tolerance) with { Method = "Gradient Descent (Async)" }, cancellationToken);
+        Task.Run(() => GradientDescent(objective, initialPoint, learningRate, maxIterations, tolerance) with { Description = "Gradient Descent (Async)" }, cancellationToken);
 
     // ------------------------------------------------------------------ Newton
 
@@ -111,7 +116,7 @@ public static partial class UnconstrainedOptimization
     /// <summary>Newton's method for an objective in the given variables.</summary>
     public static OptimizationResult NewtonsMethod(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 100, Rational tolerance = default, EvaluationContext? context = null) =>
-        Wrap(Solvers.Newton(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), "Newton's Method");
+        Wrap(Solvers.Newton(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), OptimizationMethod.Newton);
 
     // ------------------------------------------------------------------ conjugate gradient
 
@@ -132,7 +137,7 @@ public static partial class UnconstrainedOptimization
     /// <summary>Conjugate gradient method for an objective in the given variables.</summary>
     public static OptimizationResult ConjugateGradient(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null) =>
-        Wrap(Solvers.ConjugateGradient(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), "Conjugate Gradient");
+        Wrap(Solvers.ConjugateGradient(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), OptimizationMethod.ConjugateGradient);
 
     // ------------------------------------------------------------------ BFGS / L-BFGS
 
@@ -152,12 +157,12 @@ public static partial class UnconstrainedOptimization
     /// <summary>BFGS for an objective in the given variables.</summary>
     public static OptimizationResult BFGS(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null) =>
-        Wrap(Solvers.Bfgs(Build(objective, variables, context, false), start, maxIterations, Tol(tolerance), Bits(context)), "BFGS");
+        Wrap(Solvers.Bfgs(Build(objective, variables, context, false), start, maxIterations, Tol(tolerance), Bits(context)), OptimizationMethod.Bfgs);
 
     /// <summary>Asynchronous Quasi-Newton method (BFGS)</summary>
     public static Task<OptimizationResult> BFGSAsync(Expression objective, Vector initialPoint, int maxIterations = 1000,
         Rational tolerance = default, CancellationToken cancellationToken = default) =>
-        Task.Run(() => BFGS(objective, initialPoint, maxIterations, tolerance) with { Method = "BFGS (Async)" }, cancellationToken);
+        Task.Run(() => BFGS(objective, initialPoint, maxIterations, tolerance) with { Description = "BFGS (Async)" }, cancellationToken);
 
     /// <summary>
     /// Limited-memory BFGS
@@ -182,7 +187,7 @@ public static partial class UnconstrainedOptimization
             throw new ArgumentOutOfRangeException(nameof(memory));
         }
 
-        return Wrap(Solvers.LBfgs(Build(objective, variables, context, false), start, maxIterations, Tol(tolerance), memory, Bits(context)), "L-BFGS");
+        return Wrap(Solvers.LBfgs(Build(objective, variables, context, false), start, maxIterations, Tol(tolerance), memory, Bits(context)), OptimizationMethod.LimitedMemoryBfgs);
     }
 
     // ------------------------------------------------------------------ steepest descent
@@ -203,7 +208,7 @@ public static partial class UnconstrainedOptimization
     /// <summary>Steepest descent for an objective in the given variables.</summary>
     public static OptimizationResult SteepestDescent(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null) =>
-        Wrap(Solvers.SteepestDescent(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), "Steepest Descent");
+        Wrap(Solvers.SteepestDescent(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance), Bits(context)), OptimizationMethod.SteepestDescent);
 
     // ------------------------------------------------------------------ trust region
 
@@ -227,7 +232,7 @@ public static partial class UnconstrainedOptimization
     public static OptimizationResult TrustRegion(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 200, Rational tolerance = default, Rational initialRadius = default, EvaluationContext? context = null) =>
         Wrap(Solvers.TrustRegion(Build(objective, variables, context, true), start, maxIterations, Tol(tolerance),
-            initialRadius == default ? Rational.One : initialRadius, (context ?? EvaluationContext.Empty).Digits, Bits(context)), "Trust Region");
+            initialRadius == default ? Rational.One : initialRadius, (context ?? EvaluationContext.Empty).Digits, Bits(context)), OptimizationMethod.TrustRegion);
 
     // ------------------------------------------------------------------ Nelder-Mead
 
@@ -261,11 +266,11 @@ public static partial class UnconstrainedOptimization
             // try the symbolic gradient (smooth objectives); keep zeros for non-smooth ones
             try { raw = raw with { G = Smooth.FromExpression(objective, variables, context, false).G(raw.X) }; } catch (Exception) { }
         }
-        return Wrap(raw, "Nelder-Mead");
+        return Wrap(raw, OptimizationMethod.NelderMead);
     }
 
     /// <summary>Asynchronous Nelder-Mead simplex method</summary>
     public static Task<OptimizationResult> NelderMeadAsync(Expression objective, Vector initialPoint, int maxIterations = 1000,
         Rational tolerance = default, CancellationToken cancellationToken = default) =>
-        Task.Run(() => NelderMead(objective, initialPoint, maxIterations, tolerance) with { Method = "Nelder-Mead (Async)" }, cancellationToken);
+        Task.Run(() => NelderMead(objective, initialPoint, maxIterations, tolerance) with { Description = "Nelder-Mead (Async)" }, cancellationToken);
 }

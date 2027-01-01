@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace AxiomSharp.Circuits;
 
 /// <summary>
@@ -27,6 +29,37 @@ public readonly record struct CircuitNode
 
     /// <summary>The node with this name.</summary>
     public static implicit operator CircuitNode(string name) => new(name);
+
+    private const string NoStrings = "Strings are not chained: declare the node with Circuit.Nodes.";
+
+    /// <summary>Joins two nodes, or starts a chain with them; see <see cref="Link"/>.</summary>
+    public static Chain operator &(CircuitNode left, CircuitNode right) => (Link)left & (Link)right;
+
+    /// <summary>Joins two nodes, the same as <c>&amp;</c>.</summary>
+    public static Chain operator *(CircuitNode left, CircuitNode right) => (Link)left & (Link)right;
+
+    /// <summary>A chain from this node through the links, see <see cref="Link.Plug"/>.</summary>
+    public Chain Plug(Link next, params ReadOnlySpan<Link> more) => ((Link)this).Plug(next, more);
+
+    /// <summary>Not a chain: a string is converted to a node only where one is asked for.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [Obsolete(NoStrings, error: true)]
+    public static Chain operator &(string left, CircuitNode right) => throw new NotSupportedException();
+
+    /// <summary>Not a chain: a string is converted to a node only where one is asked for.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [Obsolete(NoStrings, error: true)]
+    public static Chain operator &(CircuitNode left, string right) => throw new NotSupportedException();
+
+    /// <summary>Not a chain: a string is converted to a node only where one is asked for.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [Obsolete(NoStrings, error: true)]
+    public static Chain operator *(string left, CircuitNode right) => throw new NotSupportedException();
+
+    /// <summary>Not a chain: a string is converted to a node only where one is asked for.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [Obsolete(NoStrings, error: true)]
+    public static Chain operator *(CircuitNode left, string right) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public override string ToString() => Name;

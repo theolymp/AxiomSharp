@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Solving;
+using System.Runtime.CompilerServices;
 using BigInteger = System.Numerics.BigInteger;
 
 namespace AxiomSharp.LinearAlgebra;
@@ -14,7 +15,7 @@ namespace AxiomSharp.LinearAlgebra;
 /// <param name="GeometricMultiplicity">$\dim\ker(A - \lambda I) = n - \operatorname{rank}(A - \lambda I)$ (always exact).</param>
 /// <param name="Eigenvectors">A basis of the eigenspace (exact for exact $\lambda$; for an approximate $\lambda$ the images of an exact basis
 /// over $\mathbb{Q}(\theta)$, rounded to <c>context.Digits</c> decimals).</param>
-public sealed record EigenvalueInfo(
+public sealed partial record EigenvalueInfo(
     Expression Value, AlgebraicNumber? Exact, ComplexOf<Rational> Approximation, Rational ErrorBound,
     int AlgebraicMultiplicity, int GeometricMultiplicity, ImmutableArray<Vector> Eigenvectors)
 {
@@ -70,7 +71,7 @@ public sealed record EigenvalueInfo(
 /// <param name="CharacteristicPolynomial">Coefficients of $\chi(\lambda) = \det(\lambda I - A)$, ascending.</param>
 /// <param name="Factorization">$\chi$ factored over $\mathbb{Q}$.</param>
 /// <param name="Eigenvalues">Distinct eigenvalues sorted by real part, then imaginary part.</param>
-public sealed record EigenSystem(ImmutableArray<Rational> CharacteristicPolynomial, Factored<Polynomial<Rational>, Rational> Factorization,
+public sealed partial record EigenSystem(ImmutableArray<Rational> CharacteristicPolynomial, Factored<Polynomial<Rational>, Rational> Factorization,
     ImmutableArray<EigenvalueInfo> Eigenvalues)
 {
     /// <summary>Diagonalisable (over $\mathbb{C}$): every geometric multiplicity equals the algebraic one.</summary>
@@ -81,7 +82,11 @@ public sealed record EigenSystem(ImmutableArray<Rational> CharacteristicPolynomi
 
     /// <summary>The characteristic polynomial as an expression in <paramref name="variable"/>.</summary>
     public Expression CharacteristicPolynomialExpression(string variable = "lambda")
-        => Factorization.ToExpression(Expression.Variable(variable));
+        => CharacteristicPolynomialExpression(Expression.Variable(variable));
+
+    /// <summary>The characteristic polynomial as an expression in the variable <paramref name="variable"/> itself.</summary>
+    public Expression CharacteristicPolynomialExpression(VariableExpression variable)
+        => Factorization.ToExpression(variable);
 }
 
 /// <summary>$A = PDP^{-1}$ with the eigenvectors in the columns of $P$ and the eigenvalues on the diagonal of $D$.</summary>
@@ -106,7 +111,7 @@ public enum Definiteness
 }
 
 /// <summary>Definiteness with the inertia (numbers of positive, negative and zero eigenvalues) and the leading principal minors.</summary>
-public sealed record DefinitenessResult(Definiteness Kind, int Positive, int Negative, int Zero, ImmutableArray<Rational> LeadingMinors);
+public sealed partial record DefinitenessResult(Definiteness Kind, int Positive, int Negative, int Zero, ImmutableArray<Rational> LeadingMinors);
 
 /// <summary>Principal axis transformation $x = Qy$ of a quadratic form $q(x) = x^{\mathsf T}Ax$ to $\sum_i \lambda_i y_i^2$.</summary>
 /// <param name="Matrix">The symmetric matrix $A$ of the form.</param>
@@ -114,14 +119,14 @@ public sealed record DefinitenessResult(Definiteness Kind, int Positive, int Neg
 /// <param name="Coefficients">$\lambda_1, \dots, \lambda_n$ (eigenvalues of $A$, ascending).</param>
 /// <param name="NormalForm">$\sum_i \lambda_i y_i^2$ in the new variables.</param>
 /// <param name="Definiteness">Definiteness of the form.</param>
-public sealed record PrincipalAxisTransformation(Matrix Matrix, Matrix Q, ImmutableArray<Expression> Coefficients, Expression NormalForm,
+public sealed partial record PrincipalAxisTransformation(Matrix Matrix, Matrix Q, ImmutableArray<Expression> Coefficients, Expression NormalForm,
     Definiteness Definiteness);
 
 /// <summary>A Jordan block $J_k(\lambda)$ of size $k$.</summary>
 public sealed record JordanBlock(Expression Eigenvalue, AlgebraicNumber? Exact, int Size);
 
 /// <summary>Jordan normal form $A = PJP^{-1}$ ($AP = PJ$); the columns of $P$ are Jordan chains.</summary>
-public sealed record JordanDecomposition(Matrix P, Matrix J, ImmutableArray<JordanBlock> Blocks, bool IsExact)
+public sealed partial record JordanDecomposition(Matrix P, Matrix J, ImmutableArray<JordanBlock> Blocks, bool IsExact)
 {
     /// <summary>The columns of $P$ as exact vectors (empty unless <see cref="IsExact"/>).</summary>
     public ImmutableArray<ImmutableArray<AlgebraicNumber>> ExactColumns { get; init; } = [];
@@ -769,15 +774,29 @@ public static class Spectral
     /// $a_{ii} = q(e_i)$ and $a_{ij} = \tfrac12\left(q(e_i + e_j) - q(e_i) - q(e_j)\right)$.
     /// </summary>
     /// <exception cref="ArgumentException">The expression is not a quadratic form in the variables.</exception>
+    [OverloadResolutionPriority(1)]
     public static Matrix QuadraticFormMatrix(Expression form, params string[] variables)
     {
-        int n = variables.Length;
+        ArgumentNullException.ThrowIfNull(form);
+        var symbols = form.GetSymbols();
+        return QuadraticFormMatrix(form, VariableList.Create([.. variables.Select(v => SymbolIsolation.Meant(symbols, v))]));
+    }
+
+    /// <summary>
+    /// The symmetric matrix $A$ of a quadratic form in the variables themselves: <c>Spectral.QuadraticFormMatrix(q, x, y)</c>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The expression is not a quadratic form in the variables.</exception>
+    public static Matrix QuadraticFormMatrix(Expression form, params VariableList variables)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(variables);
+        int n = variables.Count;
         Rational Q(Func<int, Rational> x)
         {
             var ctx = EvaluationContext.Empty;
             for (int i = 0; i < n; i++)
             {
-                ctx = ctx.With(variables[i], x(i));
+                ctx = ctx.With(variables[i].Is(x(i)));
             }
 
             return form.Evaluate(ctx);
@@ -826,12 +845,33 @@ public static class Spectral
     /// <param name="context">Accuracy for approximate eigenvalues.</param>
     public static PrincipalAxisTransformation PrincipalAxes(Expression form, string[] variables, string[]? newVariables = null, EvaluationContext? context = null)
     {
+        ArgumentNullException.ThrowIfNull(form);
+        var symbols = form.GetSymbols();
+        return PrincipalAxes(form, VariableList.Create([.. variables.Select(v => SymbolIsolation.Meant(symbols, v))]),
+            newVariables is null ? null : VariableList.FromNames(newVariables), context);
+    }
+
+    /// <summary>
+    /// Principal axis transformation of a quadratic form in the variables themselves: <c>Spectral.PrincipalAxes(q, [x, y], [u, v])</c>.
+    /// </summary>
+    /// <param name="form">Quadratic form in <paramref name="variables"/>.</param>
+    /// <param name="variables">The variables $x_1, \dots, x_n$.</param>
+    /// <param name="newVariables">The variables $y_1, \dots, y_n$ of the result (default <c>y1</c>, <c>y2</c>, ...).</param>
+    /// <param name="context">Accuracy for approximate eigenvalues.</param>
+    public static PrincipalAxisTransformation PrincipalAxes(Expression form, VariableList variables, VariableList? newVariables = null, EvaluationContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(variables);
+        if (newVariables is not null && newVariables.Count != variables.Count)
+        {
+            throw new ArgumentException($"{newVariables.Count} new variables for {variables.Count} variables.", nameof(newVariables));
+        }
+
         var a = QuadraticFormMatrix(form, variables);
         Steps.AddFormula("Symmetric matrix of the form", $@"q(x) = x^{{\mathsf T}}Ax,\quad A = {Exact.MatrixLatex(a)}", "quadratic form");
         var od = OrthogonalDiagonalize(a, context);
         var definiteness = ClassifyDefiniteness(a, context).Kind;
-        int n = variables.Length;
-        newVariables ??= [.. Enumerable.Range(1, n).Select(i => $"y{i}")];
+        int n = variables.Count;
+        newVariables ??= VariableList.FromNames(Enumerable.Range(1, n).Select(i => $"y{i}"));
         var coefficients = Enumerable.Range(0, n).Select(i => od.D[i, i]).ToArray();
         Expression? sum = null;
         for (int i = 0; i < n; i++)
@@ -841,7 +881,7 @@ public static class Spectral
                 continue;
             }
 
-            var y = Expression.Variable(newVariables[i]);
+            var y = newVariables[i];
             Expression term = Exact.IsOne(coefficients[i], context) ? y * y : coefficients[i] * (y * y);
             sum = sum is null ? term : sum + term;
         }

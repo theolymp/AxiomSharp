@@ -1,3 +1,4 @@
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Calculus;
 using AxiomSharp.LinearAlgebra;
 
@@ -6,13 +7,15 @@ namespace AxiomSharp.Physics;
 /// <summary>
 /// Analytical mechanics: a system is given by its Lagrangian $L = T - V$ in generalised coordinates (or by the positions of point masses),
 /// and yields equations of motion, the Hamiltonian, conserved quantities, equilibria, normal modes and simulations.
-/// <c>Mechanics.Lagrangian("theta", (q, dq) => m * l * l * dq * dq / 2 + m * g * l * Fn.Cos(q))</c> is the pendulum.
+/// <c>Mechanics.Lagrangian(a, v => m * l * l * v * v / 2 + m * g * l * Fn.Cos(a))</c> is the pendulum.
 /// </summary>
 /// <remarks>
+/// Coordinates are variables, <c>Mechanics.Lagrangian(y, v => v * v / 2 - g * y)</c>; string names are the second choice for
+/// coordinates read from a file or typed by a user. Every number is in coherent SI units: kg, m, s and what the formulas make of them.
 /// A coordinate <c>q</c> has the velocity <c>dq</c>, the acceleration <c>d2q</c> and the momentum <c>p_q</c>; time is <c>t</c>.
 /// Letters (masses, lengths) stay symbols. A letter with the name of one of these variables is refused. Units are not checked.
 /// </remarks>
-public static class Mechanics
+public static partial class Mechanics
 {
     /// <summary>One degree of freedom with the coordinate <c>q</c>.</summary>
     public static MechanicalSystem Lagrangian(Func<Expression, Expression, Expression> lagrangian) => Lagrangian("q", lagrangian);
@@ -59,10 +62,18 @@ public static class Mechanics
         ArgumentNullException.ThrowIfNull(points);
         ArgumentNullException.ThrowIfNull(potential);
         var (t, q, v, a) = Variables(coordinates);
+        var l = Kinetic(t, q, v, points(t, [.. q])) - potential(t, [.. q]);
+        return new MechanicalSystem { Time = t, Coordinates = q, Velocities = v, Accelerations = a, Lagrangian = Checked(l.Tidy(), a) };
+    }
+
+    // T = sum m/2 |dr/dt|^2
+    private static Expression Kinetic(VariableExpression t, ImmutableArray<VariableExpression> q, ImmutableArray<VariableExpression> v,
+        IReadOnlyList<PointMass> points)
+    {
         Expression kinetic = MechanicalSystem.Zero;
         using (Steps.Suppress())
         {
-            foreach (var point in points(t, [.. q]))
+            foreach (var point in points)
             {
                 Expression square = MechanicalSystem.Zero;
                 foreach (var x in point.Position)
@@ -81,8 +92,7 @@ public static class Mechanics
             }
         }
 
-        var l = MechanicalSystem.Simple(kinetic) - potential(t, [.. q]);
-        return new MechanicalSystem { Time = t, Coordinates = q, Velocities = v, Accelerations = a, Lagrangian = Checked(l.Tidy(), a) };
+        return MechanicalSystem.Simple(kinetic);
     }
 
     /// <summary>A system given by its Hamiltonian $H(q, p)$: <c>Mechanics.Hamiltonian(["q"], (q, p) => p[0] * p[0] / 2 + q[0] * q[0] / 2)</c>.</summary>
@@ -117,10 +127,26 @@ public static class Mechanics
 }
 
 /// <summary>A point mass $m$ at a Cartesian position.</summary>
-public sealed record PointMass(Expression Mass, ImmutableArray<Expression> Position)
+public sealed partial record PointMass(Expression Mass, ImmutableArray<Expression> Position)
 {
     /// <summary>A point mass: <c>new PointMass(m, l * Fn.Sin(q), -l * Fn.Cos(q))</c>.</summary>
     public PointMass(Expression mass, params Expression[] position) : this(mass, ImmutableArray.Create(position)) { }
+
+    /// <summary>A point mass given with its unit: <c>new PointMass(200.Grams(), l * Fn.Sin(a), -l * Fn.Cos(a))</c>; positions are in metres.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The mass is negative.</exception>
+    public PointMass(Mass<double> mass, params Expression[] position) : this(Kilograms(mass.ToQuantity()), position) { }
+
+    /// <summary>A point mass given exactly: <c>new PointMass(new Rational(1, 3).Kilograms(), x)</c>; positions are in metres.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The mass is negative.</exception>
+    public PointMass(Mass<Rational> mass, params Expression[] position) : this(Kilograms(mass.ToQuantity()), position) { }
+
+    /// <summary>A point mass given in decimals: <c>new PointMass(0.2m.Kilograms(), x)</c>; positions are in metres.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The mass is negative.</exception>
+    public PointMass(Mass<decimal> mass, params Expression[] position) : this(Kilograms(mass.ToQuantity()), position) { }
+
+    private static Expression Kilograms(Quantity mass) => mass.SIValue < Rational.Zero
+        ? throw new ArgumentOutOfRangeException(nameof(mass), $"A mass cannot be negative: {mass.SIValue} kg.")
+        : Expression.Constant(mass.SIValue);
 }
 
 /// <summary>The accelerations of a <see cref="MechanicalSystem"/> and the multipliers of its constraints.</summary>
@@ -128,7 +154,13 @@ public sealed record PointMass(Expression Mass, ImmutableArray<Expression> Posit
 /// <param name="Multipliers">$\lambda_k$; the constraint force in $q_i$ is $\sum_k \lambda_k \partial\varphi_k/\partial q_i$.</param>
 /// <param name="Determinant">The determinant of the mass matrix, bordered by the constraint gradients: the formulas hold where it is
 /// not zero.</param>
-public sealed record MechanicalAccelerations(ImmutableArray<Expression> Accelerations, ImmutableArray<Expression> Multipliers, Expression Determinant);
+public sealed partial record MechanicalAccelerations(ImmutableArray<Expression> Accelerations, ImmutableArray<Expression> Multipliers, Expression Determinant)
+{
+    internal ImmutableArray<VariableExpression> Coordinates { get; init; } = [];
+
+    /// <summary>The acceleration of a coordinate: <c>solved[a]</c>.</summary>
+    public Expression this[VariableExpression coordinate] => Accelerations[CoordinateVariables.IndexOf(Coordinates, coordinate)];
+}
 
 /// <summary>
 /// A mechanical system with Lagrangian $L(t, q, \dot q)$, optional generalised forces $Q$, Rayleigh dissipation function $R$
@@ -162,6 +194,9 @@ public sealed partial record MechanicalSystem
     /// <summary>The holonomic constraints $\varphi_k(t, q) = 0$.</summary>
     public ImmutableArray<Expression> Constraints { get; init; } = [];
 
+    /// <summary>The contacts $g_k(t, q) \ge 0$ with their impact laws; only the simulator uses them.</summary>
+    public ImmutableArray<Contact> Contacts { get; init; } = [];
+
     private int N => Coordinates.Length;
 
     /// <summary>The system with generalised forces, added to those already there: <c>.WithForces((q, v) => [-c * v[0]])</c>.</summary>
@@ -181,14 +216,14 @@ public sealed partial record MechanicalSystem
             throw new ArgumentException($"{N} coordinates need {N} generalised forces, not {f.Length}.", nameof(forces));
         }
 
-        return this with { Forces = Forces.IsEmpty ? [.. f] : [.. Forces.Zip(f, (x, y) => (x + y).Tidy())] };
+        return (this with { Forces = Forces.IsEmpty ? [.. f] : [.. Forces.Zip(f, (x, y) => (x + y).Tidy())] }).Verified();
     }
 
     /// <summary>The system with a Rayleigh dissipation function: <c>.WithDissipation((q, v) => c * v[0] * v[0] / 2)</c>.</summary>
     public MechanicalSystem WithDissipation(Func<IReadOnlyList<Expression>, IReadOnlyList<Expression>, Expression> rayleigh)
     {
         ArgumentNullException.ThrowIfNull(rayleigh);
-        return this with { Dissipation = (Dissipation + rayleigh([.. Coordinates], [.. Velocities])).Tidy() };
+        return (this with { Dissipation = (Dissipation + rayleigh([.. Coordinates], [.. Velocities])).Tidy() }).Verified();
     }
 
     /// <summary>The system with a holonomic constraint $\varphi(q) = 0$; initial values must satisfy it and its time derivative.</summary>
@@ -203,6 +238,7 @@ public sealed partial record MechanicalSystem
     {
         ArgumentNullException.ThrowIfNull(constraint);
         var phi = constraint(Time, [.. Coordinates]);
+        RequireNames(phi);
         if (Velocities.Any(v => phi.DependsOn(v.Name)) || !Coordinates.Any(q => phi.DependsOn(q.Name)))
         {
             throw new ArgumentException("A holonomic constraint depends on the coordinates (and time) only.", nameof(constraint));
@@ -269,7 +305,7 @@ public sealed partial record MechanicalSystem
     internal Expression Applied(int i) => ((Forces.IsEmpty ? Zero : Forces[i]) - Partial(Dissipation, Velocities[i])).Tidy();
 
     internal ImmutableArray<VariableExpression> MultiplierVariables
-        => [.. Enumerable.Range(1, Constraints.Length).Select(k => Expression.Variable(Constraints.Length == 1 ? "lambda" : $"lambda{k}"))];
+        => [.. Enumerable.Range(1, Constraints.Length).Select(k => Multiplier(Constraints.Length == 1 ? "lambda" : $"lambda{k}"))];
 
     /// <summary>
     /// The equations of motion
@@ -323,7 +359,8 @@ public sealed partial record MechanicalSystem
         List<Expression> equations = [.. EquationsOfMotion().Equations, .. ConstraintAccelerations()];
         var (values, coefficients) = LinearInHighest.Solve(equations, unknowns, "The mass matrix is singular");
         using var quiet = Steps.Suppress();
-        return new MechanicalAccelerations([.. values.Take(N)], [.. values.Skip(N)], Simple(LinearSystems.Determinant(new Matrix(coefficients))));
+        return new MechanicalAccelerations([.. values.Take(N)], [.. values.Skip(N)], Simple(LinearSystems.Determinant(new Matrix(coefficients))))
+        { Coordinates = Coordinates };
     }
 
     /// <summary>
@@ -332,6 +369,11 @@ public sealed partial record MechanicalSystem
     /// </summary>
     public DifferentialSystemSolution FirstOrder()
     {
+        if (ByObjects && AllLetters().Any(s => s.ToString() == "t" && !s.Equals(Time.Symbol)))
+        {
+            throw new InvalidOperationException("FirstOrder() calls its time t, and the system has a letter t; rename it or pass it as time:.");
+        }
+
         var a = Solve().Accelerations;
         int n = N;
         return Solver.DifferentialSystem(2 * n, (t, u) => [.. u.Skip(n), .. a.Select(e => Placed(e, t, u, n))]);
@@ -398,6 +440,7 @@ public sealed partial record MechanicalSystem
     public bool IsConserved(Expression quantity)
     {
         ArgumentNullException.ThrowIfNull(quantity);
+        RequireNames(quantity);
         var rate = Total(quantity, Solve().Accelerations);
         using (Steps.Suppress())
         {
@@ -418,7 +461,7 @@ public sealed partial record MechanicalSystem
         }
 
         var (mass, linear, rest) = Quadratic();
-        var p = Mechanics.Momenta(Coordinates);
+        var p = ByObjects ? Conjugates : Mechanics.Momenta(Coordinates);
         var equations = new List<Expression>();
         for (int i = 0; i < N; i++)
         {
@@ -440,7 +483,7 @@ public sealed partial record MechanicalSystem
 
         h = Simple(h - rest);
         Steps.Add("Hamiltonian H (Legendre transform of L)", h, "H = p·v - L with v = M⁻¹(p - b)");
-        return new HamiltonianSystem { Time = Time, Coordinates = Coordinates, Momenta = p, Hamiltonian = h };
+        return new HamiltonianSystem { Time = Time, Coordinates = Coordinates, Momenta = p, Hamiltonian = h, ByObjects = ByObjects };
     }
 
     // L = v·M v / 2 + b·v + L0

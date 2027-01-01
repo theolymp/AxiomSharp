@@ -191,9 +191,9 @@ public sealed partial record Antenna
     /// ($\sin^2\theta = 1/2$ at $\pi/4$ and $3\pi/4$).
     /// </summary>
     /// <exception cref="InvalidOperationException">A dipole or monopole: no closed form, use <see cref="BeamWidth(int)"/>.</exception>
-    public Expression BeamWidth() => IsSinusoidal
+    public SiResult<AngleKind> BeamWidth() => IsSinusoidal
         ? throw new InvalidOperationException("The half-power angle of a dipole has no closed form; use BeamWidth(digits).")
-        : (Fn.Pi / 2).Tidy();
+        : new((Fn.Pi / 2).Tidy());
 
     /// <summary>
     /// The half-power beam width in radians to <paramref name="digits"/> decimals, by bisection for a dipole with

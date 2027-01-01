@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Solving;
 
@@ -32,29 +33,37 @@ public record DefiniteIntegral : Expression
     /// If no antiderivative is found, $F$ remains an unevaluated <see cref="IndefiniteIntegral"/> and evaluating the
     /// result throws <see cref="NotSupportedException"/>.
     /// </summary>
-    /// <remarks>The theorem requires $f$ to be continuous on $[a, b]$; this is not checked here. Use
+    /// <remarks>The theorem requires $f$ to be continuous on $[a, b]$. A point between the limits where $f$ is not defined
+    /// throws. With letters in the integrand or the limits the value may hold only under conditions, such as $a &lt; 0$ or
+    /// $a &gt; 1$ for $\int_0^1 \frac{dt}{t - a}$: they are listed by <see cref="Continuity"/> and recorded as steps. An
+    /// antiderivative that divides by a letter needs that letter to be nonzero: see <see cref="FormulaRequirements"/>. Use
     /// <see cref="NumericalIntegration"/> or <see cref="ImproperIntegrals"/> for integrands with singularities.</remarks>
+    /// <exception cref="ArgumentException">$f$ is certainly not defined somewhere between the limits, also as far as the
+    /// assumptions on the letters decide that.</exception>
     public Expression Compute()
     {
-        if (LowerBound is ConstantExpression lo && UpperBound is ConstantExpression hi)
+        var continuity = Continuity();
+        foreach (var requirement in continuity.Requirements)
         {
-            RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
-        }
-        else if (LowerBound.GetVariables().Count == 0 && UpperBound.GetVariables().Count == 0)
-        {
-            RequireContinuousNear(Integrand, Variable, LowerBound, UpperBound);
+            Steps.Add($"Condition: {requirement}", rule: "continuity");
         }
 
-        // an elliptic antiderivative holds on one interval between roots: take the one of the limits
-        var antiderivative = (LowerBound is ConstantExpression l && UpperBound is ConstantExpression u
-                ? Antiderivatives.EllipticOnInterval(Integrand, Variable.Name, l.Value, u.Value)
-                : null)
-            ?? ComputeAntiderivative(Integrand, Variable);
+        if (!continuity.IsDecided)
+        {
+            Steps.Add($"Continuity of {Integrand} between {LowerBound} and {UpperBound} was not decided", rule: "continuity");
+        }
+
+        var antiderivative = Antiderivative();
         // without a closed form there is nothing to put the limits into: F(b) - F(a) of two unevaluated integrals would cancel to 0
         if (OdeSolver.HasIntegral(antiderivative))
         {
             Steps.Add($"No antiderivative of {Integrand} in {Variable.Name}: the integral stays unevaluated", rule: "no antiderivative");
             return this;
+        }
+
+        foreach (var requirement in RequirementsOf(antiderivative))
+        {
+            Steps.Add($"The formula needs {requirement.Condition}: its antiderivative divides by it or is not defined otherwise", rule: "condition");
         }
 
         // F(b) - F(a)
@@ -69,6 +78,120 @@ public record DefiniteIntegral : Expression
         }
 
         return result;
+    }
+
+    // an elliptic antiderivative holds on one interval between roots: take the one of the limits
+    private Expression Antiderivative()
+        => (LowerBound is ConstantExpression l && UpperBound is ConstantExpression u
+                ? Antiderivatives.EllipticOnInterval(Integrand, Variable.Name, l.Value, u.Value)
+                : null)
+            ?? ComputeAntiderivative(Integrand, Variable);
+
+    /// <summary>
+    /// The conditions on the letters under which the formula $F(b) - F(a)$ of <see cref="Compute"/> is defined, such as
+    /// $k \ne 0$ for $\int_0^T e^{-kt}\,dt = \frac1k - \frac{e^{-kT}}{k}$. The integral itself may exist elsewhere too:
+    /// at $k = 0$ integrate the integrand with $k = 0$. Conditions that the assumptions on the variables already decide are
+    /// left out. They add to the conditions of <see cref="Continuity"/>. Empty if the integral stays unevaluated.
+    /// </summary>
+    public ImmutableArray<Requirement> FormulaRequirements()
+    {
+        using (Steps.Suppress())
+        {
+            var antiderivative = Antiderivative();
+            return OdeSolver.HasIntegral(antiderivative) ? [] : RequirementsOf(antiderivative);
+        }
+    }
+
+    // where F is defined, as far as it concerns the letters only; what depends on the variable is a matter of continuity
+    private ImmutableArray<Requirement> RequirementsOf(Expression antiderivative)
+    {
+        var found = new List<Requirement>();
+        using (Steps.Suppress())
+        {
+            foreach (var part in DefinitionOfEquation.Parts(antiderivative, real: true))
+            {
+                if (part.Condition.Kind == InequalityKind.NotEqual)
+                {
+                    NonZero(part.Condition.Left, part.Reason);
+                }
+                else if (!part.Condition.Left.GetVariables().Contains(Variable.Name))
+                {
+                    Add(part.Condition.ToCondition(), part.Condition.Left, part.Condition.Kind, part.Reason);
+                }
+            }
+
+            return [.. DomainFilter.Prune(found)];
+        }
+
+        // a product is not zero where no factor is
+        void NonZero(Expression u, string reason)
+        {
+            switch (u)
+            {
+                case MultiplyExpression m:
+                    NonZero(m.Left, reason);
+                    NonZero(m.Right, reason);
+                    break;
+                case NegateExpression n:
+                    NonZero(n.Operand, reason);
+                    break;
+                case PowerExpression { Exponent: ConstantExpression { Value: var k } } power when !k.IsNegative && !k.IsZero:
+                    NonZero(power.Base, reason);
+                    break;
+                default:
+                    if (u.GetVariables().Count > 0 && !u.GetVariables().Contains(Variable.Name))
+                    {
+                        Add(new Inequality(u, InequalityKind.NotEqual, Expression.Constant(Rational.Zero)).ToCondition(), u, InequalityKind.NotEqual, reason);
+                    }
+
+                    break;
+            }
+        }
+
+        void Add(Condition condition, Expression u, InequalityKind kind, string reason)
+        {
+            bool known = kind switch
+            {
+                InequalityKind.NotEqual => Assumptions.IsNonZero(u),
+                InequalityKind.Greater => Assumptions.IsPositive(u),
+                InequalityKind.GreaterOrEqual => Assumptions.IsNonNegative(u),
+                _ => false,
+            };
+            var simplified = condition.Simplify();
+            if (!known && simplified is not Condition.Constant { Value: true })
+            {
+                found.Add(new(simplified, $"antiderivative: {reason}"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the integrand is continuous between the limits, as the fundamental theorem requires: the conditions on the
+    /// letters under which it is, and whether that could be analyzed completely. <see cref="Compute"/> gives
+    /// $F(b) - F(a)$, which is the integral where these conditions hold. Conditions that the assumptions on the
+    /// variables already decide are left out. A removable gap, as in $\frac{t^2 - k^2}{t - k}$, needs no condition.
+    /// </summary>
+    /// <exception cref="ArgumentException">$f$ is certainly not defined somewhere between the limits.</exception>
+    public IntegralContinuity Continuity()
+    {
+        bool letters = Integrand.GetVariables().Remove(Variable.Name).Count > 0
+            || LowerBound.GetVariables().Count > 0 || UpperBound.GetVariables().Count > 0;
+        if (letters)
+        {
+            return ContinuityAnalysis.Of(Integrand, Variable, LowerBound, UpperBound);
+        }
+
+        bool decided = true;
+        if (LowerBound is ConstantExpression lo && UpperBound is ConstantExpression hi)
+        {
+            decided = RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
+        }
+        else
+        {
+            RequireContinuousNear(Integrand, Variable, LowerBound, UpperBound);
+        }
+
+        return decided ? IntegralContinuity.Proven : new([], false);
     }
 
     // limits such as pi/2 are only known approximately: check the interval shrunk by a hair (the approximation must not leave
@@ -118,18 +241,22 @@ public record DefiniteIntegral : Expression
     }
 
     // the fundamental theorem needs f continuous on [a, b]: a point of [a, b] where f is not defined makes the integral improper
-    internal static void RequireContinuous(Expression f, VariableExpression x, Rational a, Rational b)
+    // false: neither proved nor refuted. With letters nothing is checked here, see ContinuityAnalysis
+    internal static bool RequireContinuous(Expression f, VariableExpression x, Rational a, Rational b)
     {
         if (f.GetVariables().Remove(x.Name).Count > 0)
         {
-            return;
+            return true;
         }
 
-        if (CertifiedRoots.IsContinuousOn(f, x, a, b, out var gap) == false)
+        var continuous = CertifiedRoots.IsContinuousOn(f, x, a, b, out _, out var place);
+        if (continuous == false)
         {
-            Steps.Add($"{f} is not defined at {x.Name} = {gap} inside [{a}, {b}]: the fundamental theorem does not apply", rule: "continuity");
-            throw new ArgumentException($"The integrand {f} is not defined at {x.Name} = {gap} in [{a}, {b}]: the integral is improper (see ImproperIntegrals).");
+            Steps.Add($"{f} is not defined at {x.Name} {place} inside [{a}, {b}]: the fundamental theorem does not apply", rule: "continuity");
+            throw new ArgumentException($"The integrand {f} is not defined at {x.Name} {place} in [{a}, {b}]: the integral is improper (see ImproperIntegrals).");
         }
+
+        return continuous == true;
     }
 
     /// <summary>
@@ -215,7 +342,7 @@ public record DefiniteIntegral : Expression
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider)
-        => $"∫[{LowerBound},{UpperBound}] {Integrand} d{Variable}";
+        => $"∫[{LowerBound},{UpperBound}] {ExpressionText.Factor(Integrand)} d{Variable}";
 }
 
 /// <summary>
@@ -281,7 +408,7 @@ public record IndefiniteIntegral : Expression
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider)
-        => $"∫{Integrand} d{Variable}";
+        => $"∫{ExpressionText.Factor(Integrand)} d{Variable}";
 }
 
 /// <summary>
@@ -585,7 +712,7 @@ public record ImproperIntegralExpression(
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider)
-        => $"lim ∫[{LowerBound},{UpperBound}] {Integrand} d{IntegrationVariable}";
+        => $"lim ∫[{LowerBound},{UpperBound}] {ExpressionText.Factor(Integrand)} d{IntegrationVariable}";
 }
 
 // Extension method for substitution

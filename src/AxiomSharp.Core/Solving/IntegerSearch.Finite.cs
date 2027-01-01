@@ -390,9 +390,9 @@ internal sealed partial class IntegerSearch
 /// <summary>Integer unknowns with few possible values of which some must be different.</summary>
 internal sealed class FiniteOptimizer : IProblemOptimizer
 {
-    public const string Method = "Constraint propagation";
+    public string Name => Method.Describe();
 
-    public string Name => Method;
+    public SolutionMethod Method => SolutionMethod.ConstraintPropagation;
 
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AxiomSharp.Colors;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -200,5 +201,53 @@ public class ColorExamples
 
         Assert.Equal((Rational)1, relative);
         Assert.Equal((Rational)1 / 2, absolute);
+    }
+
+    [Fact]
+    public void IccPrinter()
+    {
+        #region IccPrinter
+        // A made-up press for the example, with two grid points per ink: X = 1 - C, Y = 1 - M, Z = 1 - Y in the XYZ
+        // encoding n / 32768. A real profile is loaded with IccProfile.Read(File.OpenRead(path)).
+        static IccColorTable Table(int inputs, int outputs, Func<int, int, int> node) => new(
+            [.. Enumerable.Repeat(2, inputs)], outputs,
+            [.. from n in Enumerable.Range(0, 1 << inputs) from o in Enumerable.Range(0, outputs) select (ushort)node(n, o)]);
+        static int Bit(int node, int input, int inputs) => (node >> (inputs - 1 - input)) & 1;
+        ImmutableArray<IccCurve> Straight(int count)
+            => [.. Enumerable.Repeat<IccCurve>(new IccTableCurve(0, 65535), count)];
+
+        var f = new Rational(-65535, 32768); // undoes the encoding of XYZ in the matrix of the way back
+        var press = new IccProfile
+        {
+            Header = new IccHeader { DeviceClass = "prtr", ColorSpace = "CMYK", ConnectionSpace = "XYZ " },
+            Tags =
+            [
+                new("A2B0", new IccLutAToBData(Straight(3), Table(4, 3, (n, o) => 32768 * (1 - Bit(n, o, 4))), Straight(4))),
+                new("B2A0", new IccLutBToAData(
+                    Straight(3), Table(3, 4, (n, o) => o < 3 ? 65535 * Bit(n, o, 3) : 0), Straight(4),
+                    new IccTableMatrix(ColorMatrix.FromRows(f, 0, 0, 0, f, 0, 0, 0, f), (1, 1, 1)), Straight(3))),
+            ],
+        }.ToDevice();
+
+        var separation = IccDevice.Srgb.To(press);
+        var ink = separation.ToCmyk(new Srgb<double>(0.8, 0.5, 0.2));
+        var total = ink.TotalInk();              // about 2.3, that is 230 %
+        var printable = ink.IsWithinInkLimit(3.3);
+
+        var shown = IccDevice.Srgb.Proof(press).Convert(new Srgb<double>(0.8, 0.5, 0.2)); // what the print looks like
+        var paper = press.ToConnection(new Cmyk<Rational>(0, 0, 0, 0));                   // (1, 1, 1), exact
+
+        var pixels = new byte[] { 0, 0, 0, 255, 255, 255 };
+        var plates = new byte[8];
+        separation.Convert(pixels, plates);      // black is C, M, Y = 255
+        #endregion
+
+        Assert.Equal(ink.C + ink.M + ink.Y + ink.K, total);
+        Assert.InRange(total, 2.25, 2.35);
+        Assert.True(printable);
+        Assert.Equal(0.8, shown.R, 4);
+        Assert.Equal(0.2, shown.B, 4);
+        Assert.Equal(((Rational)1, (Rational)1, (Rational)1), paper);
+        Assert.Equal([255, 255, 255, 0], plates[..4]);
     }
 }

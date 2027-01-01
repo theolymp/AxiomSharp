@@ -552,7 +552,7 @@ public sealed record ExactShortTimeSpectrum
 /// A spectrogram: <c>Power[m][k]</c> at the time <c>Time[m]</c> (centre of the frame in seconds, negative for frames that start well before
 /// the signal) and the frequency <c>Frequency[k]</c>.
 /// </summary>
-public sealed record Spectrogram(double[] Time, double[] Frequency, double[][] Power);
+public sealed partial record Spectrogram(double[] Time, double[] Frequency, double[][] Power);
 
 /// <summary>A spectrogram of a rational signal; <c>IsExact</c> is false if a power value had to be rounded.</summary>
-public sealed record ExactSpectrogram(Sequence Time, Sequence Frequency, IReadOnlyList<Sequence> Power, bool IsExact);
+public sealed partial record ExactSpectrogram(Sequence Time, Sequence Frequency, IReadOnlyList<Sequence> Power, bool IsExact);

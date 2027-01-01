@@ -61,7 +61,7 @@ public class RootSumExpressionTests
         Assert.Equal(sum, Sum([2, 2, 0, 0, 2], a => Ln(x - a)));            // made monic
         Assert.NotEqual<Expression>(sum, Sum([1, 1, 0, 0, 1], a => Ln(x + a)));
         Assert.Equal(Sum([1, 1, 0, 0, 1], a => Ln(Expression.Constant(2) - a)), sum.Substitute("x", Expression.Constant(2)));
-        Assert.Equal("ln((x - 5))", sum.TermAt(Expression.Constant(5)).ToString());
+        Assert.Equal("ln(x - 5)", sum.TermAt(Expression.Constant(5)).ToString());
         Assert.Throws<ArgumentException>(() => Sum([1, 2, 1], a => a));                 // (α + 1)²
         Assert.Throws<ArgumentException>(() => Sum([1], a => a));
         Assert.Throws<NotSupportedException>(() => RootSumExpression.Placeholder.Evaluate());

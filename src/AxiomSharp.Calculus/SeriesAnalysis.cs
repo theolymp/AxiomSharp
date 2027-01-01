@@ -9,7 +9,16 @@ namespace AxiomSharp.Calculus;
 /// <param name="Absolute">True if the series is known to converge absolutely (meaningful for <see cref="Convergence.Convergent"/>). It is
 /// <c>false</c>, too, for a sum of several conditionally convergent parts, where the absolute convergence of the whole stays open.</param>
 /// <param name="Test">The test that decided.</param>
-public sealed record SeriesTestResult(Convergence Convergence, bool Absolute, string Test);
+public sealed record SeriesTestResult(Convergence Convergence, bool Absolute, ConvergenceTest Test)
+{
+    internal SeriesTestResult(Convergence convergence, bool absolute, (ConvergenceTest Test, string Text) decision)
+        : this(convergence, absolute, decision.Test) => Description = decision.Text;
+
+    /// <summary>The deciding test as readable text, or why no test decides.</summary>
+    public string Description { get => _description ?? Test.ToString(); init => _description = value; }
+
+    private readonly string? _description;
+}
 
 /// <summary>Radius and interval of convergence of a power series $\sum a_n (x - x_0)^n$.</summary>
 /// <param name="Radius">The radius $R$ (<c>null</c> for $R = \infty$).</param>
@@ -53,7 +62,7 @@ public static partial class SeriesAnalysis
         var v = VariableNames.Of(n);
         Steps.AddFormula("Series", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()}");
         var r = TestCore(term.Tidy(), v, start);
-        Steps.Add($"Decision: {r.Convergence} ({r.Test})", null, r.Test);
+        Steps.Add($"Decision: {r.Convergence} ({r.Description})", null, r.Description);
         return r;
     }
 
@@ -84,7 +93,7 @@ public static partial class SeriesAnalysis
         if ((lb.IsFinite && !lb.IsZero) || lb.IsInfinite)
         {
             Steps.AddFormula("Term test: the terms do not tend to 0", $"\\lim |a_n| = {(lb.IsInfinite ? "\\infty" : lb.Value!.ToLatex())} \\ne 0", "term test");
-            return new(Convergence.Divergent, false, "term test");
+            return new(Convergence.Divergent, false, (ConvergenceTest.TermTest, "term test"));
         }
         // |a_n| ~ c n^{-p}
         if (LimitAlgebra.Leading(b, n) is { } lead && lead.Approx != Rational.Zero)
@@ -93,18 +102,18 @@ public static partial class SeriesAnalysis
             if (p > 1)
             {
                 Steps.AddFormula("Limit comparison with a convergent p-series", $"|a_n| \\sim {lead.Coefficient.ToLatex()} \\cdot n^{{{LatexFormatter.Format(-p)}}}, \\quad p = {LatexFormatter.Format(p)} > 1", "p-series");
-                return new(Convergence.Convergent, true, "limit comparison with a p-series");
+                return new(Convergence.Convergent, true, (ConvergenceTest.LimitComparisonTest, "limit comparison with a p-series"));
             }
             if (!alternating)
             {
                 Steps.AddFormula("Limit comparison with a divergent p-series", $"a_n \\sim {lead.Coefficient.ToLatex()} \\cdot n^{{{LatexFormatter.Format(-p)}}}, \\quad p = {LatexFormatter.Format(p)} \\le 1", "p-series");
-                return new(Convergence.Divergent, false, "limit comparison with a p-series");
+                return new(Convergence.Divergent, false, (ConvergenceTest.LimitComparisonTest, "limit comparison with a p-series"));
             }
             // alternating with b ~ c n^{-p}, 0 < p ≤ 1: Leibniz if b decreases eventually
             if (p > 0 && Decreasing(b, n))
             {
                 Steps.AddFormula("Leibniz's test: alternating, terms decrease to 0", $"b_n \\sim {lead.Coefficient.ToLatex()} \\cdot n^{{{LatexFormatter.Format(-p)}}}", "Leibniz's test");
-                return new(Convergence.Convergent, false, "Leibniz's test (conditionally convergent)");
+                return new(Convergence.Convergent, false, (ConvergenceTest.LeibnizTest, "Leibniz's test (conditionally convergent)"));
             }
         }
         // ratio test
@@ -114,12 +123,12 @@ public static partial class SeriesAnalysis
             if (lq.IsFinite && lq.Approx < 1)
             {
                 Steps.AddFormula("Ratio test", $"\\lim \\left|\\frac{{a_{{n+1}}}}{{a_n}}\\right| = {lq.Value!.ToLatex()} < 1", "ratio test");
-                return new(Convergence.Convergent, true, "ratio test");
+                return new(Convergence.Convergent, true, (ConvergenceTest.RatioTest, "ratio test"));
             }
             if ((lq.IsFinite && lq.Approx > 1) || lq.IsInfinite)
             {
                 Steps.AddFormula("Ratio test", $"\\lim \\left|\\frac{{a_{{n+1}}}}{{a_n}}\\right| = {(lq.IsInfinite ? "\\infty" : lq.Value!.ToLatex())} > 1", "ratio test");
-                return new(Convergence.Divergent, false, "ratio test");
+                return new(Convergence.Divergent, false, (ConvergenceTest.RatioTest, "ratio test"));
             }
         }
         // root test
@@ -127,7 +136,7 @@ public static partial class SeriesAnalysis
         if (root.IsFinite && root.Approx < 1 && Rational.Abs(root.Approx - 1) > LimitAlgebra.ZeroTolerance)
         {
             Steps.AddFormula("Root test", $"\\lim \\sqrt[n]{{|a_n|}} = {root.Value!.ToLatex()} < 1", "root test");
-            return new(Convergence.Convergent, true, "root test");
+            return new(Convergence.Convergent, true, (ConvergenceTest.RootTest, "root test"));
         }
         // growth test: a_n ~ K e^(A n ln n + B n) n^C with K > 0 (Stirling for factorials)
         if (HasFactorial(b) && LimitAlgebra.GrowthForm(b, n) is var (ga, gb, gc, gk))
@@ -141,19 +150,19 @@ public static partial class SeriesAnalysis
             if (tail)
             {
                 Steps.AddFormula("Growth test: the terms decay faster than a convergent geometric or p-series", form, "growth test");
-                return new(Convergence.Convergent, true, "growth test");
+                return new(Convergence.Convergent, true, (ConvergenceTest.GrowthTest, "growth test"));
             }
             if (big)
             {
                 Steps.AddFormula("Growth test: the terms do not decay fast enough", form, "growth test");
-                return new(Convergence.Divergent, false, "growth test");
+                return new(Convergence.Divergent, false, (ConvergenceTest.GrowthTest, "growth test"));
             }
         }
         // Leibniz for other alternating series
         if (alternating && lb.IsZero && Decreasing(b, n))
         {
             Steps.Add("Leibniz's test: alternating, terms decrease to 0", null, "Leibniz's test");
-            return new(Convergence.Convergent, false, "Leibniz's test");
+            return new(Convergence.Convergent, false, (ConvergenceTest.LeibnizTest, "Leibniz's test"));
         }
         // integral test for positive decreasing terms
         if (!alternating && Decreasing(b, n))
@@ -162,12 +171,12 @@ public static partial class SeriesAnalysis
             if (integral.Convergence != Convergence.Undecided)
             {
                 Steps.Add($"Integral test: the integral {(integral.Converges ? "converges" : "diverges")} ({integral.Reason})", null, "integral test");
-                return new(integral.Convergence, integral.Converges, "integral test");
+                return new(integral.Convergence, integral.Converges, (ConvergenceTest.IntegralTest, "integral test"));
             }
         }
         var (expanded, reason) = ByExpansion(term, n);
         return expanded ?? Termwise(term, n, start)
-            ?? new(Convergence.Undecided, false, reason.Length == 0 ? "no test decides" : $"no test decides: {reason}");
+            ?? new(Convergence.Undecided, false, (ConvergenceTest.None, reason.Length == 0 ? "no test decides" : $"no test decides: {reason}"));
     }
 
     // a sum of convergent series and at most one divergent one; several divergent parts need the common expansion
@@ -196,12 +205,13 @@ public static partial class SeriesAnalysis
         }
 
         const string test = "termwise comparison";
+        const ConvergenceTest kind = ConvergenceTest.TermwiseComparison;
         Steps.Add(divergent == 1
             ? "One part of the sum diverges and all others converge: the series diverges"
             : "Every part of the sum converges: so does the series", null, test);
         return divergent == 1
-            ? new(Convergence.Divergent, false, test)
-            : new(Convergence.Convergent, conditional == 0, test);
+            ? new(Convergence.Divergent, false, (kind, test))
+            : new(Convergence.Convergent, conditional == 0, (kind, test));
 
         static void Summands(Expression e, bool negated, List<Expression> list)
         {

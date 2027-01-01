@@ -120,6 +120,7 @@ public static partial class Decompositions
             return null;
         }
 
+        SymbolIsolation.RequireDistinctNames(Enumerable.Range(0, a.Rows).SelectMany(i => Enumerable.Range(0, a.Columns).Select(j => a[i, j])));
         var ring = new MultivariatePolynomialRing([.. symbols]);
         var entries = new Poly[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)

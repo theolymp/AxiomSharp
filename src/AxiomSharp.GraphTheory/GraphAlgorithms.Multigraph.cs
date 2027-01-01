@@ -245,7 +245,7 @@ public static partial class GraphAlgorithms
     /// from its <c>Source</c> to its <c>Target</c>, a negative value the other way.</param>
     /// <param name="MinCut">The source side $S$ of a minimum cut.</param>
     /// <param name="CutEdges">The edges from $S$ to its complement (undirected: between them); their capacities sum to <paramref name="Value"/>.</param>
-    public record MultigraphFlowResult<TVertex>(
+    public partial record MultigraphFlowResult<TVertex>(
         Rational Value,
         Dictionary<int, Rational> EdgeFlow,
         HashSet<TVertex> MinCut,

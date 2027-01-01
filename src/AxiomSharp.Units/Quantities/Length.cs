@@ -27,7 +27,15 @@ public enum LengthUnit
     /// <summary>Mile (mi); 1 mi = 1609.344 m.</summary>
     Mile,
     /// <summary>Nautical Mile (nmi); 1 nmi = 1852 m.</summary>
-    NauticalMile
+    NauticalMile,
+    /// <summary>Micrometer (µm); 1 µm = $10^{-6}$ m.</summary>
+    Micrometer,
+    /// <summary>Nanometer (nm); 1 nm = $10^{-9}$ m.</summary>
+    Nanometer,
+    /// <summary>Astronomical unit (au); 1 au = 149597870700 m.</summary>
+    AstronomicalUnit,
+    /// <summary>Light year (ly), the way of light in one Julian year; 1 ly = 9460730472580800 m.</summary>
+    LightYear
 }
 
 /// <summary>
@@ -145,6 +153,10 @@ public readonly struct Length<TNumber> :
     public static Length<TNumber> FromMillimeters(TNumber millimeters) => new(millimeters, LengthUnit.Millimeter);
     /// <summary>Creates a length from a value given in foot (ft).</summary>
     public static Length<TNumber> FromFeet(TNumber feet) => new(feet, LengthUnit.Foot);
+    /// <summary>Creates a length from a value given in astronomical units (au).</summary>
+    public static Length<TNumber> FromAstronomicalUnits(TNumber astronomicalUnits) => new(astronomicalUnits, LengthUnit.AstronomicalUnit);
+    /// <summary>Creates a length from a value given in light years (ly).</summary>
+    public static Length<TNumber> FromLightYears(TNumber lightYears) => new(lightYears, LengthUnit.LightYear);
     /// <summary>Creates a length from a value given in inch (in).</summary>
     public static Length<TNumber> FromInches(TNumber inches) => new(inches, LengthUnit.Inch);
     /// <summary>Creates a length from a value given in mile (mi).</summary>
@@ -162,6 +174,10 @@ public readonly struct Length<TNumber> :
     public TNumber Centimeters => As(LengthUnit.Centimeter);
     /// <summary>Gets the value of this length in millimeter (mm).</summary>
     public TNumber Millimeters => As(LengthUnit.Millimeter);
+    /// <summary>Gets the value of this length in astronomical units (au).</summary>
+    public TNumber AstronomicalUnits => As(LengthUnit.AstronomicalUnit);
+    /// <summary>Gets the value of this length in light years (ly).</summary>
+    public TNumber LightYears => As(LengthUnit.LightYear);
     /// <summary>Gets the value of this length in foot (ft).</summary>
     public TNumber Feet => As(LengthUnit.Foot);
     /// <summary>Gets the value of this length in inch (in).</summary>
@@ -263,6 +279,9 @@ public readonly struct Length<TNumber> :
     #region Formatting
 
     /// <summary>Formats the value in the current unit with its abbreviation, for example <c>1 m</c>.</summary>
+    /// <summary>The value in the coherent SI unit, for a parameter of this kind.</summary>
+    public static implicit operator Si<Length>(Length<TNumber> value) => Si<Length>.FromSI(value.AsBaseUnit());
+
     public override string ToString() => ToString("G", null);
 
     /// <summary>Formats the value in the current unit with <paramref name="format"/> and <paramref name="formatProvider"/> (for example <c>"F2"</c>, <c>CultureInfo.InvariantCulture</c>), followed by the unit abbreviation.</summary>
@@ -283,6 +302,10 @@ public readonly struct Length<TNumber> :
         LengthUnit.Yard => "yd",
         LengthUnit.Mile => "mi",
         LengthUnit.NauticalMile => "nmi",
+        LengthUnit.Micrometer => "µm",
+        LengthUnit.Nanometer => "nm",
+        LengthUnit.AstronomicalUnit => "au",
+        LengthUnit.LightYear => "ly",
         _ => unit.ToString()
     };
 

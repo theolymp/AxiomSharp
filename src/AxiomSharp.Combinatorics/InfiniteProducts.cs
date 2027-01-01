@@ -32,7 +32,7 @@ public enum ProductBehaviour
 /// The limit: $0$ for <see cref="ProductBehaviour.ZeroFactor"/> and <see cref="ProductBehaviour.DivergesToZero"/>, the
 /// exact value of a convergent product, and <c>null</c> if there is no finite limit or no exact value is proven.
 /// </param>
-public sealed record InfiniteProduct(ProductBehaviour Behaviour, Expression? Value)
+public sealed partial record InfiniteProduct(ProductBehaviour Behaviour, Expression? Value)
 {
     /// <summary>
     /// What has to hold for <see cref="Behaviour"/> and <see cref="Value"/> (empty for most products): $\lvert x\rvert \lt 1$
@@ -100,6 +100,20 @@ public static partial class InfiniteProducts
         ArgumentOutOfRangeException.ThrowIfLessThan(from, -MaxLowerBound);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(from, MaxLowerBound);
 
+        // other variables that share a name get stand-ins while the name-based methods run
+        return SymbolIsolation.Distinct([f], [k], (e, v) => EvaluateDistinct(e[0], v[0], from), (product, back) => product is null ? null : product with
+        {
+            Value = product.Value is null ? null : back(product.Value),
+            Requirements = [.. product.Requirements.Select(q => q with { Condition = Back(q.Condition, back) })],
+        });
+    }
+
+    private static Condition Back(Condition condition, Func<Expression, Expression> back) => condition is Condition.Relation r
+        ? r with { Left = back(r.Left), Right = back(r.Right) }
+        : condition;
+
+    private static InfiniteProduct? EvaluateDistinct(Expression f, VariableExpression k, int from)
+    {
         using (Steps.Section("Infinite product"))
         {
             if (Telescoping(f, k.Name, from) is { } special)

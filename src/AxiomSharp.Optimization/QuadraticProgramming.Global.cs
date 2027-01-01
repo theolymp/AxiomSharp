@@ -49,7 +49,7 @@ public static partial class QuadraticProgramming
         int n = program.C.Length, m = program.B.Length, k = program.D.Length, solved = 0;
         if (Box(program, ref solved) is not { } box)
         {
-            return new QPResult("Infeasible", Vector.Zero(n), Rational.Zero, Zeros(m), Zeros(k), solved);
+            return new QPResult(ProgramStatus.Infeasible, Vector.Zero(n), Rational.Zero, Zeros(m), Zeros(k), solved);
         }
 
         var (lower, width) = box;
@@ -129,7 +129,7 @@ public static partial class QuadraticProgramming
         var solution = Enumerable.Range(0, n).Select(i => lower[i] + best![i]).ToArray();
         Values("Minimum point", "x", solution);
         Value("Global minimum", "f(x)", least!.Value);
-        return new QPResult("Optimal", ToVector(solution), least.Value, best![(n + m)..(n + 2 * m)],
+        return new QPResult(ProgramStatus.Optimal, ToVector(solution), least.Value, best![(n + m)..(n + 2 * m)],
             [.. Enumerable.Range(n + 2 * m, k).Select(i => best[i] - best[i + k])], solved);
 
         // a minimum with multipliers is still wanted when only its value is known
@@ -166,7 +166,7 @@ public static partial class QuadraticProgramming
                 cost[n + j] = -cost[j];
                 solved++;
                 var result = LinearProgramming.SimplexCore(cost, rows, [.. program.B, .. program.D], int.MaxValue);
-                if (result.Status == "Infeasible")
+                if (result.Status == ProgramStatus.Infeasible)
                 {
                     return null;
                 }

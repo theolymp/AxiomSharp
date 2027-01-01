@@ -59,15 +59,67 @@ public sealed record Inequality(Expression Left, InequalityKind Kind, Expression
 /// <param name="IsExact"><c>true</c> if every endpoint is exact (roots of irreducible factors of degree $\ge 5$ are exact
 /// <see cref="RootOfExpression"/> values); <c>false</c> if some endpoint is a numerical approximation
 /// (root of a polynomial without solution formula, or an irrational coefficient that had to be approximated).</param>
-/// <param name="Method">The methods used (e.g. "sign chart", "case split on |u|", "squaring").</param>
+/// <param name="Method">The methods used, combined.</param>
 /// <param name="Steps">The worked solution as text (the same steps are reported through <see cref="Expressions.Steps"/>).</param>
-public sealed record InequalityResult(IntervalSet Solution, bool IsExact, string Method, ImmutableArray<string> Steps)
+public sealed record InequalityResult(IntervalSet Solution, bool IsExact, InequalityMethod Method, ImmutableArray<string> Steps)
 {
+    private readonly string? _description;
+
+    /// <summary>The solutions as intervals.</summary>
+    /// <exception cref="InvalidOperationException">There are infinitely many solutions in <see cref="Families"/>, which no
+    /// finite union of intervals can hold.</exception>
+    public IntervalSet Solution
+    {
+        get => !Families.IsDefaultOrEmpty
+            ? throw new InvalidOperationException($"There are infinitely many solutions, read {nameof(Families)}: {this}")
+            : Periodic is not null
+                ? throw new InvalidOperationException($"The solutions repeat periodically, read {nameof(Periodic)}: {this}")
+                : field;
+        init;
+    } = Solution;
+
+    /// <summary>
+    /// The solutions of an equation with infinitely many of them, such as $\tfrac\pi6 + 2k\pi$ and
+    /// $\tfrac{5\pi}6 + 2k\pi$ for $\sin x = \tfrac12$: every integer value of the parameter $k$ that meets the
+    /// <see cref="Requirements"/> gives a solution. Empty otherwise.
+    /// </summary>
+    public ImmutableArray<Expression> Families { get; init; } = [];
+
+    /// <summary>
+    /// The solutions of an inequality that repeat with a period, such as $\sin x \gt \tfrac12$: a union of intervals and all
+    /// their shifts. <c>null</c> if the solutions are a finite union of intervals (<see cref="Solution"/>).
+    /// </summary>
+    public PeriodicIntervalSet? Periodic { get; init; }
+
+    // for callers that can only work with finitely many intervals
+    internal IntervalSet FiniteSolution => Periodic is null ? Solution
+        : throw new NotSupportedException($"There are infinitely many intervals of solutions: {Periodic}");
+
+    /// <summary>What the parameter of the <see cref="Families"/> has to fulfil, such as $k \ge 0$.</summary>
+    public ImmutableArray<Requirement> Requirements { get; init; } = [];
+
+    /// <summary>The methods as readable text, in the order of their use.</summary>
+    public string Description
+    {
+        get => _description ?? Method.Describe();
+        init => _description = value;
+    }
+
     /// <summary>Whether $x$ satisfies the inequality.</summary>
-    public bool Contains(Rational x) => Solution.Contains(x);
+    public bool Contains(Rational x) => Periodic?.Contains(x) ?? Solution.Contains(x);
 
     /// <inheritdoc/>
-    public override string ToString() => Solution.ToString();
+    public override string ToString()
+    {
+        if (Families.IsDefaultOrEmpty)
+        {
+            return Periodic?.ToString() ?? Solution.ToString();
+        }
+
+        string where = string.Concat(Requirements.Select(q => $", {q.Condition}"));
+        var letters = Families.SelectMany(f => f.GetVariables()).Distinct().Order(StringComparer.Ordinal);
+        return $"{{{string.Join(", ", Families)} : {string.Join(", ", letters)} ∈ ℤ{where}}}";
+    }
 }
 
 /// <summary>
@@ -78,7 +130,7 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, string
 /// proven irreducible are approximated (then
 /// <see cref="InequalityResult.IsExact"/> is <c>false</c>).
 /// </summary>
-public static class InequalitySolver
+public static partial class InequalitySolver
 {
     /// <summary>Solves $f \mathrel{R} g$ for the variable.</summary>
     /// <exception cref="NotSupportedException">The inequality contains other variables, a function without interval arithmetic, or infinitely many sign changes.</exception>
@@ -108,9 +160,47 @@ public static class InequalitySolver
 
         ArgumentNullException.ThrowIfNull(inequalities);
         var list = inequalities.ToList();
-        var result = SymbolIsolation.Distinct([.. list.SelectMany(q => new[] { q.Left, q.Right })], [v],
-            (e, x) => SolveSystem(list.Select((q, i) => q with { Left = e[2 * i], Right = e[2 * i + 1] }), x[0].Name, context));
-        return WithDomain(result, variable);
+        InequalityResult Restricted(List<Inequality> all) => WithDomain(SymbolIsolation.Distinct([.. all.SelectMany(q => new[] { q.Left, q.Right })], [v],
+            (e, x) => SolveSystem(all.Select((q, i) => q with { Left = e[2 * i], Right = e[2 * i + 1] }), x[0].Name, context)), variable);
+
+        try
+        {
+            return Restricted(list);
+        }
+        catch (NotSupportedException) when (DomainBounds(v) is { Count: > 0 })
+        {
+            // the domain may be the bound the inequalities lack: solved again with it as part of the system
+            try
+            {
+                return Restricted([.. list, .. DomainBounds(v)]);
+            }
+            catch (NotSupportedException)
+            {
+            }
+
+            throw;
+        }
+    }
+
+    private static List<Inequality> DomainBounds(VariableExpression v)
+    {
+        var bounds = new List<Inequality>();
+        if (!Assumptions.Active || Assumptions.DomainOf(v.Symbol).Range is not { IsAll: false, Intervals: [var range] })
+        {
+            return bounds;
+        }
+
+        if (range.Lower is { } low)
+        {
+            bounds.Add(new Inequality(v, range.LowerClosed ? InequalityKind.GreaterOrEqual : InequalityKind.Greater, low));
+        }
+
+        if (range.Upper is { } high)
+        {
+            bounds.Add(new Inequality(v, range.UpperClosed ? InequalityKind.LessOrEqual : InequalityKind.Less, high));
+        }
+
+        return bounds;
     }
 
     // The variable object knows its domain: restrict the solution set to the real intervals of the known domain.
@@ -128,9 +218,16 @@ public static class InequalitySolver
             return result;
         }
 
-        var restricted = result.Solution.Intersect(d.Range);
+        if (result.Periodic is not null && d.Range.Intervals.Any(i => i.Lower is null || i.Upper is null))
+        {
+            throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {result.Periodic}");
+        }
+
+        var restricted = result.Periodic is { } periodic
+            ? d.Range.Intervals.Aggregate(IntervalSet.Empty, (all, i) => all.Union(periodic.Intersect(i)))
+            : result.Solution.Intersect(d.Range);
         Steps.AddFormula($"Restrict to the domain of {v}", $"L = {restricted.ToLatex()}", "domain check");
-        return result with { Solution = restricted, Steps = result.Steps.Add($"Restricted to the domain {d} of {v}: {restricted}") };
+        return result with { Periodic = null, Solution = restricted, Steps = result.Steps.Add($"Restricted to the domain {d} of {v}: {restricted}") };
     }
 
     /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
@@ -147,7 +244,46 @@ public static class InequalitySolver
             throw new ArgumentException("At least one inequality is required.", nameof(inequalities));
         }
 
-        var run = new Run(variable, context ?? EvaluationContext.Empty);
+        try
+        {
+            return SolveBounded(list, variable, context);
+        }
+        catch (NotSupportedException)
+        {
+            if (SolvePeriodic(list, variable, context) is { } periodic)
+            {
+                return periodic;
+            }
+
+            throw;
+        }
+    }
+
+    // finitely many intervals
+    // period: the one of the inequalities when a window of a periodic problem is solved
+    private static InequalityResult SolveBounded(List<Inequality> list, string variable, EvaluationContext? context, Expression? period = null)
+    {
+        if (list.Any(q => Approximation.In(q.Left) || Approximation.In(q.Right)))
+        {
+            var computed = SolveSystem(list.Select(q => q with { Left = Approximation.Strip(q.Left), Right = Approximation.Strip(q.Right) }), variable, context);
+            if (computed.Periodic is not null)
+            {
+                return computed with { IsExact = false };
+            }
+
+            return computed with
+            {
+                IsExact = false,
+                Solution = IntervalSet.Of(computed.Solution.Intervals.Select(i => i with
+                {
+                    Lower = i.Lower is { } low ? Approximation.Result(low) : null,
+                    Upper = i.Upper is { } high ? Approximation.Result(high) : null,
+                })),
+            };
+        }
+
+        list = [.. list.Select(Unstep).SelectMany(ArcCosinePositive)];
+        var run = new Run(variable, context ?? EvaluationContext.Empty) { Period = period };
         var result = IntervalSet.All;
         // inequalities with other functions come last: their roots are needed only where the others hold
         foreach (int k in Enumerable.Range(0, list.Count).OrderBy(k => run.HasTranscendental(list[k].Left - list[k].Right)))
@@ -159,11 +295,23 @@ public static class InequalitySolver
             }
 
             run.Range = (result.Intervals[0].Lower is { } low ? RealOrder.Value(low) - s_margin : null, result.Intervals[^1].Upper is { } high ? RealOrder.Value(high) + s_margin : null);
+            run.Known = result;
             using (list.Count > 1 ? run.Section($"Inequality {k + 1}: {q}") : null)
             {
                 var f = Mute(() => (q.Left - q.Right).Simplify());
                 run.Add("Move all terms to one side", $"{Mute(() => f.ToLatex())} {LatexSymbol(q.Kind)} 0", "equivalent transformation");
-                var s = run.SolveCore(f, q.Kind);
+                var s = run.SolveCore(Mute(() => AsQuotients(f)), q.Kind);
+                // simplifying may remove a part that is not defined everywhere, as in ln x - ln x
+                foreach (var part in DefinitionOfEquation.Parts(q.Left - q.Right, real: true))
+                {
+                    if (DefinitionOfEquation.Lost(f, part.Node) && part.Node.GetVariables().Contains(run.Variable))
+                    {
+                        var condition = Mute(() => part.Condition.Left.Simplify());
+                        run.Add("Keep where the expression as written is defined", $"{Mute(() => condition.ToLatex())} {LatexSymbol(part.Condition.Kind)} 0", "domain");
+                        s = s.Intersect(run.SolveCore(condition, part.Condition.Kind));
+                    }
+                }
+
                 run.Add("Solution set", $"L = {s.ToLatex()}");
                 result = result.Intersect(s);
             }
@@ -173,7 +321,109 @@ public static class InequalitySolver
             run.Add("Intersect the solution sets of all inequalities", $"L = {result.ToLatex()}", "system of inequalities");
         }
 
-        return new InequalityResult(result, run.Exact, string.Join(", ", run.Methods), [.. run.Lines]);
+        return new InequalityResult(result, run.Exact, run.Methods.Aggregate(InequalityMethod.None, (all, m) => all | m), [.. run.Lines])
+        { Description = string.Join(", ", run.Methods.Select(m => m.Describe())) };
+    }
+
+    // floor, ceil and sign jump and are constant in between, so their roots are whole intervals: compared with a number they
+    // are replaced by the equivalent inequality for their argument
+    private static bool IsPolynomial(Expression e) => e switch
+    {
+        ConstantExpression or VariableExpression => true,
+        AddExpression or SubtractExpression or MultiplyExpression or NegateExpression => e.GetChildren().All(IsPolynomial),
+        PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: false } } } p => IsPolynomial(p.Base),
+        _ => false,
+    };
+
+    private static Inequality Unstep(Inequality q)
+    {
+        var (left, kind, right) = q;
+        if (left is ConstantExpression && right is FunctionExpression)
+        {
+            (left, right) = (right, left);
+            kind = kind switch
+            {
+                InequalityKind.Less => InequalityKind.Greater,
+                InequalityKind.LessOrEqual => InequalityKind.GreaterOrEqual,
+                InequalityKind.Greater => InequalityKind.Less,
+                InequalityKind.GreaterOrEqual => InequalityKind.LessOrEqual,
+                _ => kind,
+            };
+        }
+
+        if (left is not FunctionExpression f || right is not ConstantExpression { Value: var c } || kind == InequalityKind.NotEqual)
+        {
+            return q;
+        }
+
+        Inequality Argument(InequalityKind k, Rational bound) => Unstep(new(f.Argument, k, Expression.Constant(bound)));
+        bool above = kind is InequalityKind.Greater or InequalityKind.GreaterOrEqual;
+        bool strict = kind is InequalityKind.Greater or InequalityKind.Less;
+        // tanh and erf stay strictly between -1 and 1; of a polynomial they are defined everywhere
+        if (f.FunctionName is KnownFunctions.Tanh or KnownFunctions.Erf && Rational.Abs(c) >= Rational.One && IsPolynomial(f.Argument))
+        {
+            var zero = Expression.Constant(Rational.Zero);
+            return new(zero, above == c.IsNegative ? InequalityKind.GreaterOrEqual : InequalityKind.Greater, zero);
+        }
+
+        return f.FunctionName switch
+        {
+            KnownFunctions.Floor when above => Argument(InequalityKind.GreaterOrEqual, strict ? Rational.Floor(c) + 1 : Rational.Ceiling(c)),
+            KnownFunctions.Floor => Argument(InequalityKind.Less, strict ? Rational.Ceiling(c) : Rational.Floor(c) + 1),
+            KnownFunctions.Ceiling when above => Argument(InequalityKind.Greater, strict ? Rational.Floor(c) : Rational.Ceiling(c) - 1),
+            KnownFunctions.Ceiling => Argument(InequalityKind.LessOrEqual, strict ? Rational.Ceiling(c) - 1 : Rational.Floor(c)),
+            // sign takes -1, 0 and 1; a bound outside them holds everywhere or nowhere and is left to the general method
+            KnownFunctions.Sign when above && (strict ? c >= 0 && c < 1 : c > 0 && c <= 1) => Argument(InequalityKind.Greater, 0),
+            KnownFunctions.Sign when above && (strict ? c >= -1 && c < 0 : c > -1 && c <= 0) => Argument(InequalityKind.GreaterOrEqual, 0),
+            KnownFunctions.Sign when !above && (strict ? c > -1 && c <= 0 : c >= -1 && c < 0) => Argument(InequalityKind.Less, 0),
+            KnownFunctions.Sign when !above && (strict ? c > 0 && c <= 1 : c >= 0 && c < 1) => Argument(InequalityKind.LessOrEqual, 0),
+            _ => q,
+        };
+    }
+
+    // arccos u is 0 at u = 1 and positive everywhere else on [-1, 1]: arccos u > 0 is -1 <= u < 1, which needs no search
+    // for roots of the arccosine (there may be none although the argument is not bounded, as for x/(1 + x^2))
+    private static IEnumerable<Inequality> ArcCosinePositive(Inequality q)
+    {
+        if (q is not
+            {
+                Left: FunctionExpression { FunctionName: "arccos" or KnownFunctions.Acos } f,
+                Right: ConstantExpression { Value.IsZero: true },
+                Kind: InequalityKind.Greater or InequalityKind.GreaterOrEqual,
+            }
+            || IsTranscendental(f.Argument))
+        {
+            return [q];
+        }
+
+        return
+        [
+            new(f.Argument, InequalityKind.GreaterOrEqual, C(-Rational.One)),
+            new(f.Argument, q.Kind == InequalityKind.Greater ? InequalityKind.Less : InequalityKind.LessOrEqual, C(Rational.One)),
+        ];
+
+        static bool IsTranscendental(Expression e)
+            => e is FunctionExpression { FunctionName: not (KnownFunctions.Abs or KnownFunctions.Sqrt) } or PowerExpression { Exponent: not ConstantExpression }
+                || e.GetChildren().Any(IsTranscendental);
+    }
+
+    // the roots of coth and csch are found through the quotients that define them: the poles show as denominators
+    private static Expression AsQuotients(Expression e)
+    {
+        var children = e.GetChildren();
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
+        Expression[] replaced = [.. children.Select(AsQuotients)];
+        var one = Expression.Constant(Rational.One);
+        return e switch
+        {
+            FunctionExpression { FunctionName: KnownFunctions.Coth } => one / Expression.Function(KnownFunctions.Tanh, replaced[0]),
+            FunctionExpression { FunctionName: KnownFunctions.Csch } => one / Expression.Function(KnownFunctions.Sinh, replaced[0]),
+            _ => replaced.SequenceEqual(children) ? e : e.WithChildren([.. replaced]),
+        };
     }
 
     internal static string Symbol(InequalityKind kind) => kind switch
@@ -222,7 +472,7 @@ public static class InequalitySolver
         public readonly Expression X = Expression.Variable(variable);
         public readonly EvaluationContext Context = context;
         public readonly List<string> Lines = [];
-        public readonly List<string> Methods = [];
+        public readonly List<InequalityMethod> Methods = [];
         public bool Exact = true;
         private int _depth;
         private readonly Dictionary<Polynomial<Rational>, List<(Expression Formula, Rational Value)>> _rootFormulas = [];
@@ -258,11 +508,11 @@ public static class InequalitySolver
             }
         }
 
-        public void Method(string name)
+        public void Method(InequalityMethod method)
         {
-            if (!Methods.Contains(name))
+            if (!Methods.Contains(method))
             {
-                Methods.Add(name);
+                Methods.Add(method);
             }
         }
 
@@ -303,6 +553,11 @@ public static class InequalitySolver
                 throw new NotSupportedException($"The inequality contains other variables than '{Variable}': {string.Join(", ", others)}.");
             }
 
+            if (SolveLogarithmOfQuotient(f, kind) is { } compared)
+            {
+                return compared;
+            }
+
             if (HasTranscendental(f))
             {
                 return SolveByRoots(f, kind);
@@ -320,6 +575,44 @@ public static class InequalitySolver
             }
 
             return SolveRational(f, kind);
+        }
+
+        /// <summary>
+        /// $a \log_b u + c \mathrel{R} 0$ with constants $a \ne 0$, $c$ and an argument that is not a polynomial: the logarithm
+        /// increases, so this compares $u$ with $b^{-c/a}$ where $u \gt 0$ (reversed for $a \lt 0$). <c>null</c> for other shapes.
+        /// </summary>
+        private IntervalSet? SolveLogarithmOfQuotient(Expression f, InequalityKind kind)
+        {
+            const string t = "\u2063t";
+            if (Find(f, e => e is FunctionExpression { FunctionName: KnownFunctions.Ln or KnownFunctions.Log2 or KnownFunctions.Log10 } l && Has(l.Argument))
+                    is not FunctionExpression log
+                || PolynomialSolver.Coefficients(log.Argument, Variable) is not null)
+            {
+                return null;
+            }
+
+            var replaced = Replace(f, log, Expression.Variable(t));
+            if (Has(replaced) || PolynomialSolver.Coefficients(replaced, t) is not { } coefficients
+                || coefficients.Any(c => c.Key > 1 && !c.Value.IsZero) || !coefficients.TryGetValue(1, out var a)
+                || EquationSolver.SignOfConstant(a) is not { } sign || sign == 0)
+            {
+                return null;
+            }
+
+            var exponent = Mute(() => (-coefficients.GetValueOrDefault(0, C(0)) / a).Simplify());
+            // a base b leaves 1/(1/ln b) here, and e^(ln b) is exactly b
+            if (exponent is DivideExpression { Left: ConstantExpression { Value.IsOne: true }, Right: DivideExpression { Left: ConstantExpression { Value.IsOne: true }, Right: var reciprocal } })
+            {
+                exponent = reciprocal;
+            }
+            Expression? @base = log.FunctionName == KnownFunctions.Log2 ? C(2) : log.FunctionName == KnownFunctions.Log10 ? C(10) : null;
+            var bound = exponent.IsZero ? C(1) : Mute(() => (@base is null ? Expression.Exp(exponent) : Expression.Pow(@base, exponent)).Simplify());
+            var relation = sign < 0 ? Flip(kind) : kind;
+            Method(InequalityMethod.MonotoneSubstitution);
+            Add("The logarithm increases: compare the arguments where the argument is positive",
+                $"{Mute(() => log.Argument.ToLatex())} {LatexSymbol(relation)} {Mute(() => bound.ToLatex())}", "monotonicity");
+            return SolveCore(Mute(() => (log.Argument - bound).Simplify()), relation)
+                .Intersect(SolveCore(log.Argument, InequalityKind.Greater));
         }
 
         private IntervalSet SolveEqual(Expression f) => SolveCore(f, InequalityKind.LessOrEqual).Intersect(SolveCore(f, InequalityKind.GreaterOrEqual));
@@ -384,7 +677,7 @@ public static class InequalitySolver
 
         private IntervalSet SolveAbs(Expression f, InequalityKind kind, FunctionExpression abs)
         {
-            Method("case split on |u|");
+            Method(InequalityMethod.CaseSplit);
             var u = abs.Argument;
             var uTex = Mute(() => u.ToLatex());
             Add("Split into cases by the sign of the argument", $"|{uTex}| = {uTex} \\text{{ for }} {uTex} \\ge 0, \\quad |{uTex}| = -({uTex}) \\text{{ for }} {uTex} < 0", "definition of the absolute value");
@@ -409,7 +702,7 @@ public static class InequalitySolver
 
         private IntervalSet SolveSqrt(Expression f, InequalityKind kind, Expression root, Expression u)
         {
-            Method("squaring");
+            Method(InequalityMethod.Squaring);
             const string s = "\u2063s";
             var fs = Mute(() => Replace(f, root, Expression.Variable(s)));
             var coeffs = PolynomialSolver.Coefficients(fs, s);
@@ -556,13 +849,37 @@ public static class InequalitySolver
         /// <summary>The range to which the other inequalities of the system restrict the variable.</summary>
         public (Rational? Low, Rational? High) Range;
 
+        // where the inequalities solved before hold
+        public IntervalSet Known = IntervalSet.All;
+
+        public Expression? Period { get; init; }
+
+        private bool OutsideKnown(RealRoot? left, RealRoot? right)
+        {
+            if (Known.IsEmpty)
+            {
+                return false;
+            }
+
+            // an end of the known set that is itself a root: between it and the margin of the search no sign is needed
+            if (left is null && right is { Exact: not null } first && Known.Intervals[0].Lower is { } low)
+            {
+                return RealOrder.Compare(first.ToExpression(), low) <= 0;
+            }
+
+            return right is null && left is { Exact: not null } last && Known.Intervals[^1].Upper is { } high
+                && RealOrder.Compare(last.ToExpression(), high) >= 0;
+        }
+
+        private readonly Dictionary<string, ImmutableArray<Expression>> _solutions = new(StringComparer.Ordinal);
+
         public bool HasTranscendental(Expression f)
             => Find(f, e => Has(e) && e is FunctionExpression { FunctionName: not ("abs" or "sqrt") } or PowerExpression { Exponent: not ConstantExpression }) is { } hit && Has(hit);
 
         // Between neighbouring roots, poles and ends of the domain a continuous function keeps its sign, so one test point decides
         private IntervalSet SolveByRoots(Expression f, InequalityKind kind)
         {
-            Method("Sign chart between certified roots");
+            Method(InequalityMethod.CertifiedSignChart);
             var cuts = new List<RealRoot>();
             var zeros = Cuts(f, "Roots");
             foreach (var (g, name) in Borders(f))
@@ -585,7 +902,7 @@ public static class InequalitySolver
                 RealRoot? left = i > 0 ? cuts[i - 1] : null, right = i < cuts.Count ? cuts[i] : null;
                 var low = left?.Upper ?? Range.Low;
                 var high = right?.Lower ?? Range.High;
-                if (low >= high)
+                if (low >= high || OutsideKnown(left, right))
                 {
                     continue;
                 }
@@ -604,7 +921,14 @@ public static class InequalitySolver
                 int sign = 0;
                 if (!zero)
                 {
-                    if (Mute(() => CertifiedRoots.DefinedAt(f, Variable, c)) is not { } defined)
+                    bool outside = false;
+                    var there = Mute(() => AtBranchPoints(f, c.ToExpression(), ref outside));
+                    if (outside)
+                    {
+                        continue;
+                    }
+
+                    if (Mute(() => CertifiedRoots.DefinedAt(there, Variable, c)) is not { } defined)
                     {
                         throw new NotSupportedException($"It is not decided whether '{f}' is defined at {Variable} = {c}.");
                     }
@@ -614,7 +938,7 @@ public static class InequalitySolver
                         continue;
                     }
 
-                    sign = Mute(() => f.Substitute(Variable, c.ToExpression()).Evaluate(40)).Numerator.Sign;
+                    sign = Mute(() => there.Substitute(Variable, c.ToExpression()).Evaluate(40)).Numerator.Sign;
                 }
                 if (Holds(sign))
                 {
@@ -639,7 +963,7 @@ public static class InequalitySolver
                 catch (ArgumentException) { throw new NotSupportedException($"'{g}' is 0 everywhere."); }
                 if (!found.IsComplete)
                 {
-                    throw new NotSupportedException($"The real roots of '{g}' are not all proved (there may be infinitely many); add an inequality that bounds {Variable}.");
+                    throw new NotSupportedException($"The real roots of '{g}' are not all proved (there may be infinitely many); add inequalities that bound {Variable} from below and from above.");
                 }
 
                 var roots = found.Roots.Select(root => root.Exact is null && Formula(g, root) is { } e ? root with { Exact = e } : root).ToImmutableArray();
@@ -655,13 +979,79 @@ public static class InequalitySolver
 
             Expression? Formula(Expression g, RealRoot root)
             {
+                // on a window of a periodic problem many waves per period have no closed form worth the search
+                if (Period is not null && Oscillations(g, Variable, Period, factors: true) > MaxFormulaDegree)
+                {
+                    return null;
+                }
+
                 try
                 {
-                    return Mute(() => new EquationSolver().Solve(g, Variable)).Solutions.FirstOrDefault(s => s is not ConstantExpression && s.GetVariables().IsEmpty
-                        && Rational.Abs(s.Evaluate(40) - root.Value) < new Rational(1, BigInteger.Pow(10, 28)));
+                    // the equation is solved once for all its roots
+                    var key = ExpressionText.Key(g);
+                    if (!_solutions.TryGetValue(key, out var solutions))
+                    {
+                        _solutions[key] = solutions = ImmutableArray<Expression>.Empty;
+                        _solutions[key] = solutions = [.. Mute(() => new EquationSolver().Solve(g, Variable)).Solutions];
+                    }
+
+                    return RealRoot.Match(solutions, root) ?? RealRoot.Match([.. solutions.Select(s => Member(s, root.Value)).OfType<Expression>()], root);
                 }
                 catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return null; }
             }
+        }
+
+        // the member of a family b + pk next to the value
+        private static Expression? Member(Expression family, Rational value)
+        {
+            const string k = FunctionInversion.PeriodParameter;
+            if (!family.GetVariables().Contains(k))
+            {
+                return null;
+            }
+
+            var first = Mute(() => family.Substitute(k, Expression.Constant(Rational.Zero)).Simplify());
+            var second = Mute(() => family.Substitute(k, Expression.Constant(Rational.One)).Simplify());
+            if (!first.GetVariables().IsEmpty || !second.GetVariables().IsEmpty)
+            {
+                return null;
+            }
+
+            var step = RealOrder.Value(second) - RealOrder.Value(first);
+            return step.IsZero ? null
+                : Mute(() => family.Substitute(k, Expression.Constant(Rational.Floor((value - RealOrder.Value(first)) / step + Rational.Half))).Simplify());
+        }
+
+        // W(-1/e) = -1 on both real branches, which interval arithmetic cannot decide at the irrational end of the domain;
+        // W_-1 is not defined where its argument is 0
+        private Expression AtBranchPoints(Expression e, Expression point, ref bool outside)
+        {
+            if (e is FunctionExpression { FunctionName: KnownFunctions.LambertW or KnownFunctions.LambertWm1 } w && Has(w.Argument))
+            {
+                var argument = w.Argument.Substitute(Variable, point).Simplify();
+                if (w.FunctionName == KnownFunctions.LambertWm1 && argument.IsZero)
+                {
+                    outside = true;
+                }
+                else if ((argument + Expression.Constant(Rational.One) / Expression.E).Simplify().IsZero)
+                {
+                    return C(-Rational.One);
+                }
+            }
+
+            var children = e.GetChildren();
+            if (children.Count == 0)
+            {
+                return e;
+            }
+
+            var replaced = new Expression[children.Count];
+            for (int i = 0; i < children.Count; i++)
+            {
+                replaced[i] = AtBranchPoints(children[i], point, ref outside);
+            }
+
+            return replaced.SequenceEqual(children) ? e : e.WithChildren([.. replaced]);
         }
 
         // functions whose roots are the poles and the ends of the domain
@@ -677,12 +1067,30 @@ public static class InequalitySolver
                 case DivideExpression d when Has(d.Right): yield return (d.Right, "Zeros of the denominator"); break;
                 case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: false } } }: break;
                 case PowerExpression p when Has(p.Base): yield return (p.Base, "Ends of the domain"); break;
-                case FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" } l: yield return (l.Argument, "Ends of the domain"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" or KnownFunctions.Log10 or KnownFunctions.Log2 } l: yield return (l.Argument, "Ends of the domain"); break;
                 case FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Sec } c: yield return (Expression.Cos(c.Argument), "Poles"); break;
                 case FunctionExpression { FunctionName: KnownFunctions.Cot or KnownFunctions.Csc } s: yield return (Expression.Sin(s.Argument), "Poles"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Coth or KnownFunctions.Csch or KnownFunctions.Acsch } h: yield return (h.Argument, "Poles"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Acosh or "acosh" or "arccosh" } h: yield return (h.Argument - 1, "Ends of the domain"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Asech } h:
+                    yield return (h.Argument, "Ends of the domain");
+                    yield return (h.Argument - 1, "Ends of the domain");
+                    break;
+                case FunctionExpression { FunctionName: KnownFunctions.Atanh or "atanh" or "arctanh" or KnownFunctions.Acoth or KnownFunctions.Asec or KnownFunctions.Acsc } a:
+                    yield return (a.Argument - 1, "Ends of the domain");
+                    yield return (a.Argument + 1, "Ends of the domain");
+                    break;
                 case FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin or "arccos" or KnownFunctions.Acos } a:
                     yield return (a.Argument - 1, "Ends of the domain");
                     yield return (a.Argument + 1, "Ends of the domain");
+                    break;
+                case FunctionExpression { FunctionName: KnownFunctions.LambertW or KnownFunctions.LambertWm1 } w:
+                    yield return (w.Argument + Expression.Constant(Rational.One) / Expression.E, "Ends of the domain");
+                    if (w.FunctionName == KnownFunctions.LambertWm1)
+                    {
+                        yield return (w.Argument, "Ends of the domain");
+                    }
+
                     break;
             }
             foreach (var child in e.GetChildren())
@@ -722,8 +1130,12 @@ public static class InequalitySolver
             }
             var (p, q) = rf.Value;
             var excluded = conv.Excluded;
-            Method("sign chart");
-            return SignChart(p, q, excluded, kind);
+            Method(InequalityMethod.SignChart);
+            var chart = SignChart(p, q, excluded, kind);
+            // with rounded coefficients the ends are not those of the inequality as written
+            return conv.Approximated ? IntervalSet.Of(chart.Intervals.Select(i => i with { Lower = Rounded(i.Lower), Upper = Rounded(i.Upper) })) : chart;
+
+            Expression? Rounded(Expression? end) => end is null ? null : ConstantExpression.Approximately(RealOrder.Value(end));
         }
 
         private IntervalSet? TryLinearSymbolic(Expression f, InequalityKind kind)
@@ -747,7 +1159,7 @@ public static class InequalitySolver
                 return null;
             }
 
-            Method("linear inequality");
+            Method(InequalityMethod.Linear);
             var root = Mute(() => (-b / a).Simplify());
             var k = aValue.IsNegative ? Flip(kind) : kind;
             Add(aValue.IsNegative ? "Linear inequality a x + b R 0 with a < 0: divide by a and reverse the relation"
@@ -1078,10 +1490,10 @@ public static class InequalitySolver
 
             var mid = (c.Lo + c.Hi) / 2;
             var scale = BigInteger.Pow(10, Context.Digits);
-            c.Value = C(Rational.Round(mid * new Rational(scale)) / new Rational(scale));
+            c.Value = ConstantExpression.Approximately(Rational.Round(mid * new Rational(scale)) / new Rational(scale));
             c.ValueExact = false;
             Exact = false;
-            Method("numerical root isolation");
+            Method(InequalityMethod.NumericalRootIsolation);
             Add($"No solution formula for this root of {Mute(() => source?.ToExpression(X).ToString() ?? s.ToExpression(X).ToString())}: isolate it with Sturm's theorem and bisection",
                 $"{Mute(() => X.ToLatex())} \\approx {Mute(() => c.Value.ToLatex())}", "Sturm's theorem", approximate: true);
         }

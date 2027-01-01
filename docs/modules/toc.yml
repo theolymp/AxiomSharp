@@ -52,6 +52,18 @@
   href: optics.md
 - name: Colour
   href: color.md
+- name: Finance
+  href: finance.md
+- name: Astronomy
+  href: astronomy.md
+- name: Earth
+  href: earth.md
+- name: Biology
+  href: biology.md
+- name: Languages
+  href: languages.md
+- name: Dynamical systems
+  href: dynamics.md
 - name: Streaming
   href: streaming.md
 - name: Realtime

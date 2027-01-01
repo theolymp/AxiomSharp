@@ -393,6 +393,11 @@ public static class ExpressionOptimizer
     /// </summary>
     public static Expression FactorCommonTerms(Expression expression)
     {
+        if (Approximation.In(expression))
+        {
+            return Approximation.Through(expression, FactorCommonTerms);
+        }
+
         return expression switch
         {
             AddExpression add => FactorFromAddition(add),

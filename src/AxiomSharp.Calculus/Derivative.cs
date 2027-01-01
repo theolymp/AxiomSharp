@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 namespace AxiomSharp.Calculus;
 
 /// <summary>
@@ -537,7 +538,8 @@ public static class DifferentialCalculus
         var r = Limits.Limit(numerator / denominator, variable, a);
         if (r.IsFinite)
         {
-            return r.Value is { } value ? Expression.Constant(value) : r.Symbolic!;
+            // Value is rounded when the limit is a term such as e or sqrt(2): the term is the exact answer
+            return r.ToExpression();
         }
 
         return (Differentiate(numerator, variable) / Differentiate(denominator, variable)).Tidy();
@@ -657,5 +659,5 @@ public record IntegralExpression(Expression Integrand, VariableExpression Integr
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider)
-        => $"∫{Integrand}d{IntegrationVariable}";
+        => $"∫{ExpressionText.Factor(Integrand)}d{IntegrationVariable}";
 }

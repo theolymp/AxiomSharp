@@ -153,7 +153,7 @@ public static partial class ExactTests
         Row(0, 0, rowSums[0], 1, 0);
         var p = new Rational(extreme, all);
         Steps.Add($"Fisher's exact test over {tables} tables with these margins: p = {p}");
-        return Result("Fisher's exact test", new Rational(observed, all), p, alpha, "rows and columns are dependent");
+        return Result(StatisticalTest.FisherExact, new Rational(observed, all), p, alpha, "rows and columns are dependent");
     }
 
     /// <summary>
@@ -185,7 +185,9 @@ public static partial class ExactTests
         var p = Tail(counts[a.Length], observed, a.Length * (a.Length + b.Length + 1), alternative);
         var u = new Rational(observed - a.Length * (a.Length + 1), 2);
         Steps.Add($"Exact rank-sum distribution of the pooled mid-ranks: U = {u}, p = {p}");
-        return Result("Mann-Whitney test (exact)", u, p, alpha, "the two samples differ in location");
+        return Result(StatisticalTest.MannWhitneyU, u, p, alpha, "the two samples differ in location")
+            with
+        { Description = "Mann-Whitney test (exact)" };
     }
 
     /// <summary>
@@ -226,14 +228,16 @@ public static partial class ExactTests
         var p = Tail(counts, observed, ranks.Sum() / 2, alternative);
         var w = new Rational(observed, 2);
         Steps.Add($"Exact distribution over the 2^{differences.Length} sign patterns: W+ = {w}, p = {p}");
-        return Result("Wilcoxon signed-rank test (exact)", w, p, alpha, "the median differs from the hypothesised value");
+        return Result(StatisticalTest.WilcoxonSignedRank, w, p, alpha, "the median differs from the hypothesised value")
+            with
+        { Description = "Wilcoxon signed-rank test (exact)" };
     }
 
-    private static StatisticalTests.TestResult Result(string name, Rational statistic, Rational p, Rational alpha, string claim)
+    private static StatisticalTests.TestResult Result(StatisticalTest test, Rational statistic, Rational p, Rational alpha, string claim)
     {
         var level = alpha == default ? new Rational(5, 100) : alpha;
         bool reject = p < level;
-        return new StatisticalTests.TestResult(statistic, p, reject, name,
+        return new StatisticalTests.TestResult(statistic, p, reject, test,
             reject ? $"Reject null hypothesis: {claim}" : $"Fail to reject null hypothesis: no evidence that {claim}");
     }
 

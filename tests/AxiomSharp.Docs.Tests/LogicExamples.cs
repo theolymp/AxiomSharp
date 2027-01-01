@@ -324,6 +324,22 @@ public class LogicExamples
     }
 
     [Fact]
+    public void VariableObjects()
+    {
+        #region VariableObjects
+        var (a, b) = BooleanExpression.Variables("a", "b");
+
+        bool holds = (a >> b).Evaluate(a.Is(true), b.Is(false));          // false
+        var sum = Logic.QuineMcCluskey.Minimize([a, b], [2, 3], []);      // a: the first variable is the high bit
+        var map = KarnaughMap.From([b, a], [2, 3]);                       // b
+        #endregion
+
+        Assert.False(holds);
+        Assert.Equal(a, sum.Expression);
+        Assert.Equal(b, map.MinimalDnf);
+    }
+
+    [Fact]
     public void KarnaughMaps()
     {
         #region KarnaughMaps

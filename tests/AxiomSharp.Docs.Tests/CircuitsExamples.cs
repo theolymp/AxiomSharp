@@ -2,6 +2,8 @@ using AxiomSharp.Circuits;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Logic;
+using AxiomSharp.Units.Quantities;
+using static AxiomSharp.Circuits.CircuitNode;
 
 namespace AxiomSharp.Docs.Tests;
 
@@ -12,18 +14,24 @@ public class CircuitsExamples
     public void OperatingPoint()
     {
         #region OperatingPoint
-        Circuit divider =
-        [
-            new VoltageSource("U", "in", "0", 12),
-            new Resistor("R1", "in", "out", 1000),
-            new Resistor("R2", "out", "0", 2000),
-        ];
+        Circuit.Nodes(out var vin, out var vout);
+        var u = Part.VoltageSource(12);
+        var r1 = Part.Resistor(1000);
+        var r2 = Part.Resistor(2000);
+        Circuit divider = [vin & u & Ground, vin & r1 & vout & r2 & Ground];
 
         var dc = divider.SolveDc();
-        var v = dc.Voltage("out");      // 8
-        var i = dc.Current("R1");       // 1/250, from "in" to "out"
-        var p = dc.Power("U");          // -6/125: the source delivers
+        var v = dc.Voltage(vout);       // 8
+        var i = dc.Current(r1);         // 1/250, from vin to vout
+        var p = dc.Power(u);            // -6/125: the source delivers
         #endregion
+
+        #region Plug
+        var c = Part.Capacitor(1);
+        Circuit filtered = [vin.Plug(u, Ground), vin.Plug(r1, vout, r2 | c, Ground)];
+        #endregion
+
+        Assert.Equal(Circuit.Create([vin & u & Ground, vin & r1 & vout & (r2 | c) & Ground]), filtered);
 
         Assert.Equal("8", v.ToString());
         Assert.Equal(Expression.Constant(new Rational(1, 250)), i);
@@ -31,17 +39,70 @@ public class CircuitsExamples
     }
 
     [Fact]
+    public void Strings()
+    {
+        #region Strings
+        Circuit divider =
+        [
+            new VoltageSource("U", "in", "0", 12),
+            new Resistor("R1", "in", "out", 1000),
+            new Resistor("R2", "out", "0", 2000),
+        ];
+        var v = divider.SolveDc().Voltage("out");       // 8
+        #endregion
+
+        Assert.Equal("8", v.ToString());
+    }
+
+    [Fact]
+    public void Blocks()
+    {
+        #region Blocks
+        Circuit.Nodes(out var input, out var mid, out var output);
+        var op = Part.IdealOpAmp();
+        var r1 = Part.Resistor(1);
+        Circuit stage =
+        [
+            input & r1 & mid & Part.Resistor(1) & op.Plus & Part.Capacitor(new Rational(1, 2)) & Ground,
+            mid & Part.Capacitor(2) & output,
+            op.Minus & op.Out & output,
+        ];
+
+        Circuit.Nodes(out var vin, out var vout);
+        var u = Part.VoltageSource(1);
+        var s1 = Part.Block(stage, input, output);
+        var s2 = Part.Block(stage, input, output);
+        Circuit filter = [vin & u & Ground, vin & s1 & s2 & vout];
+
+        var h = filter.TransferFunction(u, vout);       // 1/(s^2 + s + 1)^2
+        var first = filter.TransferFunction(u, s1.B);   // 1/(s^2 + s + 1)
+        var inner = filter.TransferFunction(u, s2[mid]);
+        var across = filter.SolveDc().Voltage(s2[r1]);  // 0: no current flows at DC
+        #endregion
+
+        Assert.Equal<Rational>([1, 2, 3, 2, 1], h.Denominator.Coefficients);
+        Assert.Equal<Rational>([1, 1, 1], first.Denominator.Coefficients);
+        Assert.NotEqual(h, inner);
+        Assert.Equal("0", across.ToString());
+        Assert.IsType<Resistor>(filter[s2[r1]]);
+    }
+
+    [Fact]
     public void Letters()
     {
         #region Letters
-        Expression u = Expression.Variable("U"), r = Expression.Variable("R"), c = Expression.Variable("C");
-        Circuit lowPass = [new VoltageSource("U", "in", "0", u), new Resistor("R", "in", "out", r)];
-        lowPass += new Capacitor("C", "out", "0", c);
+        var u = Var.New();
+        var r = Var.New();
+        var c = Var.New();
+        Circuit.Nodes(out var vin, out var vout);
+        var supply = Part.VoltageSource(u);
+        Circuit lowPass = [vin & supply & Ground, vin & Part.Resistor(r) & vout];
+        lowPass += vout & Part.Capacitor(c) & Ground;
 
-        var h = lowPass.ParametricTransferFunction("U", "out");   // 1/(s C R + 1)
-        var z = lowPass.InputImpedance("U");                      // (s C R + 1)/(s C)
-        var stability = lowPass.StabilityConditions();            // for the natural mode s = -1/(R C)
-        var conditions = lowPass.SolveLaplace().Conditions;       // R != 0 and the determinant != 0
+        var h = lowPass.ParametricTransferFunction(supply, vout);   // 1/(s C R + 1)
+        var z = lowPass.InputImpedance(supply);                     // (s C R + 1)/(s C)
+        var stability = lowPass.StabilityConditions();              // for the natural mode s = -1/(R C)
+        var conditions = lowPass.SolveLaplace().Conditions;         // R != 0 and the determinant != 0
         #endregion
 
         var s = Circuit.S;
@@ -55,15 +116,22 @@ public class CircuitsExamples
     public void Numbers()
     {
         #region Numbers
+        Circuit.Nodes(out var vin, out var mid, out var output);
+        var u = Part.VoltageSource(1);
+        var ra = Part.Resistor(1);
+        var rb = Part.Resistor(1);
+        var c1 = Part.Capacitor(2);
+        var c2 = Part.Capacitor(new Rational(1, 2));
+        var op = Part.IdealOpAmp();
         Circuit sallenKey =
         [
-            new VoltageSource("U", "in", "0", 1),
-            new Resistor("R1", "in", "a", 1), new Resistor("R2", "a", "b", 1),
-            new Capacitor("C1", "a", "out", 2), new Capacitor("C2", "b", "0", new Rational(1, 2)),
-            new IdealOpAmp("A", "b", "out", "out"),
+            vin & u & Ground,
+            vin & ra & mid & rb & op.Plus & c2 & Ground,
+            mid & c1 & output,
+            op.Minus & op.Out & output,
         ];
 
-        var g = sallenKey.TransferFunction("U", "out");           // 1/(s^2 + s + 1)
+        var g = sallenKey.TransferFunction(u, output);            // 1/(s^2 + s + 1)
         var dcGain = g.Evaluate(0);                               // 1
         #endregion
 
@@ -72,21 +140,56 @@ public class CircuitsExamples
     }
 
     [Fact]
+    public void Mains()
+    {
+        #region Mains
+        Circuit.Nodes(out var vin, out var vout);
+        var u = Part.VoltageSource(230.Volts());
+        var r = Part.Resistor(1.Kiloohms());
+        var c = Part.Capacitor(10.Microfarads());
+        Circuit low = [vin & u & Ground, vin & r & vout & c & Ground];
+
+        var ac = low.SolveAc(50.Hertz(), AmplitudeScale.Rms);
+        var v = ac.Voltage(c);              // 230 / (1 + j pi)
+        #endregion
+
+        Assert.Equal((100 * Expression.Pi).Simplify(), ac.AngularFrequency);
+        // |v|^2 = 230^2 / (1 + pi^2)
+        var square = ((v.Real * v.Real) + (v.Imaginary * v.Imaginary)).Evaluate().ToDouble();
+        Assert.Equal(52900 / (1 + (Math.PI * Math.PI)), square, 1e-8);
+    }
+
+    [Fact]
+    public void SiValues()
+    {
+        #region SiValues
+        Si<AngularFrequency> mains = 50.Hertz();    // 100 pi rad/s
+        Si<Angle> shift = 45.Degrees();             // pi / 4
+        Si<Capacitance> c = 2.5.Nanofarads();       // 1/400000000 F
+        Si<Capacitance> plain = 3;                  // 3 F
+        #endregion
+
+        Assert.Equal((100 * Expression.Pi).Simplify(), mains.Value);
+        Assert.Equal((Expression.Pi / 4).Simplify(), shift.Value);
+        Assert.Equal(Expression.Constant(new Rational(1, 400_000_000)), c.Value);
+        Assert.Equal(Expression.Constant(new Rational(3)), plain.Value);
+    }
+
+    [Fact]
     public void AcPower()
     {
         #region AcPower
-        Circuit coil =
-        [
-            new VoltageSource("U", "in", "0", 10),
-            new Resistor("R", "in", "a", 3),
-            new Inductor("L", "a", "0", 4),
-        ];
+        Circuit.Nodes(out var vin, out var a);
+        var u = Part.VoltageSource(10);
+        var r = Part.Resistor(3);
+        var l = Part.Inductor(4);
+        Circuit coil = [vin & u & Ground, vin & r & a & l & Ground];
 
         var ac = coil.SolveAc(1, AmplitudeScale.Peak);
-        var z = ac.InputImpedance("U");     // 3 + 4i
-        var i = ac.Current("R");            // 6/5 - 8i/5
-        var p = ac.ActivePower("R");        // 6
-        var q = ac.ReactivePower("L");      // 8
+        var z = ac.InputImpedance(u);       // 3 + 4i
+        var i = ac.Current(r);              // 6/5 - 8i/5
+        var p = ac.ActivePower(r);          // 6
+        var q = ac.ReactivePower(l);        // 8
         #endregion
 
         Assert.Equal("3", z.Real.ToString());
@@ -101,18 +204,17 @@ public class CircuitsExamples
     public void Transient()
     {
         #region Transient
-        Circuit sharing =
-        [
-            new Capacitor("C1", "a", "0", 1) { InitialVoltage = 3 },
-            new Capacitor("C2", "a", "0", 2),
-            new Resistor("R", "a", "0", 1),
-        ];
+        Circuit.Nodes(out var a);
+        var c1 = Part.Capacitor(1, initialVoltage: 3);
+        var c2 = Part.Capacitor(2);
+        var r = Part.Resistor(1);
+        Circuit sharing = [a & (c1 | c2 | r) & Ground];
 
-        var t = Expression.Variable("t");
+        var t = Var.New();
         var response = sharing.SolveTransient(t);
-        var v0 = response.InitialVoltage("a");          // 1: the charge 3 is now on 3 F
-        var moved = response.CurrentImpulses("C2");     // 2 coulomb as an impulse
-        var v = response.Voltage("a");                  // exp(-t/3)
+        var v0 = response.InitialVoltage(a);            // 1: the charge 3 is now on 3 F
+        var moved = response.CurrentImpulses(c2);       // 2 coulomb as an impulse
+        var v = response.Voltage(a);                    // exp(-t/3)
         #endregion
 
         Assert.Equal("1", v0.ToString());
@@ -125,21 +227,17 @@ public class CircuitsExamples
     public void Equivalents()
     {
         #region Equivalents
+        Circuit.Nodes(out var vin, out var vout);
         Circuit divider =
         [
-            new VoltageSource("U", "in", "0", 12),
-            new Resistor("R1", "in", "out", 1000),
-            new Resistor("R2", "out", "0", 2000),
+            vin & Part.VoltageSource(12) & Ground,
+            vin & Part.Resistor(1000) & vout & Part.Resistor(2000) & Ground,
         ];
-        var thevenin = divider.TheveninDc("out", "0");    // 8 V behind 2000/3 ohm
+        var thevenin = divider.TheveninDc(vout, Ground);  // 8 V behind 2000/3 ohm
 
-        Circuit tee =
-        [
-            new Resistor("R1", "a", "m", 1),
-            new Resistor("R2", "b", "m", 2),
-            new Resistor("R3", "m", "0", 3),
-        ];
-        var two = tee.TwoPort(("a", "0"), ("b", "0"));
+        Circuit.Nodes(out var a, out var b, out var m);
+        Circuit tee = [a & Part.Resistor(1) & m & Part.Resistor(2) & b, m & Part.Resistor(3) & Ground];
+        var two = tee.TwoPort((a, Ground), (b, Ground));
         var z = two.Z();                                  // [[4, 3], [3, 5]]
         var chain = two.Cascade(two).Abcd();
         #endregion
@@ -156,18 +254,54 @@ public class CircuitsExamples
     public void Simulation()
     {
         #region Simulation
-        var t = Expression.Variable("t");
-        GateNetwork ring = [new Gate("a", "NOT c", t), new Gate("b", "NOT a", t), new Gate("c", "NOT b", t)];
-        var run = ring.Simulate();                       // run.Period == 6 t
+        GateNetwork.Nets(out var a, out var b, out var s, out var na, out var nb, out var ns, out var y);
+        GateNetwork mux =
+        [
+            new Gate(ns, !s, 1.Nanoseconds()), new Gate(na, a & ns, 2.Nanoseconds()),
+            new Gate(nb, b & s, 2.Nanoseconds()), new Gate(y, na | nb, 2.Nanoseconds()),
+        ];
+        var run = mux.Simulate((s, Waveform.Pulse(10.Nanoseconds(), 4.Nanoseconds())),
+            (a, Waveform.Constant(true)), (b, Waveform.Constant(false)));
+        bool level = run[y].At(20.Nanoseconds());          // true: s is low again, y follows a
+        var diagram = run.ToSvg(s, y);
 
-        GateNetwork latch = [new Gate("q", "NOT (r OR p)", 1), new Gate("p", "NOT (s OR q)", 1)];
-        var set = latch.Simulate(("s", Waveform.Pulse(10, 4)), ("r", Waveform.Constant(false)));
-        bool q = set["q"].At(100);                       // true: the latch keeps the pulse
+        var t = Expression.Variable("t");                  // a delay as a letter
+        GateNetwork.Nets(out var p, out var q, out var r);
+        GateNetwork ring = [new Gate(p, !r, t), new Gate(q, !p, t), new Gate(r, !q, t)];
+        var oscillation = ring.Simulate();                 // oscillation.Period == 6 t
         #endregion
 
-        Assert.Equal("0", (run.Period! - (6 * t)).Simplify().ToString());
-        Assert.True(q);
-        Assert.True(set.IsSettled);
+        Assert.True(level);
+        Assert.True(run.IsSettled);
+        Assert.Contains(">y</text>", diagram);
+        Assert.Equal("0", (oscillation.Period! - (6 * t)).Simplify().ToString());
+    }
+
+    [Fact]
+    public void Latch()
+    {
+        #region Latch
+        GateNetwork.Nets(out var set, out var reset, out var q, out var p);
+        GateNetwork latch = [new Gate(q, !(reset | p), 1), new Gate(p, !(set | q), 1)];
+        var run = latch.Simulate((set, Waveform.Pulse(10, 4)), (reset, Waveform.Constant(false)));
+        bool kept = run[q].At(100);                      // true: the latch keeps the pulse
+        #endregion
+
+        Assert.True(kept);
+        Assert.True(run.IsSettled);
+    }
+
+    [Fact]
+    public void GateNames()
+    {
+        #region GateNames
+        // nets from a file or from user input: their names instead of net objects
+        GateNetwork read = [new Gate("n", "NOT s", 1), new Gate("y", "a AND n", 2)];
+        var run = read.Simulate(("s", Waveform.Constant(false)), ("a", Waveform.Constant(true)));
+        bool level = run["y"].At(10);
+        #endregion
+
+        Assert.True(level);
     }
 
     [Fact]
@@ -188,18 +322,20 @@ public class CircuitsExamples
     public void Paths()
     {
         #region Paths
+        GateNetwork.Nets(out var a, out var s, out var slow, out var m, out var late, out var y);
         GateNetwork net =
         [
-            new Gate("slow", "a", 6), new Gate("m", "slow AND s OR a AND NOT s", 1),
-            new Gate("late", "m", 6), new Gate("y", "m AND s OR late AND NOT s", 1),
+            new Gate(slow, a, 6.Nanoseconds()), new Gate(m, slow & s | a & !s, 1.Nanoseconds()),
+            new Gate(late, m, 6.Nanoseconds()), new Gate(y, m & s | late & !s, 1.Nanoseconds()),
         ];
-        var structure = net.AnalyzeTiming(required: 15);   // Delay 14, Slack("a") 1
-        var real = net.TrueDelay();                        // 8: the two long ways need different values of s
+        var structure = net.AnalyzeTiming(required: 15.Nanoseconds());
+        var slack = structure.Slack(a).ToDuration();       // 1 ns, exact
+        var real = net.TrueDelay();                        // 8 ns: the two long ways need different values of s
         #endregion
 
-        Assert.Equal("14", structure.Delay.ToString());
-        Assert.Equal("1", structure.Slack("a").ToString());
-        Assert.Equal("8", real.Delay.ToString());
+        Assert.Equal(14.Nanoseconds().AsBaseUnit(), structure.Delay.ToDuration().AsBaseUnit().ToDouble(), 1e-18);
+        Assert.Equal(new Rational(1, 1_000_000_000), slack.AsBaseUnit());
+        Assert.Equal((Expression)new Rational(8, 1_000_000_000), real.Delay);
         Assert.True(real.HasFalsePath);
     }
 
@@ -207,13 +343,15 @@ public class CircuitsExamples
     public void Clock()
     {
         #region Clock
-        GateNetwork logic = [new Gate("d", "NOT q", new DelayRange(2, 4))];
-        var register = new Register("r", "d", "q") { Setup = 1, Hold = 1, ClockToOutput = 2 };
-        var clock = logic.AnalyzeClock(register);         // period >= 2 + 4 + 1 = 7, frequency 1/7
+        GateNetwork.Nets(out var q, out var d);
+        GateNetwork logic = [new Gate(d, !q, new DelayRange(2.Nanoseconds(), 4.Nanoseconds()))];
+        var register = new Register("r", d, q) { ClockToOutput = 2.Nanoseconds() }
+            .WithTiming(setup: 1.Nanoseconds(), hold: 1.Nanoseconds());
+        var clock = logic.AnalyzeClock(register);          // period >= 2 + 4 + 1 = 7 ns
         #endregion
 
-        Assert.Equal("7", clock.MinimumPeriod.ToString());
-        Assert.Equal("1/7", clock.MaximumFrequency!.ToString());
+        Assert.Equal(new Rational(7, 1_000_000_000), clock.MinimumPeriod.ToDuration().AsBaseUnit());
+        Assert.Equal("1000000000/7", clock.MaximumFrequency!.ToString());
         Assert.Empty(clock.HoldViolations);
     }
 
@@ -222,19 +360,26 @@ public class CircuitsExamples
     {
         #region Threshold
         var (u, r, c, t) = (Expression.Variable("U"), Expression.Variable("R"), Expression.Variable("C"), Expression.Variable("t"));
-        Circuit lowPass = [new VoltageSource("U", "in", "0", u), new Resistor("R", "in", "out", r), new Capacitor("C", "out", "0", c)];
-        var half = lowPass.SolveTransient(t).TimeToReach("out", u / 2);   // R C ln 2
+        Circuit.Nodes(out var vin, out var vout);
+        Circuit lowPass = [vin & Part.VoltageSource(u) & Ground, vin & Part.Resistor(r) & vout & Part.Capacitor(c) & Ground];
+        var half = lowPass.SolveTransient(t).TimeToReach(vout, u / 2);    // R C ln 2
 
-        RcTree wire = [new("a", "in", r, c), new("b", "a", r, c)];
-        var elmore = wire.ElmoreDelay("b");                              // 3 R C, an estimate
+        Circuit.Nodes(out var source, out var a, out var b);
+        RcTree wire = [new(a, source, r, c), new(b, a, r, c)];
+        var elmore = wire.ElmoreDelay(b);                                // 3 R C, an estimate
 
-        RcTree numbers = [new("a", "in", 1, 1), new("b", "a", 1, 1)];
-        var exact = numbers.HalfTime("b", digits: 10);                   // about 2.22, below the estimate 3
+        RcTree board =
+        [
+            new(a, source, 1.Kiloohms(), 2.Picofarads()), new(b, a, 1.Kiloohms(), 2.Picofarads()),
+        ];
+        var estimate = board.ElmoreDelay(b);                             // 6 ns, exact
+        var exact = board.HalfTime(b, digits: 10);                       // seconds, about 4.45 ns
         #endregion
 
         Assert.Equal("0", (half.Time - (r * c * Expression.Log(2))).Simplify().ToString());
         Assert.Equal("0", (elmore - (3 * r * c)).Simplify().ToString());
-        Assert.InRange(exact.ToDouble(), 2.224, 2.226);
+        Assert.Equal((Expression)new Rational(6, 1_000_000_000), estimate);
+        Assert.InRange(exact.ToDouble(), 4.448e-9, 4.452e-9);
     }
 
     [Fact]
@@ -257,14 +402,20 @@ public class CircuitsExamples
     public void HardwareDescription()
     {
         #region Hdl
-        GateNetwork mux = [new Gate("n", "NOT s", 1), new Gate("u", "a AND s", 2), new Gate("v", "b AND n", 2), new Gate("y", "u OR v", 1)];
+        GateNetwork.Nets(out var a, out var b, out var s, out var n, out var u, out var v, out var y);
+        GateNetwork mux =
+        [
+            new Gate(n, !s, 1.Nanoseconds()), new Gate(u, a & s, 2.Nanoseconds()),
+            new Gate(v, b & n, 2.Nanoseconds()), new Gate(y, u | v, 1.Nanoseconds()),
+        ];
         var options = new HdlOptions { ModuleName = "mux", Delays = true };       // omit Delays for synthesis
 
         var design = mux.ToVerilog(options);                                      // assign #2 u = a & s; ...
         var bench = mux.ToTestBench(HdlLanguage.Verilog, options,                 // expected values from Simulate
-            ("a", Waveform.Constant(true)), ("b", Waveform.Constant(true)), ("s", Waveform.Toggle(true, 10, 20)));
+            (a, Waveform.Constant(true)), (b, Waveform.Constant(true)),
+            (s, Waveform.Toggle(true, 10.Nanoseconds(), 20.Nanoseconds())));
 
-        BooleanExpression f = "a AND NOT b";
+        BooleanExpression f = a & !b;
         var vhdl = f.ToVhdl("y");                                                 // y <= a and (not b);
         #endregion
 
@@ -277,11 +428,12 @@ public class CircuitsExamples
     public void HardwareRegisters()
     {
         #region HdlRegisters
-        GateNetwork next = [new Gate("d0", "q0 XOR en", 1), new Gate("d1", "q1 XOR (q0 AND en)", 2)];
+        GateNetwork.Nets(out var en, out var q0, out var q1, out var d0, out var d1);
+        GateNetwork next = [new Gate(d0, q0 ^ en, 1), new Gate(d1, q1 ^ (q0 & en), 2)];
         var options = new HdlOptions
         {
             ModuleName = "counter",
-            Registers = [new Register("r0", "d0", "q0"), new Register("r1", "d1", "q1")],
+            Registers = [new Register("r0", d0, q0), new Register("r1", d1, q1)],
             Outputs = ["q0", "q1"],
             Reset = "rst",
         };
@@ -295,18 +447,17 @@ public class CircuitsExamples
     public void Spice()
     {
         #region Spice
-        Circuit lowPass =
-        [
-            new VoltageSource("V1", "in", "0", 5),
-            new Resistor("R1", "in", "out", 1500),
-            new Capacitor("C1", "out", "0", new Rational(1, 1000000)),
-        ];
-        var netlist = lowPass.ToSpice(new() { Analyses = [".ac dec 10 1 100k", ".print ac v(out)"] }).Code;
+        Circuit.Nodes(out var vin, out var vout);
+        var v1 = Part.VoltageSource(5);
+        var r1 = Part.Resistor(1500);
+        var c1 = Part.Capacitor(new Rational(1, 1000000));
+        Circuit lowPass = [vin & v1 & Ground, vin & r1 & vout & c1 & Ground];
+        var netlist = lowPass.ToSpice(new() { Analyses = [".ac dec 10 1 100k", ".print ac v(vout)"] }).Code;
 
-        var model = lowPass.TransferFunction("V1", "out").ToVerilogA("lowpass");
+        var model = lowPass.TransferFunction(v1, vout).ToVerilogA("lowpass");
         #endregion
 
-        Assert.Contains("R1 in out 1500\nC1 out 0 0.000001\n", netlist);
+        Assert.Contains("r1 vin vout 1500\nc1 vout 0 0.000001\n", netlist);
         Assert.Contains("laplace_nd(V(in), '{2000.0}, '{2000.0, 3.0})", model);
     }
 }

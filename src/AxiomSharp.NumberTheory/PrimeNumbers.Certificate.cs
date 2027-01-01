@@ -54,7 +54,7 @@ public sealed record PocklingtonFactor(BigInteger Prime, int Exponent, BigIntege
 /// <param name="Factors">
 /// The prime powers of the factored part $F$ of $N - 1$ (of $N + 1$ for Morrison); empty for the Miller–Rabin method.
 /// </param>
-public sealed record PrimalityCertificate(BigInteger N, PrimalityProofMethod Method, IReadOnlyList<PocklingtonFactor> Factors)
+public sealed partial record PrimalityCertificate(BigInteger N, PrimalityProofMethod Method, IReadOnlyList<PocklingtonFactor> Factors)
 {
     /// <summary>The Lucas parameters of a <see cref="PrimalityProofMethod.Morrison"/> proof; <c>null</c> for the other methods.</summary>
     public LucasParameters? Lucas { get; init; }

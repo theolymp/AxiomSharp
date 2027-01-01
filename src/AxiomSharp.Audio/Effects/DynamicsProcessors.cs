@@ -65,6 +65,13 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>, IGainReduction
     private double _current;
     private double _reduction;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public DynamicsProcessor(SamplingRate sampleRate, DynamicsCurve curve, DurationValue attack, DurationValue release, int channels = 1,
+        bool linked = true)
+        : this(sampleRate.Hertz, curve, attack.Seconds, release.Seconds, channels, linked)
+    {
+    }
+
     /// <summary>A processor with attack and release times in seconds.</summary>
     public DynamicsProcessor(Rational sampleRate, DynamicsCurve curve, Rational attack, Rational release, int channels = 1, bool linked = true)
         : base(sampleRate, CheckChannels(channels), channels)
@@ -184,6 +191,12 @@ public sealed class LookAheadLimiter<T> : AudioEffect<T>, IGainReduction
     private long _time;
     private double _held = 1;
     private double _sum;
+
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public LookAheadLimiter(SamplingRate sampleRate, Rational ceilingDb, DurationValue lookAhead, DurationValue release, int channels = 1)
+        : this(sampleRate.Hertz, ceilingDb, lookAhead.Seconds, release.Seconds, channels)
+    {
+    }
 
     /// <summary>A limiter with the ceiling in dB relative to full scale and times in seconds.</summary>
     public LookAheadLimiter(Rational sampleRate, Rational ceilingDb, Rational lookAhead, Rational release, int channels = 1)

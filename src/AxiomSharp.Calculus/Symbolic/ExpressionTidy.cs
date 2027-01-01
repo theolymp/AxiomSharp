@@ -30,7 +30,7 @@ public static class ExpressionTidy
     private static Expression Canonical(Expression e)
     {
         var vars = e.GetVariables();
-        if (vars.Count > 1 || e is ConstantExpression or VariableExpression)
+        if (vars.Count > 1 || e is ConstantExpression or VariableExpression || Symbol.HasHomonyms && e.GetSymbols().Count > 1)
         {
             return e;
         }

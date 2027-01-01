@@ -14,17 +14,17 @@ public class SimplifyTests
     private static readonly Expression Y = Expression.Variable("y");
 
     [Theory]
-    [InlineData("x + x", "(2 * x)")]
+    [InlineData("x + x", "2 * x")]
     [InlineData("x - x", "0")]
-    [InlineData("3x - x", "(2 * x)")]
-    [InlineData("x * x", "(x^2)")]
-    [InlineData("2x * 3x", "(6 * (x^2))")]
-    [InlineData("x * x^2", "(x^3)")]
-    [InlineData("x + y + x", "((2 * x) + y)")]
-    [InlineData("x*y + y*x", "(2 * (x * y))")]
+    [InlineData("3x - x", "2 * x")]
+    [InlineData("x * x", "x^2")]
+    [InlineData("2x * 3x", "6 * x^2")]
+    [InlineData("x * x^2", "x^3")]
+    [InlineData("x + y + x", "2 * x + y")]
+    [InlineData("x*y + y*x", "2 * x * y")]
     [InlineData("2x/2", "x")]
-    [InlineData("(2x)^2", "(4 * (x^2))")]
-    [InlineData("x + 1 + 2", "(x + 3)")]
+    [InlineData("(2x)^2", "4 * x^2")]
+    [InlineData("x + 1 + 2", "x + 3")]
     public void Simplify_CollectsLikeTermsAndFactors(string input, string expected)
     {
         Expression e = input switch
@@ -72,10 +72,10 @@ public class SimplifyTests
     [Fact]
     public void ToString_PrintsTheExpression_NotTheRecordMembers()
     {
-        Assert.Equal("(x + 1)", (X + 1).ToString());
-        Assert.Equal("(x^2)", Expression.Pow(X, 2).ToString());
+        Assert.Equal("x + 1", (X + 1).ToString());
+        Assert.Equal("x^2", Expression.Pow(X, 2).ToString());
         Assert.Equal("sin(x)", Expression.Sin(X).ToString());
-        Assert.Equal("(-x)", (-X).ToString());
+        Assert.Equal("-x", (-X).ToString());
     }
 
     [Fact]

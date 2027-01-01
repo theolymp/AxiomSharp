@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Dynamical systems as exact mathematics: autonomous systems with states as variables and parameters as letters, fixed points with completeness reported, proved classification by trace, determinant and discriminant, nullclines, divergence, first integrals and the Hamiltonian test.</Description>
+    <PackageTags>$(PackageTags);dynamics;dynamical-systems;fixed-points;stability;phase-plane</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+  </ItemGroup>
+
+</Project>

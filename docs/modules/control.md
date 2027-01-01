@@ -10,6 +10,17 @@ exact polynomial, root, matrix and inverse-Laplace machinery of the other module
 using AxiomSharp.Control;
 ```
 
+## Units
+
+Sample times and dead times can be typed durations; frequencies say whether they are in Hz or rad/s.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Units)]
+
+- Where a method takes $\omega$ as a `double`, it also takes `AngularFrequency<double>` and `Frequency<double>`
+  ($\omega = 2\pi f$).
+- The exact methods (rational $\omega$) take an angular frequency only: $2\pi f$ is not rational, so a frequency in Hz
+  does not compile.
+
 ## Transfer functions
 
 A transfer function is the Laplace transform of the output divided by that of the input for zero initial state:

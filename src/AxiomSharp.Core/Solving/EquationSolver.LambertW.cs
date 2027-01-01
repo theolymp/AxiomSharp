@@ -34,7 +34,7 @@ public partial class EquationSolver
     private sealed record LambertTerm(Expression Coefficient, int Degree, Expression Rate, LambertKind Kind);
 
     /// <summary>
-    /// Equations that reduce to $w e^w = u$: $(a x + b)e^{kx} = c$, $x \ln x = c$, $a^x = b x + d$ and $x^x = c$ for $x \gt 0$,
+    /// Equations that reduce to $w e^w = u$: $(a x + b)e^{kx} = c$, $x \ln x = c$, $\ln x + m x = c$, $a^x = b x + d$ and $x^x = c$ for $x \gt 0$,
     /// with numbers, exact constants or letters as parameters. With numbers, there is no real $w$ for $u \lt -1/e$, exactly one for $u = -1/e$ or
     /// $u \ge 0$, and two ($W_0$, $W_{-1}$) in between. <c>null</c>: not of these forms, or the case could not be decided.
     /// Letters are parameters: the solutions then carry the conditions under which they are real roots.
@@ -83,6 +83,18 @@ public partial class EquationSolver
             forward = root => Expression.Log(root);
             form = $"{variable} ln {variable} = {k}: w = ln {variable}";
         }
+        else if (rest.Count == 2 && rest.FirstOrDefault(g => g is { Kind: LambertKind.Logarithm, Degree: 0 } && g.Rate.IsZero) is { } plain
+                 && rest.FirstOrDefault(g => g is { Kind: LambertKind.Power, Degree: 1 } && g.Rate.IsZero) is { } slope)
+        {
+            NonZero(plain.Coefficient);
+            NonZero(slope.Coefficient);
+            var m = (slope.Coefficient / plain.Coefficient).Simplify();
+            k = m;
+            t0 = (-constant / plain.Coefficient).Simplify();
+            back = w => w / m;
+            forward = root => m * root;
+            form = $"ln {variable} + {ExpressionText.Factor(m)} {variable} = {t0}: w = {ExpressionText.Factor(m)} {variable}, so w e^w = {ExpressionText.Factor(m)} e^({t0})";
+        }
         else if (rest is [{ Kind: LambertKind.SelfPower, Degree: 0 } self] && self.Rate.IsZero)
         {
             var c = (-constant / self.Coefficient).Simplify();
@@ -116,7 +128,7 @@ public partial class EquationSolver
             t0 = (s * b / a).Simplify();
             back = w => w / s - b / a;
             forward = root => s * (root + b / a);
-            form = $"({a} {variable} + {b}) e^({s} {variable}) = {(-constant).Simplify()}: w = {s} ({variable} + {(b / a).Simplify()})";
+            form = $"({ExpressionText.Factor(a)} {variable} + {b}) e^({ExpressionText.Factor(s)} {variable}) = {(-constant).Simplify()}: w = {ExpressionText.Factor(s)} ({variable} + {(b / a).Simplify()})";
         }
         else if (rest.Count == 2 && rest.FirstOrDefault(g => g.Degree == 1 && g.Rate.IsZero) is { } linear
                  && rest.FirstOrDefault(g => g.Degree == 0 && !g.Rate.IsZero) is { } power)
@@ -128,7 +140,7 @@ public partial class EquationSolver
             t0 = (-s * constant / beta).Simplify();
             back = w => -w / s - constant / beta;
             forward = root => -s * (root + constant / beta);
-            form = $"{alpha} e^({s} {variable}) + {beta} {variable} + {constant} = 0: w = -{s} ({variable} + {(constant / beta).Simplify()})";
+            form = $"{ExpressionText.Factor(alpha)} e^({ExpressionText.Factor(s)} {variable}) + {ExpressionText.Factor(beta)} {variable} + {constant} = 0: w = -{ExpressionText.Factor(s)} ({variable} + {(constant / beta).Simplify()})";
         }
         else
         {
@@ -244,7 +256,7 @@ public partial class EquationSolver
             Steps.Add(s, rule: "Lambert W");
         }
 
-        var result = new SolutionResult([.. solutions], "Lambert W function", true, [.. steps])
+        var result = new SolutionResult([.. solutions], SolutionMethod.LambertW, true, [.. steps])
         {
             // x^x = c may also hold for negative integers x; a letter that may vanish leaves a case open
             IsComplete = !selfPower && degenerate.All(r => r.Condition.Simplify() is Condition.Constant { Value: true }),
@@ -264,7 +276,7 @@ public partial class EquationSolver
     }
 
     // the sign of a constant, or null if it is not proved within 200 digits
-    private static int? SignOfConstant(Expression c)
+    internal static int? SignOfConstant(Expression c)
     {
         var simplified = c.Simplify();
         if (simplified is ConstantExpression { Value: var q })

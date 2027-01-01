@@ -218,6 +218,9 @@ public readonly struct ElectricCharge<TNumber> :
     #endregion
 
     /// <summary>Formats the value in the current unit with its abbreviation, for example <c>1 C</c>.</summary>
+    /// <summary>The value in the coherent SI unit, for a parameter of this kind.</summary>
+    public static implicit operator Si<ElectricCharge>(ElectricCharge<TNumber> value) => Si<ElectricCharge>.FromSI(value.AsBaseUnit());
+
     public override string ToString() => ToString("G", null);
 
     /// <summary>Formats the value in the current unit with <paramref name="format"/> and <paramref name="formatProvider"/> (for example <c>"F2"</c>, <c>CultureInfo.InvariantCulture</c>), followed by the unit abbreviation.</summary>

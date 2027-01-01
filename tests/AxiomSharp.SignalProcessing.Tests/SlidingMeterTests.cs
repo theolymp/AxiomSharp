@@ -1,4 +1,5 @@
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.TestSupport;
 
 namespace AxiomSharp.SignalProcessing.Tests;
 
@@ -84,11 +85,12 @@ public class SlidingMeterTests
         var block = Sine(256, 16);
         meter.Process<double>(block);
         correlation.Process<double>(block, block);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        meter.Process<double>(block);
-        correlation.Process<double>(block, block);
-        _ = correlation.Read();
-        _ = meter.Peak + meter.MeanSquare;
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, Allocated.Bytes(() =>
+        {
+            meter.Process<double>(block);
+            correlation.Process<double>(block, block);
+            _ = correlation.Read();
+            _ = meter.Peak + meter.MeanSquare;
+        }));
     }
 }

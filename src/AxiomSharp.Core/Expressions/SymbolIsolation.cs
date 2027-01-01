@@ -22,6 +22,11 @@ public static partial class SymbolIsolation
     {
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(operation);
+        if (Approximation.In(expression))
+        {
+            return Approximation.Through(expression, e => Run(e, name, operation));
+        }
+
         if (!Symbol.HasHomonyms && !Symbol.HasUnshared)
         {
             return operation(expression, name);
@@ -47,6 +52,11 @@ public static partial class SymbolIsolation
     {
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(operation);
+        if (Approximation.In(expression))
+        {
+            return Approximation.Through(expression, e => Run(e, variable, operation));
+        }
+
         return Run([expression], variable, (e, name) => operation(e[0], name), static (result, restore, _) => restore(result));
     }
 

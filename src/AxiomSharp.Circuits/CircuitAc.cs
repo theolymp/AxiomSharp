@@ -1,3 +1,4 @@
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Calculus;
 
 namespace AxiomSharp.Circuits;
@@ -46,7 +47,7 @@ internal readonly record struct Complex(Ratio Re, Ratio Im)
             {
                 if (monomial[i] > 0)
                 {
-                    rest *= ring.TryFromExpression(Expression.Variable(ring.Variables[i]))!.Power(monomial[i]);
+                    rest *= ring.Variable(i).Power(monomial[i]);
                 }
             }
 
@@ -73,19 +74,19 @@ internal readonly record struct Complex(Ratio Re, Ratio Im)
 public sealed partial record Circuit
 {
     /// <summary>
-    /// The sinusoidal steady state at the angular frequency <paramref name="omega"/>, exact: every independent source is
+    /// The sinusoidal steady state at the angular frequency <paramref name="angularFrequency"/>, exact: every independent source is
     /// $\hat x\cos(\omega t + \varphi)$ with its value as amplitude $\hat x$ (peak or RMS, see <paramref name="scale"/>) and its
     /// <c>Phase</c>. The letters are real. Initial values play no role. The result is the steady state the circuit settles in only if all
     /// natural modes are stable.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="omega"/> is a number that is not positive.</exception>
+    /// <exception cref="ArgumentException"><paramref name="angularFrequency"/> is a number that is not positive.</exception>
     /// <exception cref="InvalidOperationException">
     /// The determinant vanishes at $s = i\omega$ (resonance without loss), a source has another frequency, or there is no unique solution.
     /// </exception>
     /// <exception cref="NotSupportedException">A value is not a rational function.</exception>
-    public AcSolution SolveAc(Expression omega, AmplitudeScale scale)
+    public AcSolution SolveAc(Si<AngularFrequency> angularFrequency, AmplitudeScale scale)
     {
-        ArgumentNullException.ThrowIfNull(omega);
+        var omega = angularFrequency.Value;
         var sources = Elements.Where(e => e is VoltageSource or CurrentSource).ToList();
         foreach (var source in sources)
         {
@@ -102,13 +103,13 @@ public sealed partial record Circuit
     /// The steady state with sources of several frequencies: each source gives its <c>Frequency</c>, each frequency is solved on its own
     /// with the other sources off, and time functions are the sum.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A source has no frequency, or <see cref="SolveAc(Expression, AmplitudeScale)"/> fails.</exception>
+    /// <exception cref="InvalidOperationException">A source has no frequency, or <see cref="SolveAc(Si{AngularFrequency}, AmplitudeScale)"/> fails.</exception>
     public AcSuperposition SolveAc(AmplitudeScale scale)
     {
         var groups = new List<(Expression Omega, List<CircuitElement> Sources)>();
         foreach (var source in Elements.Where(e => e is VoltageSource or CurrentSource))
         {
-            var f = FrequencyOf(source) ?? throw new InvalidOperationException($"{source.Name} has no Frequency.");
+            var f = FrequencyOf(source) ?? throw new InvalidOperationException($"{source.Name} has no AngularFrequency.");
             int i = groups.FindIndex(g => (g.Omega - f).Simplify().IsZero);
             if (i < 0)
             {
@@ -127,7 +128,7 @@ public sealed partial record Circuit
 }
 
 /// <summary>Sinusoidal steady states of several frequencies, one <see cref="AcSolution"/> each.</summary>
-public sealed class AcSuperposition
+public sealed partial class AcSuperposition
 {
     internal AcSuperposition(ImmutableArray<AcSolution> solutions) => Solutions = solutions;
 
@@ -150,7 +151,7 @@ public sealed class AcSuperposition
 /// The phasors of the sinusoidal steady state at one frequency, as exact complex numbers $X = \mathrm{Re} + i\,\mathrm{Im}$, in the passive
 /// sign convention of <see cref="CircuitElement"/>. <see cref="Scale"/> says whether magnitudes are peak or RMS values.
 /// </summary>
-public sealed class AcSolution
+public sealed partial class AcSolution
 {
     private readonly Circuit _circuit;
     private readonly List<(CircuitSystem System, Complex Amplitude, Complex Determinant)> _parts = [];
@@ -171,7 +172,7 @@ public sealed class AcSolution
             throw new InvalidOperationException("The circuit has no independent source.");
         }
 
-        (_circuit, Omega, Scale) = (circuit, omega, scale);
+        (_circuit, AngularFrequency, Scale) = (circuit, omega, scale);
         var values = sources.Select(s =>
         {
             var amplitude = Circuit.ValueOf(s)!;
@@ -195,12 +196,38 @@ public sealed class AcSolution
         }
 
         var parts = values.Select(v => (Re: Rationalised(v.Item1), Im: Rationalised(v.Item2))).ToList();
+
+        // omega = q pi (50 Hz is 100 pi rad/s): pi enters as a letter of its own. It is transcendental, so a determinant
+        // with rational coefficients vanishes at omega only if it vanishes identically in the letter.
+        var given = omega;
+        var positivePi = false;
+        if (!IsRational(omega) && WithoutPi(omega, "ZphasorPi") is var lettered && IsRational(lettered))
+        {
+            // without letters omega is a real number such as 3 - pi, whose sign follows from its digits
+            if (omega.GetVariables().IsEmpty && Real.TryCompare(Real.FromExpression(omega), Real.Zero, 100, out var sign))
+            {
+                if (sign < 0)
+                {
+                    throw new ArgumentException($"The angular frequency must be positive, not {given}; use SolveDc for 0.", nameof(omega));
+                }
+
+                positivePi = sign > 0;
+            }
+
+            _atoms.Add(("ZphasorPi", Expression.Pi));
+            omega = lettered;
+        }
+
+        SymbolIsolation.RequireDistinctNames(circuit.Elements.Select(Circuit.ValueOf)
+            .Concat([omega, .. parts.SelectMany(p => new[] { p.Re, p.Im })]));
         var letters = circuit.Elements.Where(e => e is not (VoltageSource or CurrentSource))
             .Select(Circuit.ValueOf)
             .Concat([omega, .. parts.SelectMany(p => new[] { p.Re, p.Im })])
             .SelectMany(e => e?.GetVariables() ?? [])
             .Distinct().Order(StringComparer.Ordinal).ToArray();
         var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [Circuit.S.Name, .. letters]);
+        ring.Resolve(circuit.Elements.Select(Circuit.ValueOf).Concat([omega, .. parts.SelectMany(p => new[] { p.Re, p.Im })])
+            .SelectMany(e => e?.GetSymbols() ?? []));
         _zero = new(ring.One - ring.One, ring.One);
         _one = new(ring.One, ring.One);
         var (wn, wd) = MultivariatePolynomials.ToQuotient(ring, omega, []);
@@ -218,7 +245,7 @@ public sealed class AcSolution
             if (determinant.IsZero)
             {
                 throw new InvalidOperationException(
-                    $"Resonance without loss: the determinant of the circuit vanishes at omega = {omega}, there is no sinusoidal steady state.");
+                    $"Resonance without loss: the determinant of the circuit vanishes at omega = {given}, there is no sinusoidal steady state.");
             }
 
             _parts.Add((system, new Complex(system.Parse(parts[k].Re), system.Parse(parts[k].Im)), determinant));
@@ -226,12 +253,12 @@ public sealed class AcSolution
 
         var positive = letters.Where(v => !v.StartsWith("Zphasor", StringComparison.Ordinal))
             .Select(v => (Condition)new Condition.Relation(
-                new FunctionExpression("Im", Expression.Variable(v)), RelationKind.Equal, Expression.Constant(Rational.Zero)));
+                new FunctionExpression("Im", ring.VariableExpressionAt(ring.IndexOf(v))), RelationKind.Equal, Expression.Constant(Rational.Zero)));
         var conditions = _parts[0].System.Divisors.Select(d => CircuitSystem.NotZero(d.ToExpression())).ToList();
         conditions.AddRange(positive);
-        if (!_omega.Numerator.IsConstant || !_omega.Denominator.IsConstant)
+        if (!positivePi && (!_omega.Numerator.IsConstant || !_omega.Denominator.IsConstant))
         {
-            conditions.Add(new Condition.Relation(omega, RelationKind.Greater, Expression.Constant(Rational.Zero)));
+            conditions.Add(new Condition.Relation(given, RelationKind.Greater, Expression.Constant(Rational.Zero)));
         }
 
         var det = _parts[0].Determinant;
@@ -244,7 +271,7 @@ public sealed class AcSolution
     }
 
     /// <summary>The angular frequency $\omega$.</summary>
-    public Expression Omega { get; }
+    public Expression AngularFrequency { get; }
 
     /// <summary>Peak or RMS.</summary>
     public AmplitudeScale Scale { get; }
@@ -323,7 +350,7 @@ public sealed class AcSolution
     private Expression Time(ComplexExpression x, VariableExpression t)
     {
         ArgumentNullException.ThrowIfNull(t);
-        var angle = Omega * t;
+        var angle = AngularFrequency * t;
         var sum = (x.Real * Expression.Cos(angle)) - (x.Imaginary * Expression.Sin(angle));
         return (Scale == AmplitudeScale.Rms ? Expression.Sqrt(2) * sum : sum).Simplify();
     }
@@ -365,6 +392,12 @@ public sealed class AcSolution
             ? result.Simplify() : value.ToExpression();
 
     private ComplexExpression Out(Complex value) => new(Out(value.Re), Out(value.Im));
+
+    private static Expression WithoutPi(Expression value, string letter) => value == Expression.Pi
+        ? Expression.Variable(letter)
+        : value.GetChildren() is { Count: > 0 } children
+            ? value.WithChildren([.. children.Select(c => WithoutPi(c, letter))])
+            : value;
 
     private static bool IsRational(Expression value)
     {

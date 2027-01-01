@@ -6,8 +6,9 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 project=$root/tools/aot/probe/AotProbe.csproj
-# measured 4 278 520 bytes (linux-x64, .NET 10.0.15 ILCompiler) plus about 15 %
-limit=4900000
+# measured 4 900 024 bytes (linux-x64, .NET 10 ILCompiler, 2027-01-01) plus about 15 %; the first measurement was 4 278 520,
+# the largest part of the growth are the special functions to any number of digits (211 KB)
+limit=5600000
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

@@ -7,7 +7,7 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.NumericalAnalysis;
 
 /// <summary>Values $u(x_i, t_k)$ of a finite-difference solution as rational numbers.</summary>
-public sealed record RationalGridSolution(ImmutableArray<Rational> X, ImmutableArray<Rational> T, ImmutableArray<ImmutableArray<Rational>> Values)
+public sealed partial record RationalGridSolution(ImmutableArray<Rational> X, ImmutableArray<Rational> T, ImmutableArray<ImmutableArray<Rational>> Values)
 {
     /// <summary>Bilinear interpolation between the grid values (exact).</summary>
     public Rational At(Rational x, Rational t)
@@ -35,7 +35,7 @@ public sealed record RationalGridSolution(ImmutableArray<Rational> X, ImmutableA
 }
 
 /// <summary>Values $u(x_i, y_j)$ on a rectangle as rational numbers; <c>Values[j][i]</c> belongs to $(x_i, y_j)$.</summary>
-public sealed record RationalPlaneGridSolution(ImmutableArray<Rational> X, ImmutableArray<Rational> Y, ImmutableArray<ImmutableArray<Rational>> Values)
+public sealed partial record RationalPlaneGridSolution(ImmutableArray<Rational> X, ImmutableArray<Rational> Y, ImmutableArray<ImmutableArray<Rational>> Values)
 {
     /// <summary>Bilinear interpolation between the grid values (exact).</summary>
     public Rational At(Rational x, Rational y)

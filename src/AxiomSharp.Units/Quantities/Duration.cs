@@ -24,7 +24,11 @@ public enum DurationUnit
     /// <summary>Day (d); 1 d = 86400 s.</summary>
     Day,
     /// <summary>Week (w); 1 w = 604800 s.</summary>
-    Week
+    Week,
+    /// <summary>Picosecond (ps); 1 ps = $10^{-12}$ s.</summary>
+    Picosecond,
+    /// <summary>Julian year (yr); 1 yr = 365.25 d = 31557600 s.</summary>
+    JulianYear
 }
 
 /// <summary>
@@ -57,6 +61,8 @@ public readonly struct Duration<TNumber> :
     private readonly TNumber _seconds;
     private readonly DurationUnit _unit;
 
+    /// <summary>Creates a duration from a value given in Julian years of 365.25 days (yr).</summary>
+    public static Duration<TNumber> FromJulianYears(TNumber julianYears) => new(julianYears, DurationUnit.JulianYear);
     /// <summary>Creates a duration from <paramref name="value"/> given in <paramref name="unit"/>; it is converted to the base unit (s) on construction.</summary>
     public Duration(TNumber value, DurationUnit unit)
     {
@@ -145,6 +151,8 @@ public readonly struct Duration<TNumber> :
     public TNumber Hours => As(DurationUnit.Hour);
     /// <summary>Gets the value of this duration in day (d).</summary>
     public TNumber Days => As(DurationUnit.Day);
+    /// <summary>Gets the value of this duration in Julian years of 365.25 days (yr).</summary>
+    public TNumber JulianYears => As(DurationUnit.JulianYear);
 
     #endregion
 
@@ -207,6 +215,9 @@ public readonly struct Duration<TNumber> :
     #region Formatting
 
     /// <summary>Formats the value in the current unit with its abbreviation, for example <c>1 s</c>.</summary>
+    /// <summary>The value in the coherent SI unit, for a parameter of this kind.</summary>
+    public static implicit operator Si<Duration>(Duration<TNumber> value) => Si<Duration>.FromSI(value.AsBaseUnit());
+
     public override string ToString() => ToString("G", null);
 
     /// <summary>Formats the value in the current unit with <paramref name="format"/> and <paramref name="formatProvider"/> (for example <c>"F2"</c>, <c>CultureInfo.InvariantCulture</c>), followed by the unit abbreviation.</summary>
@@ -222,6 +233,8 @@ public readonly struct Duration<TNumber> :
         DurationUnit.Millisecond => "ms",
         DurationUnit.Microsecond => "μs",
         DurationUnit.Nanosecond => "ns",
+        DurationUnit.Picosecond => "ps",
+        DurationUnit.JulianYear => "yr",
         DurationUnit.Minute => "min",
         DurationUnit.Hour => "h",
         DurationUnit.Day => "d",

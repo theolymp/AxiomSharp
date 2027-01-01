@@ -128,7 +128,7 @@ public class SubstitutedEquationTests
     {
         // sin^2 + cos^2 - 1 is 0 everywhere: every value solves it
         var result = new EquationSolver().Solve(Fn.Sin(X) * Fn.Sin(X) + Fn.Cos(X) * Fn.Cos(X) - 1, "x");
-        Assert.Equal("Identity", result.Method);
+        Assert.Equal(SolutionMethod.Identity, result.Method);
     }
 
     [Fact]

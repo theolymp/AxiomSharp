@@ -603,8 +603,8 @@ internal sealed class TrigRationalNormalizer
     {
         Kind.Pi => "0",
         Kind.Variable => "1" + ((VariableExpression)e).Name,
-        Kind.Root => "2" + e,
-        _ => "3" + e,
+        Kind.Root => "2" + ExpressionText.Key(e),
+        _ => "3" + ExpressionText.Key(e),
     };
 
     private Form PowerOf(Form b, Rational k)
@@ -690,8 +690,8 @@ internal sealed class TrigRationalNormalizer
         if (!_sin.TryGetValue(argExpr, out var sid))
         {
             sid = _atoms.Count;
-            _atoms.Add(new Atom { Kind = Kind.Sin, Expression = Expression.Sin(argExpr), SortKey = "3sin" + argExpr });
-            _atoms.Add(new Atom { Kind = Kind.Cos, Expression = Expression.Cos(argExpr), SortKey = "3cos" + argExpr, Partner = sid });
+            _atoms.Add(new Atom { Kind = Kind.Sin, Expression = Expression.Sin(argExpr), SortKey = "3sin" + ExpressionText.Key(argExpr) });
+            _atoms.Add(new Atom { Kind = Kind.Cos, Expression = Expression.Cos(argExpr), SortKey = "3cos" + ExpressionText.Key(argExpr), Partner = sid });
             _atoms[sid].Partner = sid + 1;
             _sin[argExpr] = sid;
         }

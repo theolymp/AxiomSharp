@@ -16,7 +16,7 @@ namespace AxiomSharp.Topology;
 /// <param name="BasisKL">Representative cocycles of a basis of $H^{k+l}$.</param>
 /// <param name="Coefficients"><c>Coefficients[i, j, m]</c> is the coefficient of the $m$-th basis class of $H^{k+l}$ in
 /// $e_i \smile f_j$.</param>
-public sealed record CupProductTable(
+public sealed partial record CupProductTable(
     int K, int L, int? Modulus,
     IReadOnlyList<Rational[]> BasisK, IReadOnlyList<Rational[]> BasisL, IReadOnlyList<Rational[]> BasisKL,
     Rational[,,] Coefficients)

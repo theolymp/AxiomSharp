@@ -45,6 +45,12 @@ public static class ExpressionCache
 
     private static Expression Lookup(ConcurrentDictionary<int, Entry[]> cache, Expression expression, Func<Expression> computeFunc)
     {
+        // equality ignores the mark of an approximate number, so such a term is never cached
+        if (Approximation.In(expression))
+        {
+            return computeFunc();
+        }
+
         var hash = expression.GetHashCode();
 
         if (cache.TryGetValue(hash, out var bucket))
@@ -76,7 +82,7 @@ public static class ExpressionCache
     // Lookup without computing (and without counting a miss).
     internal static bool TryGetSimplified(Expression expression, out Expression? result)
     {
-        if (CachingEnabled && SimplificationCache.TryGetValue(expression.GetHashCode(), out var bucket))
+        if (CachingEnabled && !Approximation.In(expression) && SimplificationCache.TryGetValue(expression.GetHashCode(), out var bucket))
         {
             foreach (var entry in bucket)
             {
@@ -134,7 +140,7 @@ public static class ExpressionCache
 
         // Create a cache key that includes both expression and variable values
         var variablesKey = string.Join(",", variables.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-        var key = $"{expression.ToString("G", null)}:{variablesKey}";
+        var key = $"{ExpressionText.PlainKey(expression)}:{variablesKey}";
 
         if (EvaluationCache.TryGetValue(key, out var weakRef) &&
             weakRef.TryGetTarget(out var cached) && cached is T result)

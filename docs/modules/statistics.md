@@ -757,6 +757,10 @@ by an exact linear program before the iteration, and `Fit` throws instead of div
   normalising transformation, or a Monte-Carlo estimate with its standard error),
   maximum-likelihood ARIMA estimates (to the iteration tolerance), the Anderson-Darling and Dickey-Fuller p-values/critical values.
 
+`TestName` of a test result is a <xref:AxiomSharp.Statistics.StatisticalTest>, and `Description` holds the readable name
+including the variant. Priors and likelihoods of conjugate analyses are a <xref:AxiomSharp.Statistics.ConjugateFamily> with
+`PriorDescription` and `LikelihoodDescription`; decompositions name a <xref:AxiomSharp.Statistics.DecompositionModel>.
+
 ## Limitations and known issues
 
 - Values below $10^{-2000}$ are returned as $0$.

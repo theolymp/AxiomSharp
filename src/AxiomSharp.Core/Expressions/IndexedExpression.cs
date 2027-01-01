@@ -10,7 +10,7 @@ namespace AxiomSharp.Core.Expressions;
 /// integers: substituting <c>i = 3</c> (<c>Substitute</c>, <c>Evaluate</c>, simplification) collapses it to the
 /// member variable <c>a[3]</c>, the same object as a constant index gives.
 /// </summary>
-public sealed record IndexedExpression : Expression
+public sealed partial record IndexedExpression : Expression
 {
     internal IndexedExpression(SymbolScope.IndexedFamily family, ImmutableArray<Expression> indices)
     {

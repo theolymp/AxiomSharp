@@ -29,6 +29,9 @@ AxiomSharp is split into separate assemblies, each covering one area. All except
 | [Control](control.md) | Transfer functions, Routh–Hurwitz stability with symbolic parameters, dead time, state space, margins, Gramians and norms, model reduction, multirate networks, pole placement, LQR, Kalman filter | Applications |
 | [Circuits](circuits.md) | Exact linear circuit analysis: DC, s-domain, transfer functions, input impedance, natural modes, gate delays and timing analysis, transmission lines, values as numbers or letters | Applications |
 | [Colour](color.md) | Colour spaces, notations, pixel values, mixing, contrast and colour differences |
+| [Finance](finance.md) | Financing solved for any one quantity, repayment schedules, comparison of offers |
+| [Astronomy](astronomy.md) | Nominal constants and orbits in their plane |
+| [Dynamical systems](dynamics.md) | Fixed points and their type, first integrals, Hamiltonian systems, exact |
 | [Antennas](antennas.md) | Dipoles, loop, monopole, arrays, radio links and a numerical thin-wire method |
 | [SignalProcessing](signal-processing.md) | Exact sequences and convolution, digital filters with Jury stability, FIR, Butterworth, Chebyshev and elliptic design, multirate processing, wavelets, adaptive filters, spectral estimation, exact DFT and FFT | Applications |
 | [Audio](audio.md) | Audio buffers with exact rates, WAV and AIFF, editing, sample rate conversion, generators, biquad cascades |

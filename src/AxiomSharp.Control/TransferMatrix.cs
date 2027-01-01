@@ -58,6 +58,14 @@ public sealed partial class TransferMatrix
         return r;
     }
 
+    /// <summary>The same with $\omega$ given with its unit, such as <c>10.RadiansPerSecond()</c>.</summary>
+    public double[] SingularValuesAt(AngularFrequency<double> omega) =>
+        SingularValuesAt(omega.AsBaseUnit());
+
+    /// <summary>The value at a frequency in Hz, $\omega = 2\pi f$.</summary>
+    public double[] SingularValuesAt(Frequency<double> frequency) =>
+        SingularValuesAt(2 * Math.PI * frequency.AsBaseUnit());
+
     /// <summary>
     /// The singular values $\sigma_1 \ge \dots \ge \sigma_{\min(p,m)}$ of $G(j\omega)$, the gains of the model in its strongest and weakest
     /// directions. Computed in doubles: $G(j\omega)$ is embedded as the real $2p \times 2m$ matrix $\begin{bmatrix} \operatorname{Re} G &amp; -\operatorname{Im} G \\ \operatorname{Im} G &amp; \operatorname{Re} G \end{bmatrix}$,

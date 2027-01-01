@@ -4,6 +4,9 @@ using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Core.Simplification;
 using AxiomSharp.LinearAlgebra;
 
+using System.Collections;
+using System.Runtime.CompilerServices;
+
 namespace AxiomSharp.Topology;
 
 /// <summary>
@@ -22,16 +25,33 @@ public sealed class RiemannianMetric
     private Expression[,]? _inverse;
     private Expression[,,]? _gamma;
 
-    /// <summary>Creates the metric from coordinate names and the symmetric component matrix.</summary>
-    public RiemannianMetric(IReadOnlyList<string> coordinates, Expression[,] components)
+    private readonly VariableList _slots;
+    private readonly Dictionary<Symbol, Expression> _toSlots = [];
+
+    /// <summary>
+    /// Creates the metric from the coordinate variables and the symmetric component matrix:
+    /// <c>var (r, theta) = (Var.New(), Var.New()); new RiemannianMetric([r, theta], g)</c>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The matrix is not $n \times n$ or not symmetric.</exception>
+    public RiemannianMetric(VariableList coordinates, Expression[,] components)
     {
+        ArgumentNullException.ThrowIfNull(coordinates);
+        ArgumentNullException.ThrowIfNull(components);
         var n = coordinates.Count;
         if (components.GetLength(0) != n || components.GetLength(1) != n)
         {
             throw new ArgumentException("The metric must be an n x n matrix for n coordinates.");
         }
 
-        Coordinates = coordinates.ToArray();
+        Variables = coordinates;
+        Coordinates = coordinates.Names;
+        // compiled code binds its parameters by name, so it gets one name per coordinate even if two of them are called alike
+        _slots = VariableList.FromNames(Enumerable.Range(0, n).Select(i => $"__q{i}"));
+        for (var i = 0; i < n; i++)
+        {
+            _toSlots[coordinates[i].Symbol] = _slots[i];
+        }
+
         _g = (Expression[,])components.Clone();
         for (var i = 0; i < n; i++)
         {
@@ -45,16 +65,43 @@ public sealed class RiemannianMetric
         }
     }
 
+    /// <summary>Creates the metric from coordinate names (for names read from input) and the symmetric component matrix.</summary>
+    [OverloadResolutionPriority(1)]
+    public RiemannianMetric(IReadOnlyList<string> coordinates, Expression[,] components)
+        : this(Named(coordinates, components), components)
+    {
+    }
+
+    // a name means the variable of that name in the expressions, so that results keep it
+    private static VariableList Named(IReadOnlyList<string> names, IEnumerable expressions)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(expressions);
+        Symbol[] symbols = [.. expressions.Cast<Expression>().SelectMany(e => e.GetSymbols()).Distinct()];
+        return VariableList.Create([.. names.Select(n => SymbolIsolation.Meant(symbols, n))]);
+    }
+
+    /// <summary>The coordinate variables.</summary>
+    public VariableList Variables { get; }
+
     /// <summary>Coordinate names.</summary>
     public IReadOnlyList<string> Coordinates { get; }
 
     /// <summary>Dimension $n$.</summary>
     public int Dimension => Coordinates.Count;
 
+    private Expression Slot(Expression e) => e.ReplaceSymbols(_toSlots);
+
     /// <summary>Component $g_{ij}$.</summary>
     public Expression this[int i, int j] => _g[i, j];
 
-    private static Expression Simp(Expression e) => e.SimplifyFully();
+    // Tidy form: the simplifier alone keeps terms such as (-0)/(r r), so the exact rational normal form with
+    // sin^2 + cos^2 = 1 follows. It returns 0 only where the numerator cancels as a polynomial.
+    private static Expression Simp(Expression e)
+    {
+        var s = e.SimplifyFully();
+        return s is ConstantExpression or VariableExpression ? s : s.TrigSimplify();
+    }
 
     private static bool IsZero(Expression e) => Simp(e) is ConstantExpression c && c.Value.IsZero;
 
@@ -82,7 +129,7 @@ public sealed class RiemannianMetric
         return _inverse = r;
     }
 
-    private Expression D(Expression e, int coordinate) => Simp(e.Differentiate(Coordinates[coordinate]));
+    private Expression D(Expression e, int coordinate) => Simp(e.Differentiate(Variables[coordinate]));
 
     /// <summary>Christoffel symbols of the second kind $\Gamma^k_{ij}$, indexed <c>[k, i, j]</c> (symmetric in $i, j$).</summary>
     public Expression[,,] Christoffel()
@@ -140,7 +187,9 @@ public sealed class RiemannianMetric
             {
                 for (var mu = 0; mu < n; mu++)
                 {
-                    for (var nu = 0; nu < n; nu++)
+                    // antisymmetric in the last two indices: compute nu > mu and negate
+                    r[rho, sigma, mu, mu] = C(0);
+                    for (var nu = mu + 1; nu < n; nu++)
                     {
                         var e = D(g[rho, nu, sigma], mu) - D(g[rho, mu, sigma], nu);
                         for (var lam = 0; lam < n; lam++)
@@ -149,6 +198,7 @@ public sealed class RiemannianMetric
                         }
 
                         r[rho, sigma, mu, nu] = Simp(e);
+                        r[rho, sigma, nu, mu] = Simp(-r[rho, sigma, mu, nu]);
                     }
                 }
             }
@@ -205,28 +255,30 @@ public sealed class RiemannianMetric
     /// </summary>
     /// <param name="newCoordinates">Names of the new coordinates $y^a$.</param>
     /// <param name="oldInTermsOfNew">The old coordinates $x^i = \varphi^i(y)$, one expression per old coordinate.</param>
+    [OverloadResolutionPriority(1)]
     public RiemannianMetric ChangeCoordinates(IReadOnlyList<string> newCoordinates, IReadOnlyList<Expression> oldInTermsOfNew)
+        => ChangeCoordinates(Named(newCoordinates, oldInTermsOfNew.ToArray()), oldInTermsOfNew);
+
+    /// <summary>The same with the new coordinates as variables: <c>metric.ChangeCoordinates([u, v], [u + v, u - v])</c>.</summary>
+    /// <param name="newCoordinates">The new coordinates $y^a$.</param>
+    /// <param name="oldInTermsOfNew">The old coordinates $x^i = \varphi^i(y)$, one expression per old coordinate.</param>
+    public RiemannianMetric ChangeCoordinates(VariableList newCoordinates, IReadOnlyList<Expression> oldInTermsOfNew)
     {
+        ArgumentNullException.ThrowIfNull(newCoordinates);
+        ArgumentNullException.ThrowIfNull(oldInTermsOfNew);
         var n = Dimension;
         if (oldInTermsOfNew.Count != n || newCoordinates.Count != n)
         {
             throw new ArgumentException("A chart transition needs one expression per old coordinate and as many new coordinates.");
         }
-        // simultaneous substitution through temporary names (new and old names may overlap)
-        Expression Pull(Expression e)
+        // one simultaneous substitution: old and new coordinates may overlap
+        var chart = new Dictionary<Symbol, Expression>();
+        for (var i = 0; i < n; i++)
         {
-            for (var i = 0; i < n; i++)
-            {
-                e = e.Substitute(Coordinates[i], Expression.Variable($"__old{i}"));
-            }
-
-            for (var i = 0; i < n; i++)
-            {
-                e = e.Substitute($"__old{i}", oldInTermsOfNew[i]);
-            }
-
-            return e;
+            chart[Variables[i].Symbol] = oldInTermsOfNew[i];
         }
+
+        Expression Pull(Expression e) => e.ReplaceSymbols(chart);
         var jac = new Expression[n, n]; // jac[i, a] = d phi^i / d y^a
         for (var i = 0; i < n; i++)
         {
@@ -271,10 +323,26 @@ public sealed class RiemannianMetric
     /// The right-hand sides of the geodesic equations $\ddot x^k = -\Gamma^k_{ij}\,\dot x^i \dot x^j$, with the velocity components
     /// as variables named <paramref name="velocities"/>.
     /// </summary>
+    [OverloadResolutionPriority(1)]
     public Expression[] GeodesicAcceleration(IReadOnlyList<string> velocities)
     {
+        ArgumentNullException.ThrowIfNull(velocities);
+        Expression[] components = [.. _g.Cast<Expression>()];
+        var symbols = components.SelectMany(e => e.GetSymbols()).Distinct().ToArray();
+        return Acceleration([.. velocities.Select(v => SymbolIsolation.Meant(symbols, v))]);
+    }
+
+    /// <summary>The same with the velocity components as variables: <c>metric.GeodesicAcceleration([dr, dtheta])</c>.</summary>
+    public Expression[] GeodesicAcceleration(VariableList velocities)
+    {
+        ArgumentNullException.ThrowIfNull(velocities);
+        return Acceleration([.. velocities]);
+    }
+
+    private Expression[] Acceleration(VariableExpression[] velocities)
+    {
         var n = Dimension;
-        if (velocities.Count != n)
+        if (velocities.Length != n)
         {
             throw new ArgumentException("One velocity name per coordinate is needed.");
         }
@@ -290,7 +358,7 @@ public sealed class RiemannianMetric
                 {
                     if (!(gamma[k, i, j] is ConstantExpression c && c.Value.IsZero))
                     {
-                        sum -= gamma[k, i, j] * Expression.Variable(velocities[i]) * Expression.Variable(velocities[j]);
+                        sum -= gamma[k, i, j] * velocities[i] * velocities[j];
                     }
                 }
             }
@@ -323,14 +391,14 @@ public sealed class RiemannianMetric
         var ctx = context ?? EvaluationContext.Empty;
         var digits = ctx.Digits;
         var velocityNames = Enumerable.Range(0, n).Select(i => $"__v{i}").ToArray();
-        var parameters = Coordinates.Concat(velocityNames).ToArray();
-        var acc = GeodesicAcceleration(velocityNames).Select(e => e.Compile(ctx, parameters)).ToArray();
+        var parameters = _slots.Names.Concat(velocityNames).ToArray();
+        var acc = GeodesicAcceleration(velocityNames).Select(e => Slot(e).Compile(ctx, parameters)).ToArray();
         var metric = new CompiledExpression[n, n];
         for (var i = 0; i < n; i++)
         {
             for (var j = 0; j < n; j++)
             {
-                metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+                metric[i, j] = Slot(_g[i, j]).Compile(ctx, _slots);
             }
         }
 
@@ -413,7 +481,7 @@ public sealed class RiemannianMetric
         {
             for (var j = 0; j < n; j++)
             {
-                metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+                metric[i, j] = Slot(_g[i, j]).Compile(ctx, _slots);
             }
         }
 
@@ -566,15 +634,15 @@ public sealed class RiemannianMetric
             _n = g.Dimension;
             _digits = digits;
             var velocityNames = Enumerable.Range(0, _n).Select(i => $"__v{i}").ToArray();
-            var parameters = g.Coordinates.Concat(velocityNames).ToArray();
+            var parameters = g._slots.Names.Concat(velocityNames).ToArray();
             var c = ctx.WithDigits(digits);
-            _acc = CompiledExpression.CompileGroup(g.GeodesicAcceleration(velocityNames), c, parameters);
+            _acc = CompiledExpression.CompileGroup([.. g.GeodesicAcceleration(velocityNames).Select(g.Slot)], c, parameters);
             _metric = new CompiledExpression[_n, _n];
             for (var i = 0; i < _n; i++)
             {
                 for (var j = 0; j < _n; j++)
                 {
-                    _metric[i, j] = g._g[i, j].Compile(c, [.. g.Coordinates]);
+                    _metric[i, j] = g.Slot(g._g[i, j]).Compile(c, g._slots);
                 }
             }
 
@@ -711,7 +779,7 @@ public sealed class RiemannianMetric
                     }
                 }
 
-                _relax = CompiledExpression.CompileGroup(parts, _ctx, [.. _g.Coordinates]);
+                _relax = CompiledExpression.CompileGroup([.. parts.Select(_g.Slot)], _ctx, [.. _g._slots.Names]);
             }
             var m = segments;
             var x = new Rational[m + 1][];
@@ -989,7 +1057,7 @@ public sealed class RiemannianMetric
 }
 
 /// <summary>A numerically integrated geodesic: parameter values, points, velocities and the speeds $g(\dot x, \dot x)$.</summary>
-public sealed record GeodesicPath(
+public sealed partial record GeodesicPath(
     IReadOnlyList<Rational> Times,
     IReadOnlyList<Rational[]> Points,
     IReadOnlyList<Rational[]> Velocities,
@@ -1003,7 +1071,7 @@ public sealed record GeodesicPath(
 /// Result of <see cref="RiemannianMetric.GeodesicDistance"/>: the length of the shortest geodesic found, the Richardson estimate
 /// of its error, the initial velocity on $[0, 1]$ and the integrated geodesic.
 /// </summary>
-public sealed record GeodesicDistanceResult(
+public sealed partial record GeodesicDistanceResult(
     Rational Length,
     Rational ErrorEstimate,
     Rational[] InitialVelocity,

@@ -33,6 +33,18 @@ public class SpectralExamples
     private static Rational Val(Expression e, EvaluationContext? ctx = null) => e.Evaluate(ctx ?? Ctx);
 
     [Fact]
+    public void TracelessEigenvalues()
+    {
+        #region TracelessEigenvalues
+        var a = new Matrix(new Expression[,] { { 0, Fn.Cosh(1) }, { 1, 0 } });
+        var roots = a.Eigenvalues();                            // -sqrt(cosh(1)), sqrt(cosh(1))
+        var turn = M(new[,] { { 0, -1 }, { 1, -1 } }).Eigenvalues();   // -1/2 - 1/2 * sqrt(3) * i, ...
+        #endregion
+        Assert.Equal(["-sqrt(cosh(1))", "sqrt(cosh(1))"], roots.Elements.Select(e => e.ToString()));
+        Assert.Equal(["-1/2 - 1/2 * sqrt(3) * i", "-1/2 + 1/2 * sqrt(3) * i"], turn.Elements.Select(e => e.ToString()));
+    }
+
+    [Fact]
     public void ComplexEigenvalues()
     {
         #region ComplexEigenvalues
@@ -113,9 +125,9 @@ public class SpectralExamples
         // leading minors 2, 3, 4 > 0 => positive definite (Sylvester)
 
         // principal axes of q = 5x^2 + 4xy + 2y^2: eigenvalues 1 and 6
-        var x = Expression.Variable("x");
-        var y = Expression.Variable("y");
-        PrincipalAxisTransformation pa = Spectral.PrincipalAxes(5 * x * x + 4 * x * y + 2 * y * y, ["x", "y"]);
+        var x = Var.New();
+        var y = Var.New();
+        PrincipalAxisTransformation pa = Spectral.PrincipalAxes(5 * x * x + 4 * x * y + 2 * y * y, [x, y]);
         Expression normal = pa.NormalForm;                                  // y1^2 + 6 y2^2
         #endregion
 
@@ -225,7 +237,8 @@ public class SpectralExamples
         #region GeneralSolutionAndCramer
         // x + y + z = 6, x - y = 0: rank A = rank (A|b) = 2 < 3 unknowns => one free parameter
         var s = LinearSystems.Solve(M(new[,] { { 1, 1, 1 }, { 1, -1, 0 } }), new Vector(C(6), C(0)));
-        Vector general = s.GeneralSolution("t")!;   // (3 - t/2, 3 - t/2, t)
+        var t = Var.New();
+        Vector general = s.GeneralSolution(t)!;     // (3 - t/2, 3 - t/2, t)
         (int rank, int augmented) = (s.Rank, s.AugmentedRank);
 
         // Cramer: 2x + y = 5, x - y = 1 => D = -3, D1 = -6, D2 = -3
@@ -236,6 +249,20 @@ public class SpectralExamples
         Assert.Equal(new Rational[] { 1, 1, 4 }, general.Elements.Select(e => e.Evaluate(ctx)).ToArray());
         Assert.Equal((2, 2), (rank, augmented));
         Assert.Equal(new Rational[] { 2, 1 }, cramer.Elements.Select(e => Val(e)).ToArray());
+    }
+
+    [Fact]
+    public void CharacteristicPolynomialInOwnVariable()
+    {
+        #region CharacteristicPolynomialInOwnVariable
+        var t = Var.New();
+        var a = M(new[,] { { 2, 1 }, { 1, 2 } });
+        Expression chi = a.CharacteristicPolynomial(t);          // t^2 - 4t + 3, in the variable t itself
+        Expression zero = (chi - (t - 1) * (t - 3)).Expand().Simplify();
+        #endregion
+
+        Assert.Equal("0", zero.ToString());
+        Assert.Contains(t, chi.GetSymbols().Select(s => new VariableExpression(s)));
     }
 
     [Fact]

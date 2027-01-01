@@ -65,6 +65,19 @@ parameter and keeps its domain and guards:
 Own algorithms that identify variables by name get the same behaviour from `SymbolIsolation.Distinct`: it runs them with one symbol per
 name and translates the result back.
 
+Methods that take a variable by name (Fourier series, the first-order solvers, vector fields and their potential) mean the variable
+of that name in the expressions they are given, and their results contain it. Binding a value with `x.Is(...)` picks the variable
+itself, also where another one has the same name.
+
+Some analyses keep their letters as strings, so they cannot tell two variables of one name apart: multivariable functions, vector
+fields and Hessian matrices, circuit and parametric transfer functions, parametric linear systems and ranks, the letters of Routh and
+Lyapunov conditions and the recurrences of creative telescoping. They throw an `ArgumentException` that names the variable instead of
+merging the two; rename one of them. A `MultivariatePolynomialRing` over typed variables accepts only those symbols, and a compile
+parameter given as a string means the only variable of that name (or the shared one). A ring built
+from names takes the symbols of a ring over typed variables that it is combined with, in either order of the operands.
+
+Limitations: `Simplify` does not cancel a common factor in a quotient that contains two variables of one name.
+
 ## Scopes: declare, reuse, shadow
 
 `using var scope = SymbolScope.Begin(Domain.Reals);` makes a local scope **ambient** for the rest of the block,

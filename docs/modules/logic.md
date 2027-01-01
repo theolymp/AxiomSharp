@@ -55,7 +55,11 @@ Propositions are written the way the formulas read: with operators, or as text t
 | $p \uparrow q$, $p \downarrow q$ | – | `p.Nand(q)`, `p.Nor(q)` | `p nand q`, `p nor q` |
 | $\top$, $\bot$ | `true`, `false` (implicit conversion) | `BooleanExpression.True/False` | `1`, `0`, `true`, `false`, `⊤`, `⊥` |
 
-Several variables are declared at once with `var (a, b, c) = BooleanExpression.Variables("a", "b", "c");`.
+Several variables are declared at once with `var (a, b, c) = BooleanExpression.Variables("a", "b", "c");`. Values and
+variable lists are then given by the variables themselves; dictionaries and lists of names are accepted as a fallback.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#VariableObjects)]
+
 A `string` converts implicitly to a formula (`BooleanExpression p = "p";` is the variable $p$,
 `BooleanExpression f = "p -> q";` parses), `BooleanExpression.Parse` / `BooleanParser.TryParse` do the same explicitly with
 a `FormatException` carrying the position on a syntax error.
@@ -285,6 +289,20 @@ unary predicate.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#Quantifiers)]
 
+### Symbols as objects
+
+Predicate, function and constant symbols are objects with a fixed number of arguments:
+`var P = Predicate.New();` (one argument), `var R = Predicate.New(2);`, `var f = FunctionSymbol.New();`,
+`var c = ConstantSymbol.New();`. The source generator takes the name from the variable. `P[x]` is the atom, `f[x]` the
+term, and a constant is used directly as a term; a wrong number of arguments throws `ArgumentException` where the atom or
+term is built. `Interpretation<T>.With` gives a symbol its meaning.
+
+The object is the identity: two symbols of the same name are different symbols, and neither is the one written by name
+with `CreatePredicate` or `Term.Function`. Resolution renames symbols that share a name (`P`, `P_2`) before it starts, so
+they are never unified. The name-based forms remain for formulas read from text or files.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PredicateLogicExamples.cs#SymbolsAsObjects)]
+
 ### Semantics in a finite structure
 
 A structure $\mathcal{M}$ consists of a non-empty domain $D$ and interpretations of the symbols: a relation
@@ -460,12 +478,18 @@ variables are rejected. `SatSolver` has no such limit, but its running time is e
 functions with many overlapping prime implicants: beyond 62 candidates an exact branch and bound search replaces it (a greedy cover only if its budget of two million nodes runs out),
 and an expansion with more than 200000 products switches to the same search.
 
+Each clause of a resolution proof names its inference rule as a <xref:AxiomSharp.Logic.ClauseRule>.
+
 ## Limitations and known issues
 
+* A variable is identified by its name: two variables called `p` are the same proposition. Truth tables, models and
+  minimisation results report values by name.
 * `KarnaughMap`: `ToLatex` (MathJax/KaTeX) marks the groups by letters; outlines are drawn by `ToSvg`, `ToTypst` and `ToTikz`.
 * For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
   and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
   cover that need not be minimal, and only if the second search exceeds the budget does `MinimalCovers` contain just the optimum.
+* `Interpretation<T>.SatisfyingAssignments` returns the values keyed by variable name. The set of a bounded quantifier
+  is a set variable (`WithSubset`), not a predicate symbol.
 * Otherwise only the inherent limits stated above (exponential truth tables, semi-decidability of first-order validity).
 
 ## See also

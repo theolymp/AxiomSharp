@@ -183,7 +183,7 @@ public sealed class ReplacementRule : PatternRule
         {
             return _replacement(bindings);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException and not Solving.SearchLimitException)
         {
             context.Trace($"Rule '{Name}' failed: {ex.Message}");
             return null;

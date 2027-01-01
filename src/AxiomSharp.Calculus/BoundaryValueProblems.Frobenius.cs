@@ -12,7 +12,7 @@ namespace AxiomSharp.Calculus;
 /// <param name="LogCoefficient">$c$ (exact; $c = 1$ for a double root, possibly $0$ for $N \gt 0$, then no logarithm is needed).</param>
 /// <param name="Coefficients">$b_0, b_1, \dots$ (for $N \gt 0$: $b_0 = 1$, $b_N = 0$; for $N = 0$: $b_0 = 0$).</param>
 /// <param name="Partial">The truncated $y_2$ as an expression.</param>
-public sealed record LogarithmicSeriesSolution(SeriesSolution First, Rational Exponent, Rational LogCoefficient,
+public sealed partial record LogarithmicSeriesSolution(SeriesSolution First, Rational Exponent, Rational LogCoefficient,
     IReadOnlyList<Rational> Coefficients, Expression Partial);
 
 public static partial class BoundaryValueProblems
@@ -151,7 +151,7 @@ public static partial class BoundaryValueProblems
 /// $x^a\sum x^k\bigl(u_k\cos(\beta\ln x) - \beta v_k\sin(\beta\ln x)\bigr)$.</param>
 /// <param name="Second">$m \gt 0$: $y_2 = x^{a - \sqrt m}\sum(u_k - v_k\sqrt m)x^k$; $m \lt 0$: the imaginary part
 /// $x^a\sum x^k\bigl(\beta v_k\cos(\beta\ln x) + u_k\sin(\beta\ln x)\bigr)$.</param>
-public sealed record RadicalSeriesSolution(Rational RealPart, Rational Radicand, IReadOnlyList<Rational> RationalParts,
+public sealed partial record RadicalSeriesSolution(Rational RealPart, Rational Radicand, IReadOnlyList<Rational> RationalParts,
     IReadOnlyList<Rational> RadicalParts, Expression First, Expression Second)
 {
     /// <summary><c>true</c> for complex indicial roots ($m \lt 0$).</summary>

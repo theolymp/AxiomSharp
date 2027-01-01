@@ -10,7 +10,7 @@ public static partial class Interpolation
     /// The barycentric interpolation polynomial in <typeparamref name="T"/>:
     /// $P(x)=\dfrac{\sum_j \frac{w_j}{x-x_j}y_j}{\sum_j\frac{w_j}{x-x_j}}$ with $w_j=\prod_{k\ne j}(x_j-x_k)^{-1}$.
     /// </summary>
-    public sealed record BarycentricInterpolant<T>(T[] Nodes, T[] Values, T[] Weights) where T : INumber<T>
+    public sealed partial record BarycentricInterpolant<T>(T[] Nodes, T[] Values, T[] Weights) where T : INumber<T>
     {
         /// <summary>Evaluates in $O(n)$ operations (returns the data value at a node).</summary>
         public T Evaluate(T x)
@@ -78,7 +78,7 @@ public static partial class Interpolation
         /// <summary>
         /// A cubic spline in <typeparamref name="T"/>: on $[x_i,x_{i+1}]$ it is $A_i+B_it+C_it^2+D_it^3$ with $t=x-x_i$.
         /// </summary>
-        public sealed record SplineResult<T>(T[] Knots, T[] A, T[] B, T[] C, T[] D) where T : INumber<T>
+        public sealed partial record SplineResult<T>(T[] Knots, T[] A, T[] B, T[] C, T[] D) where T : INumber<T>
         {
             /// <summary>The spline at <paramref name="x"/> (outside the knots the end pieces are extended).</summary>
             public T Evaluate(T x)

@@ -326,7 +326,7 @@ internal sealed class ParallelRisch
             logs.Clear();
         }
 
-        logs = [.. logs.Where(p => !_exponentials.Any(g => p.Equals(_ring.Variable(g)))).DistinctBy(p => p.ToString())];
+        logs = [.. logs.Where(p => !_exponentials.Any(g => p.Equals(_ring.Variable(g)))).DistinctBy(p => ExpressionText.Key(p))];
 
         // degrees of the numerator
         int angleDegree = trig.Count == 0 ? 0 : f.N.Terms.Max(t => trig.Sum(g => t.Monomial[g])) + (W.IsConstant ? 0 : W.Terms.Max(t => trig.Sum(g => t.Monomial[g])));

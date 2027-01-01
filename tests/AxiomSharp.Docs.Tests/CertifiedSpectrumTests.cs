@@ -16,7 +16,7 @@ public class CertifiedSpectrumTests
         // eigenvalues 1/((k - 1/2)^2 pi^2), all positive
         var min = (X + Y - Expression.Abs(X - Y)) / 2;
         var s = new IntegralOperator(min, 0, 1).CertifiedSpectrum(degree: 10);
-        Assert.Equal("L2 projection", s.Method);
+        Assert.Equal(SpectralMethod.L2Projection, s.Method);
         Assert.True(s.IsSymmetric);
         Assert.True(s.Eigenvalues.Length >= 3, $"{s.Eigenvalues.Length} certified");
         Assert.All(s.Eigenvalues, e => Assert.True(e.Lower > 0));
@@ -40,7 +40,7 @@ public class CertifiedSpectrumTests
         // an independent computation that must fall into the certified intervals
         var t = new IntegralOperator(Expression.Exp(X * Y), 0, 1);
         var s = t.CertifiedSpectrum(degree: 16);
-        Assert.Equal("Taylor", s.Method);
+        Assert.Equal(SpectralMethod.Taylor, s.Method);
         Assert.True(s.IsSymmetric);
         Assert.True(s.ErrorBound < new Rational(1, 10_000_000), $"eps = {s.ErrorBound.ToDouble()}");
         Assert.True(s.Eigenvalues.Length >= 5, $"{s.Eigenvalues.Length} certified");
@@ -85,7 +85,7 @@ public class CertifiedSpectrumTests
     {
         // K = 1 + xy on [0, 1]: eigenvalues (4 -+ sqrt 13)/6
         var s = new IntegralOperator(1 + X * Y, 0, 1).CertifiedSpectrum();
-        Assert.Equal("exact", s.Method);
+        Assert.Equal(SpectralMethod.Exact, s.Method);
         Assert.Equal(Rational.Zero, s.ErrorBound);
         var r13 = RationalMath.Sqrt(13, 40);
         Assert.Equal(2, s.Eigenvalues.Length);

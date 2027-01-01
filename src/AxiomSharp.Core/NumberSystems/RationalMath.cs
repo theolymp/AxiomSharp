@@ -926,6 +926,24 @@ public static partial class RationalMath
 
     #endregion
 
+    // x rounded to the given number of decimal places, without trailing zeros: the text of a value known to be approximate
+    internal static string DecimalText(Rational x, int digits)
+    {
+        var scale = BigInteger.Pow(10, digits);
+        var units = (BigInteger.Abs(x.Numerator) * scale * 2 + x.Denominator) / (x.Denominator * 2);
+        // a value far below the last decimal place would read as 0 or lose its digits: six significant ones instead
+        if (!x.IsZero && (units.IsZero || (digits >= 6 && units < 1000 && new Rational(units, scale) != Rational.Abs(x))))
+        {
+            return x.ToDouble().ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var whole = BigInteger.DivRem(units, scale, out var rest);
+        var decimals = rest.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(digits, '0').TrimEnd('0');
+        var text = decimals.Length == 0 ? whole.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{whole}.{decimals}");
+        return x.IsNegative && !units.IsZero ? "-" + text : text;
+    }
+
     /// <summary>Rounds <paramref name="x"/> to a dyadic rational with absolute error $\lt 10^{-d}$ (shortens huge denominators).</summary>
     public static Rational Round(Rational x, int digits = DefaultDigits)
     {

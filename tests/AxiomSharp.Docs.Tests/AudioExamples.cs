@@ -1,8 +1,13 @@
+using AxiomSharp.Audio;
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.SignalProcessing;
 
 namespace AxiomSharp.Docs.Tests;
+
+// the class, not the namespace AxiomSharp.Dynamics
+using Dynamics = AxiomSharp.SignalProcessing.Dynamics;
 
 /// <summary>Samples for the audio sections of docs/modules/signal-processing.md.</summary>
 public class AudioExamples
@@ -66,7 +71,11 @@ public class AudioExamples
         var closed = gate.Output(-90);                      // -150 dB
         var alpha = Dynamics.SmoothingCoefficient(new Rational(1, 100), 48000, 30);   // e^(-1/480)
         var samples = comp.Apply([0.1, 0.9, 0.9, 0.1], 48000, attack: 0.001, release: 0.1);
+        double[] signal = [0.1, 0.9, 0.9, 0.1];             // sample rate and times with units
+        var envelope = comp.Apply(signal, 48.Kilohertz(), 5.Milliseconds(), 100.Milliseconds());
         #endregion
+
+        Assert.Equal(comp.Apply(signal, 48000, attack: 0.005, release: 0.1), envelope);
 
         Assert.Equal(-14, output);
         Assert.Equal(new Rational(39, 16), gainAtThreshold);
@@ -153,5 +162,20 @@ public class AudioExamples
 
         Assert.Equal([500, 1500], notches);
         Assert.Equal(188, samples);
+    }
+
+    [Fact]
+    public void TimesAndFrequenciesWithUnits()
+    {
+        #region Units
+        var tone = ToneGenerator.Sine(48.Kilohertz(), 48000, 440.Hertz());
+        var echo = new DelayEffect<double>(48000, 250.Milliseconds(), maxSeconds: 1.Seconds());
+        var chorus = ModulatedDelays.Chorus<double>(48000, 1.5.Hertz());
+        var limiter = new LookAheadLimiter<double>(48000, -1, 5.Milliseconds(), 50.Milliseconds());
+
+        Assert.Equal((Rational)48000, tone.SampleRate);
+        Assert.Equal((Rational)12000, echo.DelaySamples);
+        Assert.Equal(new Rational(3, 2), chorus.Rate);
+        #endregion
     }
 }

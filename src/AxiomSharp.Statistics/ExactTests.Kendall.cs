@@ -73,7 +73,7 @@ public static partial class ExactTests
 
         var p = new Rational(extreme, all);
         Steps.Add($"Exact permutation distribution of Kendall's S: S = {observed}, p = {p}");
-        return Result("Kendall rank correlation test (exact)", observed, p, alpha, "the variables are monotonically associated");
+        return Result(StatisticalTest.KendallCorrelation, observed, p, alpha, "the variables are monotonically associated");
     }
 
     // S = n(n-1)/2 - 2 * inversions

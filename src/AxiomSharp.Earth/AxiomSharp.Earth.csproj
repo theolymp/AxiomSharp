@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Earth sciences as exact mathematics: geodesy on the sphere and the ellipsoid, map projections with their distortion, hydrostatic atmosphere layers, water waves and a zero-dimensional energy balance.</Description>
+    <PackageTags>$(PackageTags);geodesy;geodesic;projection;mercator;utm;atmosphere;waves;climate</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
+  </ItemGroup>
+
+</Project>

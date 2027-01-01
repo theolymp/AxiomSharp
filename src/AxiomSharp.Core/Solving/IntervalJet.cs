@@ -191,9 +191,100 @@ internal readonly record struct Bounds(double Lo, double Hi)
         : double.IsPositiveInfinity(x) ? new(double.PositiveInfinity, double.PositiveInfinity)
         : x == 1 ? Zero : Around(RationalMath.Ln(Exact(x)!.Value, Digits), Error);
 
+    /// <summary>Encloses $\operatorname{erf} x = \frac{2}{\sqrt\pi}\, e^{-x^2} \sum_{n \ge 0} \frac{2^n x^{2n+1}}{1 \cdot 3 \cdots (2n+1)}$.
+    /// All terms have the sign of $x$, so nothing cancels; once each term is less than half the previous one, the omitted
+    /// ones add up to less than the last one.</summary>
+    public static Bounds ErfAt(double x)
+    {
+        if (x == 0)
+        {
+            return Zero;
+        }
+
+        if (x < 0)
+        {
+            return -ErfAt(-x);
+        }
+
+        // 1 - erf 6 < 1e-16, less than the gap below 1
+        if (x >= 6)
+        {
+            return new(Math.BitDecrement(1.0), 1);
+        }
+
+        var at = new Bounds(x, x);
+        var twice = new Bounds(2, 2) * at * at;
+        Bounds term = at, sum = at;
+        for (int n = 1; n < 500; n++)
+        {
+            term = term * twice * Around(new Rational(1, 2 * n + 1));
+            sum += term;
+            if (twice.Hi < n && term.Hi <= 1e-18 * sum.Lo)
+            {
+                break;
+            }
+        }
+
+        sum += new Bounds(0, term.Hi);
+        var square = at * at;
+        var bell = new Bounds(ExpAt(-square.Hi).Lo, ExpAt(-square.Lo).Hi);
+        var result = new Bounds(2, 2) * Pi.Monotone(v => RootAt(v, 2)).Reciprocal()!.Value * bell * sum;
+        return result.Meet(new(0, 1)) ?? new(1, 1);
+    }
+
     public static Bounds AtanAt(double x) => x == 0 ? Zero
         : double.IsInfinity(x) || Math.Abs(x) > 1e15 ? x > 0 ? new(1.57, Pi.Hi / 2) : new(-Pi.Hi / 2, -1.57)
         : Around(RationalMath.Atan(Exact(x)!.Value, Digits), Error);
+
+    // ln(|x| + sqrt(x^2 + 1)), odd; both terms are positive, so nothing cancels
+    public static Bounds ArsinhAt(double x)
+    {
+        if (x == 0 || double.IsInfinity(x))
+        {
+            return new(x, x);
+        }
+
+        var a = Around(Exact(Math.Abs(x))!.Value);
+        var square = a * a + One;
+        var sum = a + new Bounds(RootAt(square.Lo, 2).Lo, RootAt(square.Hi, 2).Hi);
+        var value = new Bounds(LnAt(sum.Lo).Lo, LnAt(sum.Hi).Hi);
+        return x > 0 ? value : -value;
+    }
+
+    // ln(x + sqrt((x - 1)(x + 1))) for x >= 1
+    public static Bounds ArcoshAt(double x)
+    {
+        if (x <= 1)
+        {
+            return Zero;
+        }
+
+        if (double.IsPositiveInfinity(x))
+        {
+            return new(x, x);
+        }
+
+        var a = Around(Exact(x)!.Value);
+        var product = (a - One) * (a + One);
+        var sum = a + new Bounds(RootAt(Math.Max(0, product.Lo), 2).Lo, RootAt(product.Hi, 2).Hi);
+        return new(Math.Max(0, LnAt(sum.Lo).Lo), LnAt(sum.Hi).Hi);
+    }
+
+    public static Bounds ArtanhAt(double x)
+    {
+        if (x == 0)
+        {
+            return Zero;
+        }
+
+        if (Math.Abs(x) >= 1)
+        {
+            return x > 0 ? new(double.PositiveInfinity, double.PositiveInfinity) : new(double.NegativeInfinity, double.NegativeInfinity);
+        }
+
+        var r = Exact(x)!.Value;
+        return Around(RationalMath.Ln((1 + r) / (1 - r), Digits), Error) * new Bounds(0.5, 0.5);
+    }
 
     public static Bounds AsinAt(double x) => x == 0 ? Zero : Around(RationalMath.Asin(Exact(x)!.Value, Digits), Error);
 
@@ -528,6 +619,11 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
         return new(c, u.Smooth);
     }
 
+    // log_b u = ln u / ln b
+    private static IntervalJet? LnBase(IntervalJet u, int b, int order)
+        => Ln(u) is { } numerator && Ln(Constant(new Bounds(b, b), order)) is { } ofBase && Inverse(ofBase) is { } inverse
+            ? Product(numerator, inverse) : null;
+
     private static IntervalJet? Ln(IntervalJet u)
     {
         if (u.C[0].Hi <= 0)
@@ -632,17 +728,20 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
             return Constant(Bounds.ExpAt(1), order);
         }
 
-        if (Of(f.Argument, x, X, order) is not { } u)
-        {
-            return null;
-        }
+        return Of(f.Argument, x, X, order) is { } u ? Apply(name, f.FunctionName, u, order) : null;
+    }
 
+    // name(u) for a function of one argument
+    private static IntervalJet? Apply(string name, string written, IntervalJet u, int order)
+    {
         var one = Constant(Bounds.One, order);
         IntervalJet Scale(IntervalJet a, double s) => a with { C = Array.ConvertAll(a.C, v => v * new Bounds(s, s)) };
         switch (name)
         {
             case "exp": return Exp(u);
             case "ln" or "log": return Ln(u);
+            case "log10": return LnBase(u, 10, order);
+            case "log2": return LnBase(u, 2, order);
             case "sin": return SinCos(u).Sin;
             case "cos": return SinCos(u).Cos;
             case "sqrt": return Root(u, 1, 2);
@@ -704,6 +803,82 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
                     slope.C[0] = slope.C[0].Meet(new(1, double.PositiveInfinity)) ?? new(1, double.PositiveInfinity);
                     return Integrated(value, u, falls ? Scale(slope, -1) : slope, u.C[0] == b);
                 }
+            case "coth": return Apply("tanh", written, u, order) is { } tanh ? Inverse(tanh) : null;
+            case "sech": return Apply("cosh", written, u, order) is { } coshine ? Inverse(coshine) : null;
+            case "csch": return Apply("sinh", written, u, order) is { } sine ? Inverse(sine) : null;
+            case "arsinh" or "asinh" or "arcsinh":
+                return Inverse(Root(Sum(Power(u, 2), one), 1, 2)!) is { } rise ? Integrated(u.C[0].Monotone(Bounds.ArsinhAt), u, rise, true) : null;
+            case "arcosh" or "acosh" or "arccosh": return Arcosh(u);
+            case "artanh" or "atanh" or "arctanh": return Artanh(u);
+            case "arcoth" or "acoth" or "arccoth":
+                if (u.C[0].Lo >= -1 && u.C[0].Hi <= 1)
+                {
+                    return null;
+                }
+
+                return Branch(u) is { } side ? Artanh(Inverse(side.Jet)!) is { } area ? area with { Smooth = area.Smooth && !side.Cut } : null
+                    : Rough(Bounds.All, order, false);
+            case "arsech" or "asech" or "arcsech":
+                {
+                    if (u.C[0].Hi <= 0 || u.C[0].Lo > 1)
+                    {
+                        return null;
+                    }
+
+                    if (u.C[0].Lo <= 0)
+                    {
+                        // from arsech of the upper end up to the pole at 0
+                        double least = u.C[0].Hi >= 1 ? 0 : Bounds.ArcoshAt((Bounds.One * new Bounds(u.C[0].Hi, u.C[0].Hi).Reciprocal()!.Value).Lo).Lo;
+                        return Rough(new(Math.Max(0, least), double.PositiveInfinity), order, false);
+                    }
+
+                    return Arcosh(Inverse(u)!);
+                }
+            case "arcsch" or "acsch" or "arccsch":
+                if (u.C[0].Lo <= 0 && u.C[0].Hi >= 0)
+                {
+                    return u.C[0].Lo == u.C[0].Hi ? null : Rough(Bounds.All, order, false);
+                }
+
+                return Apply("arsinh", written, Inverse(u)!, order);
+            case "asec" or "arcsec" or "acsc" or "arccsc":
+                {
+                    if (u.C[0].Lo > -1 && u.C[0].Hi < 1)
+                    {
+                        return null;
+                    }
+
+                    string of = name is "asec" or "arcsec" ? "arccos" : "arcsin";
+                    if (Branch(u) is { } half)
+                    {
+                        return Apply(of, written, Inverse(half.Jet)!, order) is { } angle ? angle with { Smooth = angle.Smooth && !half.Cut } : null;
+                    }
+
+                    return Rough(of == "arccos" ? new(0, Bounds.Pi.Hi) : new Bounds(-Bounds.Pi.Hi / 2, Bounds.Pi.Hi / 2), order, false);
+                }
+            case "acot" or "arccot":
+                // arctan(1/u) for u > 0 keeps the limit 0 at infinity exact, which pi/2 - arctan u cannot
+                if (u.C[0].Lo > 0 && Inverse(u) is { } reciprocal)
+                {
+                    return Apply("arctan", written, reciprocal, order);
+                }
+
+                return Sum(Constant(Bounds.Pi * new Bounds(0.5, 0.5), order), Scale(Apply("arctan", written, u, order)!, -1));
+            case "cbrt":
+                {
+                    if (u.C[0].Lo >= 0)
+                    {
+                        return Root(u, 1, 3);
+                    }
+
+                    if (u.C[0].Hi <= 0)
+                    {
+                        return Root(Scale(u, -1), 1, 3) is { } mirrored ? Scale(mirrored, -1) : null;
+                    }
+
+                    // odd and increasing, with an infinite slope at 0
+                    return Rough(u.C[0].Monotone(v => v < 0 ? -Bounds.RootAt(-v, 3) : Bounds.RootAt(v, 3)), order, u.Smooth);
+                }
             case "abs":
                 {
                     int sign = u.C[0].Lo >= 0 ? 1 : u.C[0].Hi <= 0 ? -1 : 0;
@@ -720,8 +895,83 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
 
                     return j;
                 }
-            default: throw new UnknownFunctionException(f.FunctionName);
+            case "sign" or "sgn" or "signum":
+                {
+                    var v = u.C[0];
+                    return v.Lo > 0 ? Step(1, 1, u) : v.Hi < 0 ? Step(-1, -1, u) : v.Lo == 0 && v.Hi == 0 ? Step(0, 0, u) : Step(v.Lo < 0 ? -1 : 0, v.Hi > 0 ? 1 : 0, u);
+                }
+            // 1 from 0 on, 0 before
+            case "heaviside" or "step": return Step(u.C[0].Lo >= 0 ? 1 : 0, u.C[0].Hi >= 0 ? 1 : 0, u);
+            case "floor": return Step(Math.Floor(u.C[0].Lo), Math.Floor(u.C[0].Hi), u);
+            case "ceil" or "ceiling": return Step(Math.Ceiling(u.C[0].Lo), Math.Ceiling(u.C[0].Hi), u);
+            case "round": return Step(Math.Round(u.C[0].Lo), Math.Round(u.C[0].Hi), u);
+            case "frac":
+                {
+                    // u - k between two jumps
+                    double k = Math.Floor(u.C[0].Lo);
+                    return double.IsFinite(k) && k == Math.Floor(u.C[0].Hi) ? Sum(u, Constant(new(-k, -k), order)) : Rough(new(0, 1), order, false);
+                }
+            case "erf":
+                {
+                    // increasing with the derivative 2 e^(-u^2) / sqrt(pi)
+                    var square = Power(u, 2);
+                    var bell = Exp(square with { C = Array.ConvertAll(square.C, v => -v) });
+                    var factor = new Bounds(2, 2) * Bounds.Pi.Monotone(v => Bounds.RootAt(v, 2)).Reciprocal()!.Value;
+                    return Integrated(u.C[0].Monotone(Bounds.ErfAt), u, Product(Constant(factor, order), bell), true);
+                }
+            default: throw new UnknownFunctionException(written);
         }
+    }
+
+    // a nondecreasing step function with the values low and high at the ends of the range of u: continuous, with all
+    // derivatives 0, where the two agree; otherwise a jump lies inside and only the hull is known
+    private static IntervalJet Step(double low, double high, IntervalJet u)
+        => low == high ? Constant(new(low, high), u.C.Length - 1) with { Smooth = u.Smooth } : Rough(new(low, high), u.C.Length - 1, false);
+
+    // the one side of |u| >= 1 that u meets, cut to it; null where it meets both
+    private static (IntervalJet Jet, bool Cut)? Branch(IntervalJet u)
+    {
+        var v = u.C[0];
+        if (v.Lo > -1 && v.Hi >= 1)
+        {
+            return (u with { C = [new(Math.Max(1, v.Lo), v.Hi), .. u.C.AsSpan(1)] }, v.Lo < 1);
+        }
+
+        return v.Hi < 1 && v.Lo <= -1 ? (u with { C = [new(v.Lo, Math.Min(-1, v.Hi)), .. u.C.AsSpan(1)] }, v.Hi > -1) : null;
+    }
+
+    // arcosh u on u >= 1; the slope 1/sqrt(u^2 - 1) is infinite at 1
+    private static IntervalJet? Arcosh(IntervalJet u)
+    {
+        if (u.C[0].Hi < 1)
+        {
+            return null;
+        }
+
+        var b = new Bounds(Math.Max(1, u.C[0].Lo), u.C[0].Hi);
+        var inside = u with { C = [b, .. u.C.AsSpan(1)] };
+        int order = u.C.Length - 1;
+        var square = Sum(Power(inside, 2), Constant(new(-1, -1), order));
+        var slope = (Root(square, 1, 2) is { } r ? Inverse(r) : null) ?? Rough(Bounds.All, order, true);
+        slope.C[0] = slope.C[0].Meet(new(0, double.PositiveInfinity)) ?? new(0, double.PositiveInfinity);
+        return Integrated(b.Monotone(Bounds.ArcoshAt), u, slope, u.C[0].Lo >= 1);
+    }
+
+    // artanh u on -1 < u < 1
+    private static IntervalJet? Artanh(IntervalJet u)
+    {
+        if (u.C[0].Hi <= -1 || u.C[0].Lo >= 1)
+        {
+            return null;
+        }
+
+        var b = new Bounds(Math.Max(-1, u.C[0].Lo), Math.Min(1, u.C[0].Hi));
+        var inside = u with { C = [b, .. u.C.AsSpan(1)] };
+        int order = u.C.Length - 1;
+        var rest = Sum(Constant(Bounds.One, order), Power(inside, 2) with { C = Array.ConvertAll(Power(inside, 2).C, v => -v) });
+        var slope = Inverse(rest) ?? Rough(Bounds.All, order, true);
+        slope.C[0] = slope.C[0].Meet(new(1, double.PositiveInfinity)) ?? new(1, double.PositiveInfinity);
+        return Integrated(b.Monotone(Bounds.ArtanhAt), u, slope, u.C[0].Lo > -1 && u.C[0].Hi < 1);
     }
 
     // On an unbounded interval a product such as x e^(-x) is 0 times infinity. If the logarithmic derivative has one sign, |f| is monotone

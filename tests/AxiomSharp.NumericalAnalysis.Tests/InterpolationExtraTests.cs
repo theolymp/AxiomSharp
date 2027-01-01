@@ -166,7 +166,7 @@ public class InterpolationExtraTests
         var ys = xs.Select(v => v * v * v - v).ToArray();
         var spline = Interpolation.CubicSpline.ClampedSpline(xs, ys, -1, 47);
 
-        Assert.Equal("Clamped", spline.BoundaryCondition);
+        Assert.Equal(SplineBoundary.Clamped, spline.BoundaryCondition);
         foreach (var t in new[] { new Rational(1, 2), new Rational(2), new Rational(7, 2) })
         {
             Assert.Equal(t * t * t - t, Interpolation.CubicSpline.Evaluate(spline, t));

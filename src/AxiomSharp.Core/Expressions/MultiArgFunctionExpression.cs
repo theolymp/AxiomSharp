@@ -85,8 +85,14 @@ public record MultiArgFunctionExpression : FunctionExpression
         Args.Aggregate(ImmutableHashSet<string>.Empty, (set, a) => set.Union(a.GetVariables()));
 
     /// <inheritdoc/>
-    protected override Expression SimplifyInternal() =>
-        new MultiArgFunctionExpression(FunctionName, Args.Select(a => a.Simplify()));
+    protected override Expression SimplifyInternal()
+    {
+        var args = Args.Select(a => a.Simplify()).ToArray();
+        return FunctionName == KnownFunctions.Atan2 && args is [var y, var x]
+            && Simplification.RadicalReduction.Atan2SpecialAngle(y, x) is { } angle
+                ? angle
+                : new MultiArgFunctionExpression(FunctionName, args);
+    }
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider) =>

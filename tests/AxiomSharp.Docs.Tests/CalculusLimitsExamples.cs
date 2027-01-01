@@ -249,4 +249,17 @@ public class CalculusLimitsExamples
 
         Assert.Contains("EllipticPi", F!.ToString());
     }
+
+    [Fact]
+    public void ApproximateLimit()
+    {
+        #region ApproximateLimit
+        var e = Limits.LimitAtInfinity(Fn.Pow(1 + 1 / x, x), (VariableExpression)x);
+        var exact = e.IsExact;                 // false: Value is a rounding of e
+        var term = e.ToExpression();           // the exact term exp(1)
+        #endregion
+
+        Assert.False(exact);
+        Assert.Equal("exp(1)", term.ToString());
+    }
 }

@@ -10,3 +10,4 @@ or above a long one, is its value. Every sample is compiled and run as a unit te
 | Page | Paper | Modules |
 |---|---|---|
 | [RSA](rsa.md) | Rivest, Shamir and Adleman, public-key encryption and signatures (1978) | [Number theory](../modules/number-theory.md) |
+| [Communication](shannon.md) | Shannon, entropy, source coding and channel capacity (1948) | [Statistics](../modules/statistics.md), [Calculus](../modules/calculus.md) |

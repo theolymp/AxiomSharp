@@ -21,7 +21,12 @@ public class ODESolution
     /// <summary>Closed-form or implicit solution expression, if one was found.</summary>
     public Expression? AnalyticalSolution { get; set; }
     /// <summary>Name of the method that produced the solution.</summary>
-    public string Method { get; set; } = string.Empty;
+    public DifferentialMethod Method { get; set; }
+
+    /// <summary>The method as readable text.</summary>
+    public string Description { get => _description ?? Method.ToString(); set => _description = value; }
+
+    private string? _description;
     /// <summary><c>true</c> for an analytical solution, <c>false</c> for a numerical one or a failed attempt.</summary>
     public bool IsExact { get; set; }
     /// <summary>Number of steps taken by a numerical method.</summary>
@@ -71,11 +76,17 @@ public static class OrdinaryDifferentialEquations
         public string DependentVariable { get; }
 
         /// <summary>Creates $y' = f(x, y)$ for the given right-hand side and variable names.</summary>
-        public FirstOrderODE(Expression f, string independentVar = "x", string dependentVar = "y")
+        public FirstOrderODE(Expression f, VariableExpression x, VariableExpression y)
         {
-            RightHandSide = new MultivariableFunction(f, independentVar, dependentVar);
-            IndependentVariable = independentVar;
-            DependentVariable = dependentVar;
+            RightHandSide = new MultivariableFunction(f, VariableList.Create([x, y]));
+            IndependentVariable = x.Name;
+            DependentVariable = y.Name;
+        }
+
+        /// <summary>The same equation with the variables by name, for input read at run time.</summary>
+        public FirstOrderODE(Expression f, string independentVar = "x", string dependentVar = "y")
+            : this(f, Named(independentVar, f), Named(dependentVar, f))
+        {
         }
 
         /// <summary>
@@ -109,6 +120,10 @@ public static class OrdinaryDifferentialEquations
     }
 
 
+    // the variable a name means in the given formulas, so that results keep it
+    private static VariableExpression Named(string name, params Expression[] formulas) =>
+        SymbolIsolation.Meant([.. formulas.SelectMany(e => e.GetSymbols())], name);
+
     private static bool HasUnevaluatedIntegral(Expression e)
         => e is MultiArgFunctionExpression { FunctionName: "integral" } || e is IndefiniteIntegral
            || e.GetChildren().Any(HasUnevaluatedIntegral);
@@ -119,11 +134,11 @@ public static class OrdinaryDifferentialEquations
     /// </summary>
     /// <remarks><see cref="ODESolution.IsExact"/> is false if one of the integrals has no closed form (it then stays as an
     /// unevaluated <c>integral(…)</c> marker).</remarks>
-    public static ODESolution SolveSeparable(Expression f_x, Expression g_y, string x_var = "x", string y_var = "y")
+    public static ODESolution SolveSeparable(Expression f_x, Expression g_y, VariableExpression x, VariableExpression y)
     {
         Steps.AddFormula("Separate the variables", $"\\frac{{dy}}{{{g_y.ToLatex()}}} = {f_x.ToLatex()}\\,dx", "separation of variables");
-        var leftSide = (Expression.Constant(Rational.One) / g_y).Integrate(y_var);
-        var rightSide = f_x.Integrate(x_var);
+        var leftSide = (Expression.Constant(Rational.One) / g_y).Integrate(y);
+        var rightSide = f_x.Integrate(x);
         var C = Expression.Symbol("C");
         var implicitSolution = (leftSide - rightSide - C).Tidy();
         Steps.AddFormula("Integrate both sides", $"{leftSide.ToLatex()} = {rightSide.ToLatex()} + C", "integration");
@@ -131,10 +146,15 @@ public static class OrdinaryDifferentialEquations
         return new ODESolution
         {
             AnalyticalSolution = implicitSolution,
-            Method = exact ? "Separation of variables" : "Separation of variables (integral without closed form)",
+            Method = DifferentialMethod.SeparationOfVariables,
+            Description = exact ? "Separation of variables" : "Separation of variables (integral without closed form)",
             IsExact = exact
         };
     }
+
+    /// <summary>The separable equation with the variables by names, for input read at run time.</summary>
+    public static ODESolution SolveSeparable(Expression f_x, Expression g_y, string x_var = "x", string y_var = "y")
+        => SolveSeparable(f_x, g_y, Named(x_var, f_x, g_y), Named(y_var, f_x, g_y));
 
     /// <summary>
     /// $e^{P}$ with $e^{k\ln|g|}$ written as the power $g^k$ for an integer $k$: on an interval without a zero of $g$ this changes the
@@ -179,13 +199,13 @@ public static class OrdinaryDifferentialEquations
     /// Linear first-order equation $y' + p(x)\,y = q(x)$ with the integrating factor $\mu = e^{\int p\,dx}$:
     /// $y = \frac{1}{\mu}\Bigl(\int \mu\,q\,dx + C\Bigr)$.
     /// </summary>
-    public static ODESolution SolveLinearFirstOrder(Expression p_x, Expression q_x, string x_var = "x")
+    public static ODESolution SolveLinearFirstOrder(Expression p_x, Expression q_x, VariableExpression x)
     {
-        var integral_p = p_x.Integrate(x_var);
+        var integral_p = p_x.Integrate(x);
         var mu = IntegratingFactor(integral_p);
-        Steps.AddFormula("Integrating factor", $"\\mu = e^{{\\int {p_x.ToLatex()}\\,d{x_var}}} = {mu.ToLatex()}", "integrating factor");
+        Steps.AddFormula("Integrating factor", $"\\mu = e^{{\\int {p_x.ToLatex()}\\,d{x.Name}}} = {mu.ToLatex()}", "integrating factor");
         var integrand = Normal(mu * q_x);
-        var integral_muq = integrand.IsZero ? Expression.Constant(Rational.Zero) : integrand.Integrate(x_var);
+        var integral_muq = integrand.IsZero ? Expression.Constant(Rational.Zero) : integrand.Integrate(x);
         var C = Expression.Symbol("C");
         var solution = ((integral_muq + C) / mu).Tidy();
         // μ = g·e^{u}: multiply by 1/μ = e^{-u}/g term by term, so that (x e^x - e^x + C)/e^x reads x - 1 + C e^{-x}
@@ -205,10 +225,15 @@ public static class OrdinaryDifferentialEquations
         return new ODESolution
         {
             AnalyticalSolution = solution,
-            Method = exact ? "Integrating factor" : "Integrating factor (integral without closed form)",
+            Method = DifferentialMethod.IntegratingFactor,
+            Description = exact ? "Integrating factor" : "Integrating factor (integral without closed form)",
             IsExact = exact
         };
     }
+
+    /// <summary>The linear equation with the variable by names, for input read at run time.</summary>
+    public static ODESolution SolveLinearFirstOrder(Expression p_x, Expression q_x, string x_var = "x")
+        => SolveLinearFirstOrder(p_x, q_x, Named(x_var, p_x, q_x));
 
     // 1/μ for μ = e^{u} or g·e^{u}: e^{-u} or e^{-u}/g; null without an exponential factor
     private static Expression? ExponentialReciprocal(Expression mu) => mu switch
@@ -273,24 +298,24 @@ public static class OrdinaryDifferentialEquations
     /// $z' + (1-n)p\,z = (1-n)q$, then $y = z^{1/(1-n)}$. For $n = 0$ the equation is linear; for $n = 1$ it is
     /// $y' + (p - q)\,y = 0$.
     /// </summary>
-    public static ODESolution SolveBernoulli(Expression p_x, Expression q_x, Rational n, string x_var = "x")
+    public static ODESolution SolveBernoulli(Expression p_x, Expression q_x, Rational n, VariableExpression x)
     {
         if (n == Rational.One)
         {
             Steps.Add("n = 1: the equation is y' + (p - q) y = 0", (p_x - q_x).Tidy());
-            return SolveLinearFirstOrder((p_x - q_x).Tidy(), Expression.Constant(Rational.Zero), x_var);
+            return SolveLinearFirstOrder((p_x - q_x).Tidy(), Expression.Constant(Rational.Zero), x);
         }
         if (n == Rational.Zero)
         {
-            return SolveLinearFirstOrder(p_x, q_x, x_var);
+            return SolveLinearFirstOrder(p_x, q_x, x);
         }
 
         var one_minus_n = Rational.One - n;
         Steps.AddFormula("Substitution", $"z = y^{{{LatexFormatter.Format(one_minus_n)}}}", "Bernoulli substitution");
-        var z_solution = SolveLinearFirstOrder((Expression.Constant(one_minus_n) * p_x).Tidy(), (Expression.Constant(one_minus_n) * q_x).Tidy(), x_var);
+        var z_solution = SolveLinearFirstOrder((Expression.Constant(one_minus_n) * p_x).Tidy(), (Expression.Constant(one_minus_n) * q_x).Tidy(), x);
         if (z_solution.AnalyticalSolution is null)
         {
-            return new ODESolution { Method = "Bernoulli equation (failed)", IsExact = false };
+            return new ODESolution { Method = DifferentialMethod.None, Description = "Bernoulli equation (failed)", IsExact = false };
         }
 
         var y_solution = Expression.Power(z_solution.AnalyticalSolution, Expression.Constant(Rational.One / one_minus_n)).Tidy();
@@ -298,63 +323,83 @@ public static class OrdinaryDifferentialEquations
         return new ODESolution
         {
             AnalyticalSolution = y_solution,
-            Method = "Bernoulli substitution",
+            Method = DifferentialMethod.BernoulliSubstitution,
+            Description = "Bernoulli substitution",
             IsExact = z_solution.IsExact
         };
     }
 
+    /// <summary>The Bernoulli equation with the variable by names, for input read at run time.</summary>
+    public static ODESolution SolveBernoulli(Expression p_x, Expression q_x, Rational n, string x_var = "x")
+        => SolveBernoulli(p_x, q_x, n, Named(x_var, p_x, q_x));
+
     /// <summary>Checks the exactness condition $\partial M/\partial y = \partial N/\partial x$ of $M\,dx + N\,dy = 0$.</summary>
-    public static bool IsExact(Expression M, Expression N, string x_var = "x", string y_var = "y")
+    public static bool IsExact(Expression M, Expression N, VariableExpression x, VariableExpression y)
     {
-        var dM_dy = M.Differentiate(y_var);
-        var dN_dx = N.Differentiate(x_var);
+        var dM_dy = M.Differentiate(y);
+        var dN_dx = N.Differentiate(x);
         bool exact = SymbolicIdentity.AreEqual(dM_dy, dN_dx);
         Steps.AddFormula(exact ? "Exactness condition holds" : "Exactness condition fails",
-            $"\\frac{{\\partial M}}{{\\partial {y_var}}} = {dM_dy.ToLatex()},\\quad \\frac{{\\partial N}}{{\\partial {x_var}}} = {dN_dx.ToLatex()}", "exactness test");
+            $"\\frac{{\\partial M}}{{\\partial {y.Name}}} = {dM_dy.ToLatex()},\\quad \\frac{{\\partial N}}{{\\partial {x.Name}}} = {dN_dx.ToLatex()}", "exactness test");
         return exact;
     }
+
+    /// <summary>The exactness test with the variables by names, for input read at run time.</summary>
+    public static bool IsExact(Expression M, Expression N, string x_var = "x", string y_var = "y")
+        => IsExact(M, N, Named(x_var, M, N), Named(y_var, M, N));
 
     /// <summary>
     /// Exact equation $M\,dx + N\,dy = 0$: the potential $F = \int M\,dx + h(y)$ with $h' = N - \partial_y\int M\,dx$;
     /// the solution is $F(x, y) = C$, returned as $F - C$.
     /// </summary>
-    public static ODESolution SolveExact(Expression M, Expression N, string x_var = "x", string y_var = "y")
+    public static ODESolution SolveExact(Expression M, Expression N, VariableExpression x, VariableExpression y)
     {
-        if (!IsExact(M, N, x_var, y_var))
+        if (!IsExact(M, N, x, y))
         {
-            return new ODESolution { Method = "Exact equation (not exact)", IsExact = false };
+            return new ODESolution { Method = DifferentialMethod.None, Description = "Exact equation (not exact)", IsExact = false };
         }
 
-        var F = M.Integrate(x_var);
-        var g_prime = Normal(N - F.Differentiate(y_var));
-        var g = g_prime.IsZero ? Expression.Constant(Rational.Zero) : g_prime.Integrate(y_var);
+        var F = M.Integrate(x);
+        var g_prime = Normal(N - F.Differentiate(y));
+        var g = g_prime.IsZero ? Expression.Constant(Rational.Zero) : g_prime.Integrate(y);
         var potential = (F + g).Tidy();
         Steps.Add("Potential F(x, y) with F_x = M, F_y = N", potential, "exact equation");
         var C = Expression.Symbol("C");
         return new ODESolution
         {
             AnalyticalSolution = (potential - C).Tidy(),
-            Method = "Exact equation",
+            Method = DifferentialMethod.ExactEquation,
+            Description = "Exact equation",
             IsExact = !HasUnevaluatedIntegral(potential)
         };
     }
 
+    /// <summary>The exact equation with the variables by names, for input read at run time.</summary>
+    public static ODESolution SolveExact(Expression M, Expression N, string x_var = "x", string y_var = "y")
+        => SolveExact(M, N, Named(x_var, M, N), Named(y_var, M, N));
+
     /// <summary>
     /// Solve homogeneous equation dy/dx = f(y/x)
     /// </summary>
-    public static ODESolution SolveHomogeneous(Expression f_of_u, string x_var = "x", string y_var = "y")
+    public static ODESolution SolveHomogeneous(Expression f_of_u, VariableExpression x, VariableExpression y)
+    {
+        ArgumentNullException.ThrowIfNull(f_of_u);
+        return SolveHomogeneous(f_of_u, x, y, SymbolIsolation.Meant(f_of_u.GetSymbols(), "u"));
+    }
+
+    /// <summary>The homogeneous equation $y' = f(u)$, $u = y/x$, with the substitution variable $u$ of <paramref name="f_of_u"/> as an object.</summary>
+    public static ODESolution SolveHomogeneous(Expression f_of_u, VariableExpression x, VariableExpression y, VariableExpression u)
     {
         try
         {
             // Substitution: u = y/x, y = ux, dy/dx = u + x(du/dx)
             // This gives: u + x(du/dx) = f(u), so x(du/dx) = f(u) - u
 
-            var u_var = "u";
-            var f_minus_u = f_of_u - Expression.Variable(u_var);
+            var f_minus_u = f_of_u - u;
 
             // Separable: dx/x = du/(f(u) - u)
-            var left_integral = (Expression.Constant(Rational.One) / Expression.Variable(x_var)).Integrate(x_var);
-            var right_integral = (Expression.Constant(Rational.One) / f_minus_u).Integrate(u_var);
+            var left_integral = (Expression.Constant(Rational.One) / x).Integrate(x);
+            var right_integral = (Expression.Constant(Rational.One) / f_minus_u).Integrate(u);
 
             // ln|x| = ∫du/(f(u)-u) + C
             var implicit_solution = left_integral - right_integral;
@@ -363,7 +408,8 @@ public static class OrdinaryDifferentialEquations
             return new ODESolution
             {
                 AnalyticalSolution = implicit_solution - C,
-                Method = "Homogeneous substitution",
+                Method = DifferentialMethod.HomogeneousSubstitution,
+                Description = "Homogeneous substitution",
                 IsExact = true
             };
         }
@@ -371,11 +417,16 @@ public static class OrdinaryDifferentialEquations
         {
             return new ODESolution
             {
-                Method = "Homogeneous equation (failed)",
+                Method = DifferentialMethod.None,
+                Description = "Homogeneous equation (failed)",
                 IsExact = false
             };
         }
     }
+
+    /// <summary>The homogeneous equation with the variables by names, for input read at run time.</summary>
+    public static ODESolution SolveHomogeneous(Expression f_of_u, string x_var = "x", string y_var = "y")
+        => SolveHomogeneous(f_of_u, Named(x_var, f_of_u), Named(y_var, f_of_u));
 
     /// <summary>
     /// Euler's method for numerical solution
@@ -384,7 +435,8 @@ public static class OrdinaryDifferentialEquations
     {
         var solution = new ODESolution
         {
-            Method = "Euler's method",
+            Method = DifferentialMethod.Euler,
+            Description = "Euler's method",
             IsExact = false
         };
 
@@ -419,7 +471,8 @@ public static class OrdinaryDifferentialEquations
     {
         var solution = new ODESolution
         {
-            Method = "Runge-Kutta 4th order",
+            Method = DifferentialMethod.RungeKutta4,
+            Description = "Runge-Kutta 4th order",
             IsExact = false
         };
 
@@ -469,7 +522,8 @@ public static class OrdinaryDifferentialEquations
 
         var solution = new ODESolution
         {
-            Method = "Runge-Kutta-Fehlberg (RK45)",
+            Method = DifferentialMethod.RungeKuttaFehlberg,
+            Description = "Runge-Kutta-Fehlberg (RK45)",
             IsExact = false
         };
 
@@ -554,7 +608,8 @@ public static class OrdinaryDifferentialEquations
 
         var solution = new ODESolution
         {
-            Method = "Implicit Euler",
+            Method = DifferentialMethod.ImplicitEuler,
+            Description = "Implicit Euler",
             IsExact = false
         };
 
@@ -723,7 +778,7 @@ public static class LinearODESolver
     /// $(C_1 + C_2x + \dots + C_m x^{m-1})e^{\lambda x}$, for every complex pair $\alpha \pm i\beta$ of multiplicity $m$ the terms
     /// $x^{j}e^{\alpha x}(C\cos\beta x + D\sin\beta x)$, $j \lt m$. The constants are named <c>C1</c>, <c>C2</c>, … in order of the roots.
     /// </summary>
-    public static Expression BuildHomogeneousSolution(LinearConstantCoefficientODE ode, string variable = "x")
+    public static Expression BuildHomogeneousSolution(LinearConstantCoefficientODE ode, VariableExpression x)
     {
         if (!ode.IsHomogeneous)
         {
@@ -733,7 +788,6 @@ public static class LinearODESolver
         var roots = SolveCharacteristicEquation(ode);
         Expression solution = Expression.Constant(Rational.Zero);
         var constantIndex = 1;
-        var x = Expression.Variable(variable);
 
         Expression XPow(int j) => j == 0 ? Expression.Constant(Rational.One) : j == 1 ? x : Expression.Pow(x, j);
         Expression Exp(ComplexRoot r) => r.RealExpression is { } re
@@ -767,6 +821,10 @@ public static class LinearODESolver
         return result;
     }
 
+    /// <summary>The homogeneous solution in the variable by names, for input read at run time.</summary>
+    public static Expression BuildHomogeneousSolution(LinearConstantCoefficientODE ode, string variable = "x")
+        => BuildHomogeneousSolution(ode, SymbolIsolation.Meant(ode.ForcingFunction.GetSymbols(), variable));
+
     /// <summary>
     /// A particular solution of $P(D)\,y = f$ for sums of terms $x^{d}\,e^{rx}\cos\omega x$ and $x^{d}\,e^{rx}\sin\omega x$ (also products of
     /// sines and cosines, and $\sinh$, $\cosh$) with rational $r$ and $\omega$.
@@ -776,7 +834,20 @@ public static class LinearODESolver
     /// $u$ from the highest power down. If $\lambda$ is an $s$-fold root of $P$, $u$ starts at $x^{s}$ (resonance).
     /// </remarks>
     /// <exception cref="NotSupportedException">The right-hand side contains another kind of term.</exception>
+    public static Expression FindParticularSolution(LinearConstantCoefficientODE ode, VariableExpression x)
+    {
+        ArgumentNullException.ThrowIfNull(ode);
+        ArgumentNullException.ThrowIfNull(x);
+        return SymbolIsolation.Run<Expression>([ode.ForcingFunction], x,
+            (e, name) => Particular(new LinearConstantCoefficientODE(ode.Coefficients, e[0]), name),
+            (result, back, _) => back(result));
+    }
+
+    /// <summary>The particular solution in the variable by name, for input read at run time.</summary>
     public static Expression FindParticularSolution(LinearConstantCoefficientODE ode, string variable = "x")
+        => FindParticularSolution(ode, SymbolIsolation.Meant(ode.ForcingFunction.GetSymbols(), variable));
+
+    private static Expression Particular(LinearConstantCoefficientODE ode, string variable)
     {
         if (ode.IsHomogeneous)
         {

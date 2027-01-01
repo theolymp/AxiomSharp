@@ -97,14 +97,14 @@ public class AdditionTheoremTests
     {
         // tan(x + 1) = tan x would need 1 = k pi
         Assert.Empty(new EquationSolver().Solve(Fn.Tan(X + 1) - Fn.Tan(X), "x").Solutions);
-        Assert.StartsWith("Inverse function", new EquationSolver().Solve(Fn.Tan(X + 1) - Fn.Tan(X), "x").Method);
+        Assert.StartsWith("Inverse function", new EquationSolver().Solve(Fn.Tan(X + 1) - Fn.Tan(X), "x").Description);
     }
 
     [Fact]
     public void AnIdentityIsReportedAsIdentity()
     {
         // sin(x + pi/2) = cos x for every x
-        Assert.Equal("Identity", new EquationSolver().Solve(Fn.Sin(X + Expression.Pi / 2) - Fn.Cos(X), "x").Method);
+        Assert.Equal(SolutionMethod.Identity, new EquationSolver().Solve(Fn.Sin(X + Expression.Pi / 2) - Fn.Cos(X), "x").Method);
     }
 
     [Fact]

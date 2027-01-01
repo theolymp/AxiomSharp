@@ -357,8 +357,8 @@ public class NotationTests
         const string source = "#for k in range(1, 6) [#if not (k != 1 + 1) or k > 2 + 1 and k <= 5 [+ x_k]]";
         Assert.Equal(TypstReader.Parse("+ x_2 + x_4 + x_5").ToString(), TypstReader.Parse(source).ToString());
 
-        // n = 2 * 3 - 1 = 5 is shown as its value; range(n - 3) = 0, 1.
-        Assert.Equal(TypstReader.Parse("5 0 1").ToString(), TypstReader.Parse("#let n = 2 * 3 - 1\nn #for k in range(n - 3) [#k]").ToString());
+        // n = 2 * 3 - 1 = 5 is shown as its value; range(n - 3) = 0, 1, joined without a space as Typst does.
+        Assert.Equal(TypstReader.Parse("5 01").ToString(), TypstReader.Parse("#let n = 2 * 3 - 1\nn #for k in range(n - 3) [#k]").ToString());
 
         // Division and unknown names are still reported.
         Assert.Contains("#if", TypstReader.Read("#if 4 / 2 == 2 [a]").Unknown);

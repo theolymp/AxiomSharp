@@ -11,7 +11,8 @@ public sealed record IntegrationLimits(Expression Variable, Expression Lower, Ex
 /// <summary>Value of a multiple integral.</summary>
 /// <param name="Exact">The exact value, or <c>null</c> if an inner antiderivative was not found.</param>
 /// <param name="Value">The value (40 digits if exact, otherwise a floating-point adaptive Gauss–Kronrod approximation).</param>
-/// <param name="IsExact">True if <see cref="Exact"/> is set.</param>
+/// <param name="IsExact">True if <see cref="Exact"/> is set and holds no approximate number
+/// (<see cref="ConstantExpression.IsApproximate"/>). <see cref="Value"/> is a rounding of an irrational <see cref="Exact"/>.</param>
 /// <param name="ErrorEstimate">For an approximate value: the estimated absolute error (sum of the local Kronrod–Gauss differences
 /// $|K_{15} - G_7|$ of all subintervals, including those of the inner integrals); <c>null</c> for an exact value.</param>
 public sealed record MultipleIntegralResult(Expression? Exact, Rational Value, bool IsExact, Rational? ErrorEstimate = null);
@@ -21,7 +22,7 @@ public sealed record MultipleIntegralResult(Expression? Exact, Rational Value, b
 /// <param name="Centroid">Centre of mass $\bar x_i = \frac1m \int x_i \rho\,dV$ (in Cartesian coordinates).</param>
 /// <param name="MomentsOfInertia">Moments of inertia about the coordinate axes: in the plane $I_x = \iint y^2\rho\,dA$,
 /// $I_y = \iint x^2\rho\,dA$ and the polar moment $I_0 = I_x + I_y$; in space $I_x = \iiint (y^2 + z^2)\rho\,dV$, $I_y$, $I_z$.</param>
-public sealed record MassProperties(MultipleIntegralResult Mass, IReadOnlyList<MultipleIntegralResult> Centroid, IReadOnlyList<MultipleIntegralResult> MomentsOfInertia);
+public sealed partial record MassProperties(MultipleIntegralResult Mass, IReadOnlyList<MultipleIntegralResult> Centroid, IReadOnlyList<MultipleIntegralResult> MomentsOfInertia);
 
 /// <summary>
 /// Iterated (multiple) integrals with variable bounds, computed symbolically from the inside out, change of variables with
@@ -72,6 +73,12 @@ public static class IteratedIntegrals
         if (LimitAlgebra.Approximate(current) is not { } value)
         {
             throw new ArgumentException("The outermost bounds must be numbers.", nameof(limits));
+        }
+
+        // the normal form is an exact algorithm and drops the mark of approximate input: put it back
+        if (Approximation.In(f) || limits.Any(l => Approximation.In(l.Lower) || Approximation.In(l.Upper)))
+        {
+            return new(Approximation.Result(current), value, false);
         }
 
         return new(current, current is ConstantExpression c ? c.Value : value, true);
@@ -186,7 +193,7 @@ public static class IteratedIntegrals
         if (a.Exact is not null && b.Exact is not null)
         {
             var q = PolynomialSystems.Normal(a.Exact / b.Exact);
-            return new(q, q is ConstantExpression c ? c.Value : LimitAlgebra.Approximate(q) ?? a.Value / b.Value, true);
+            return new(q, q is ConstantExpression c ? c.Value : LimitAlgebra.Approximate(q) ?? a.Value / b.Value, !Approximation.In(q));
         }
         // relative errors add for a quotient
         Rational? error = a.ErrorEstimate is null && b.ErrorEstimate is null ? null
@@ -199,7 +206,7 @@ public static class IteratedIntegrals
         if (a.Exact is not null && b.Exact is not null)
         {
             var s = PolynomialSystems.Normal(a.Exact + b.Exact);
-            return new(s, s is ConstantExpression c ? c.Value : a.Value + b.Value, true);
+            return new(s, s is ConstantExpression c ? c.Value : a.Value + b.Value, !Approximation.In(s));
         }
         Rational? error = a.ErrorEstimate is null && b.ErrorEstimate is null ? null : (a.ErrorEstimate ?? Rational.Zero) + (b.ErrorEstimate ?? Rational.Zero);
         return new(null, a.Value + b.Value, false, error);

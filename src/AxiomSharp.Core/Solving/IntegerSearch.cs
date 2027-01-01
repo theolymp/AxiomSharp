@@ -50,21 +50,21 @@ internal sealed partial class IntegerSearch
         if (search.Obstruction() is { } modulus)
         {
             Steps.Add($"No choice of remainders modulo {modulus} satisfies the equations, so there is no integer solution", rule: "residues");
-            return new([], SolutionStatus.Complete, "Residues modulo " + modulus);
+            return new([], SolutionStatus.Complete, SolutionMethod.Residues) { Description = "Residues modulo " + modulus };
         }
         if (search.ByDivisors() is { } divided)
         {
-            return new(search.Points(divided), SolutionStatus.Complete, "Divisors");
+            return new(search.Points(divided), SolutionStatus.Complete, SolutionMethod.Divisors);
         }
 
         if (search.AllPoints() is { } all)
         {
-            return new(search.Points(all), SolutionStatus.Complete, "Bounded integer search");
+            return new(search.Points(all), SolutionStatus.Complete, SolutionMethod.BoundedIntegerSearch);
         }
 
         if (search.Pell() is { } families)
         {
-            return new(families, SolutionStatus.Complete, "Pell equation");
+            return new(families, SolutionStatus.Complete, SolutionMethod.PellEquation);
         }
 
         if (search.Curves() is { } curve)
@@ -84,7 +84,7 @@ internal sealed partial class IntegerSearch
         }
 
         Steps.Add($"No bounds follow from the equations; only numbers from {-SmallNumbers} to {SmallNumbers} were checked", rule: "incomplete search");
-        return new(search.Points(some), SolutionStatus.Partial, "Search among small integers");
+        return new(search.Points(some), SolutionStatus.Partial, SolutionMethod.SmallIntegerSearch);
     }
 
     /// <summary>All integer points of the constraints, or <c>null</c> if they are not bounded or too many, or if everything is linear.</summary>
@@ -253,6 +253,7 @@ internal sealed partial class IntegerSearch
     {
         for (int sweep = 0; sweep < 60; sweep++)
         {
+            WorkBudget.Current?.Charge(SearchStage.Search, _n + 1L);
             bool changed = false;
             foreach (var c in _constraints)
             {
@@ -764,7 +765,9 @@ internal sealed partial class IntegerSearch
 /// <summary>Polynomial objectives and conditions in integer unknowns with finitely many allowed points: all of them are compared.</summary>
 internal sealed class IntegerSearchOptimizer : IProblemOptimizer
 {
-    public string Name => "Bounded integer search";
+    public string Name => Method.Describe();
+
+    public SolutionMethod Method => SolutionMethod.BoundedIntegerSearch;
 
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)

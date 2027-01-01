@@ -131,7 +131,9 @@ public static partial class ExactTests
         var correction = Rational.One - new Rational(tieSum, (long)n * n * n - n);
         var h = (new Rational(12, (long)n * (n + 1)) * new Rational(observed, lcm * 4) - 3 * (n + 1)) / correction;
         Steps.Add($"Exact distribution of the rank sums over the groups: H = {h}, p = {p}");
-        return Result("Kruskal-Wallis test (exact)", h, p, alpha, "the groups differ in location");
+        return Result(StatisticalTest.KruskalWallis, h, p, alpha, "the groups differ in location")
+            with
+        { Description = "Kruskal-Wallis test (exact)" };
     }
 
     /// <summary>
@@ -226,7 +228,7 @@ public static partial class ExactTests
         // sum (R_j - b(k+1)/2)^2 = sum R_j^2 - k b^2 (k+1)^2 / 4 with R_j half the doubled sum
         var q = 12 * (new Rational(observed, 4) - new Rational((long)k * b * b * (k + 1) * (k + 1), 4)) / denominator;
         Steps.Add($"Exact distribution over the orderings within the {b} blocks: Q = {q}, p = {p}");
-        return Result("Friedman test (exact)", q, p, alpha, "the treatments differ");
+        return Result(StatisticalTest.Friedman, q, p, alpha, "the treatments differ");
     }
 
     private static ArgumentException TooLarge(string parameter)

@@ -24,7 +24,7 @@ public class FiniteSearchTests
         var scope = new SymbolScope();
         var x = scope.Variables("x", 4, Domain.Between(1, 4));
         var s = Solver.Solve(Condition.AllDifferent(x), x);
-        Assert.Equal(("Constraint propagation", SolutionStatus.Complete, 24), (s.Method, s.Status, s.Points.Length));
+        Assert.Equal((SolutionMethod.ConstraintPropagation, SolutionStatus.Complete, 24), (s.Method, s.Status, s.Points.Length));
         // derangements of 4 elements: 9
         Assert.Equal(9, Solver.Solve(Condition.AllDifferent(x) & x.Select((v, i) => v.NotEqualTo(i + 1)).Aggregate(Condition.And), x).Points.Length);
         // pigeonhole: 5 unknowns, 4 values

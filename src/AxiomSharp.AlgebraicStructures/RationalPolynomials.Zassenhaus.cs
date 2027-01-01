@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Solving;
 using System.Numerics;
 
 namespace AxiomSharp.AlgebraicStructures;
@@ -141,6 +142,7 @@ public static partial class RationalPolynomials
             bool hit = false;
             foreach (var subset in Subsets(remaining, size))
             {
+                WorkBudget.Current?.Charge(SearchStage.Factorisation, current.Length);
                 if (++tested > maxCandidates)
                 {
                     complete = false;

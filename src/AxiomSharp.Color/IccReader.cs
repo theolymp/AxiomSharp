@@ -210,6 +210,18 @@ public sealed partial record IccProfile
 
                 return new IccFixedArrayData(numbers.MoveToImmutable());
 
+            case "mft1":
+                return IccLutCodec.ReadLegacy(d, at, tag, 1);
+
+            case "mft2":
+                return IccLutCodec.ReadLegacy(d, at, tag, 2);
+
+            case "mAB ":
+                return IccLutCodec.ReadStaged(d, at, tag, toConnection: true);
+
+            case "mBA ":
+                return IccLutCodec.ReadStaged(d, at, tag, toConnection: false);
+
             case "curv":
                 return ParseCurve(d, at, tag);
 
@@ -230,7 +242,7 @@ public sealed partial record IccProfile
         }
     }
 
-    private static IccCurve ParseCurve(ReadOnlySpan<byte> d, int at, string tag)
+    internal static IccCurve ParseCurve(ReadOnlySpan<byte> d, int at, string tag)
     {
         if (d.Length < 12)
         {
@@ -262,7 +274,7 @@ public sealed partial record IccProfile
         return new IccTableCurve(ImmutableCollectionsMarshal.AsImmutableArray(entries));
     }
 
-    private static IccParametricCurve ParseParametric(ReadOnlySpan<byte> d, int at, string tag)
+    internal static IccParametricCurve ParseParametric(ReadOnlySpan<byte> d, int at, string tag)
     {
         if (d.Length < 12)
         {

@@ -69,7 +69,7 @@ public class SymbolExamples
         #endregion
 
         Assert.False(same);
-        Assert.Equal("(x + (x_(2) * x_(2)))", text);
+        Assert.Equal("x + x_(2) * x_(2)", text);
         Assert.Equal("x + x_{(2)} \\cdot x_{(2)}", latex);
         Assert.Equal(new Rational(5), byObject);
         Assert.Equal(new Rational(6), byName);

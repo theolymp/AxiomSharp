@@ -96,6 +96,13 @@ public record Matrix : Expression, IEnumerable<Vector>
         => Decompositions.CharacteristicPolynomial(this, variable, context);
 
     /// <summary>
+    /// Characteristic polynomial $\det(tI - A)$ as an expression in the variable <paramref name="variable"/> itself:
+    /// <c>var t = Var.New(); a.CharacteristicPolynomial(t)</c>.
+    /// </summary>
+    public Expression CharacteristicPolynomial(VariableExpression variable, EvaluationContext? context = null)
+        => Decompositions.CharacteristicPolynomial(this, variable, context);
+
+    /// <summary>
     /// The eigenvalues of a square matrix, each repeated according to its algebraic multiplicity, see
     /// <see cref="Decompositions.Eigenvalues(Matrix, int, EvaluationContext?)"/> (which also returns the eigenvectors and states
     /// which symbolic matrices are supported). <see cref="Eigen"/> gives multiplicities and eigenspaces of a rational matrix.

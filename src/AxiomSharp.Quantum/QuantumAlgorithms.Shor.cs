@@ -14,7 +14,7 @@ namespace AxiomSharp.Quantum;
 /// <param name="RecoveredOrders">For each outcome $c$ the order found by the continued-fraction post-processing, or <c>null</c>.</param>
 /// <param name="Order">The order $r$ of $a$ modulo $N$ (recovered from at least one outcome), or <c>null</c> if no outcome yields it.</param>
 /// <param name="SuccessProbability">Exact probability that one run of the circuit yields <paramref name="Order"/>.</param>
-public sealed record OrderFindingResult(
+public sealed partial record OrderFindingResult(
     int Base, int Modulus, int CountingQubits,
     IReadOnlyList<CyclotomicNumber> OutcomeProbabilities,
     IReadOnlyList<int?> RecoveredOrders,
@@ -29,9 +29,9 @@ public sealed record OrderFindingResult(
 /// <param name="Order">The order $r$ of $a$ modulo $N$, or <c>null</c>.</param>
 /// <param name="MeasuredOutcome">The counting outcome $c$ that was post-processed, or <c>null</c>.</param>
 /// <param name="OrderFinding">The full order-finding distribution for <paramref name="Base"/>, or <c>null</c>.</param>
-/// <param name="Method">How the factor was found (<c>"even"</c>, <c>"perfect power"</c>, <c>"gcd(a, N)"</c>, <c>"order finding"</c>).</param>
+/// <param name="Method">How the factor was found.</param>
 public sealed record ShorResult(
-    int N, int Factor1, int Factor2, int? Base, int? Order, int? MeasuredOutcome, OrderFindingResult? OrderFinding, string Method);
+    int N, int Factor1, int Factor2, int? Base, int? Order, int? MeasuredOutcome, OrderFindingResult? OrderFinding, ShorMethod Method);
 
 public static partial class QuantumAlgorithms
 {
@@ -213,7 +213,7 @@ public static partial class QuantumAlgorithms
         if (n % 2 == 0)
         {
             Steps.Add($"N = {n} is even: factor 2", rule: "classical reduction");
-            return new ShorResult(n, 2, n / 2, null, null, null, null, "even");
+            return new ShorResult(n, 2, n / 2, null, null, null, null, ShorMethod.EvenNumber);
         }
         for (int k = 2; (1 << k) <= n; k++)
         {
@@ -223,7 +223,7 @@ public static partial class QuantumAlgorithms
                 if (BigInteger.Pow(cand, k) == n)
                 {
                     Steps.Add($"N = {cand}^{k} is a perfect power: factor {cand}", rule: "classical reduction");
-                    return new ShorResult(n, cand, n / cand, null, null, null, null, "perfect power");
+                    return new ShorResult(n, cand, n / cand, null, null, null, null, ShorMethod.PerfectPower);
                 }
             }
         }
@@ -240,7 +240,7 @@ public static partial class QuantumAlgorithms
             if (g > 1)
             {
                 Steps.Add($"gcd({basis}, {n}) = {g} is already a factor", rule: "Euclid's algorithm");
-                return new ShorResult(n, g, n / g, basis, null, null, null, "gcd(a, N)");
+                return new ShorResult(n, g, n / g, basis, null, null, null, ShorMethod.CommonDivisor);
             }
             var of = OrderFinding(basis, n);
             if (of.Order is not { } r)
@@ -264,7 +264,7 @@ public static partial class QuantumAlgorithms
             int p = (int)BigInteger.GreatestCommonDivisor(half - 1, n);
             Steps.AddFormula("Factor from the order",
                 $@"\gcd({basis}^{{{r / 2}}} - 1, {n}) = \gcd({half - 1}, {n}) = {p},\quad {n} = {p}\cdot{n / p}", rule: "gcd step");
-            return new ShorResult(n, p, n / p, basis, r, outcome, of, "order finding");
+            return new ShorResult(n, p, n / p, basis, r, outcome, of, ShorMethod.OrderFinding);
         }
         throw new ArgumentException(a is null
             ? $"No base splits {n}."

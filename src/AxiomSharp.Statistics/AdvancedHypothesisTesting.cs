@@ -19,11 +19,21 @@ public static partial class AdvancedHypothesisTesting
     public record NonparametricTestResult(
         Rational TestStatistic,
         Rational PValue,
-        string TestName,
+        StatisticalTest TestName,
         string Conclusion,
         int DegreesOfFreedom = 0,
         Rational CriticalValue = default
-    );
+    )
+    {
+        /// <summary>The test as readable text.</summary>
+        public string Description { get => _description ?? TestName.Describe(); init => _description = value; }
+
+        private readonly string? _description;
+
+        /// <summary>True if the p-value (and what is derived from it) comes from an approximating distribution or a
+        /// simulation, not from the exact null distribution.</summary>
+        public bool IsApproximate { get; init; }
+    }
 
     private static Rational DefaultAlpha(Rational alpha) => alpha == default ? new Rational(5, 100) : alpha;
 
@@ -87,7 +97,7 @@ public static partial class AdvancedHypothesisTesting
             return new NonparametricTestResult(
                 Rational.Zero,
                 Rational.One,
-                "Wilcoxon Signed-Rank Test",
+                StatisticalTest.WilcoxonSignedRank,
                 "All differences are zero - cannot perform test"
             );
         }
@@ -144,7 +154,7 @@ public static partial class AdvancedHypothesisTesting
             return new NonparametricTestResult(
                 wPlus,
                 p,
-                "Wilcoxon Signed-Rank Test",
+                StatisticalTest.WilcoxonSignedRank,
                 $"{(p < alpha ? "Reject H₀" : "Fail to reject H₀")} (exact p = {StatSteps.Decimal(p, 6)}, α = {alpha})");
         }
 
@@ -165,16 +175,18 @@ public static partial class AdvancedHypothesisTesting
             return new NonparametricTestResult(
                 wPlus,
                 pValue,
-                "Wilcoxon Signed-Rank Test",
-                $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})");
+                StatisticalTest.WilcoxonSignedRank,
+                $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})")
+            { IsApproximate = true };
         }
 
         return new NonparametricTestResult(
             z,
             pValue,
-            "Wilcoxon Signed-Rank Test (Normal Approximation)",
+            StatisticalTest.WilcoxonSignedRank,
             $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)}, α = {alpha})"
-        );
+        )
+        { Description = "Wilcoxon Signed-Rank Test (Normal Approximation)", IsApproximate = true };
     }
 
     /// <summary>
@@ -264,7 +276,7 @@ public static partial class AdvancedHypothesisTesting
             return new NonparametricTestResult(
                 u,
                 p,
-                "Mann-Whitney U Test",
+                StatisticalTest.MannWhitneyU,
                 $"{(p < alpha ? "Reject H₀" : "Fail to reject H₀")} (exact p = {StatSteps.Decimal(p, 6)}, α = {alpha})");
         }
 
@@ -285,16 +297,18 @@ public static partial class AdvancedHypothesisTesting
             return new NonparametricTestResult(
                 u,
                 pValue,
-                "Mann-Whitney U Test",
-                $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})");
+                StatisticalTest.MannWhitneyU,
+                $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})")
+            { IsApproximate = true };
         }
 
         return new NonparametricTestResult(
             z,
             pValue,
-            "Mann-Whitney U Test (Normal Approximation)",
+            StatisticalTest.MannWhitneyU,
             $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)}, α = {alpha})"
-        );
+        )
+        { Description = "Mann-Whitney U Test (Normal Approximation)", IsApproximate = true };
     }
 
     /// <summary>
@@ -379,11 +393,12 @@ public static partial class AdvancedHypothesisTesting
         return new NonparametricTestResult(
             h,
             pValue,
-            "Kruskal-Wallis Test",
+            StatisticalTest.KruskalWallis,
             $"{conclusion} (H = {h}, df = {df}, p = {StatSteps.Decimal(pValue, 6)}, α = {alpha})",
             df,
             critical
-        );
+        )
+        { IsApproximate = true };
     }
 
     /// <summary>
@@ -445,11 +460,12 @@ public static partial class AdvancedHypothesisTesting
 
         var df = observed.Count - 1; // Degrees of freedom
         Steps.AddFormula("Test statistic", $@"\chi^2 = \sum_i \frac{{(O_i-E_i)^2}}{{E_i}} = {StatSteps.Num(chiSquare)},\quad \nu = {df}", "chi-squared statistic");
-        return ChiSquareResult("Chi-Square Goodness of Fit Test", chiSquare, df, alpha, context);
+        return ChiSquareResult(StatisticalTest.ChiSquareGoodnessOfFit, chiSquare, df, alpha, context);
     }
 
-    private static NonparametricTestResult ChiSquareResult(string name, Rational chiSquare, int df, Rational alpha, EvaluationContext? context)
+    private static NonparametricTestResult ChiSquareResult(StatisticalTest test, Rational chiSquare, int df, Rational alpha, EvaluationContext? context)
     {
+        var name = test.Describe();
         var dist = new ChiSquaredDistribution(df);
         var pValue = dist.SurvivalProbability(chiSquare, context);
         var critical = dist.Quantile(Rational.One - alpha, context);
@@ -460,11 +476,12 @@ public static partial class AdvancedHypothesisTesting
         return new NonparametricTestResult(
             chiSquare,
             pValue,
-            name,
+            test,
             $"{conclusion} (χ² = {chiSquare}, df = {df}, p = {StatSteps.Decimal(pValue, 6)}, α = {alpha})",
             df,
             critical
-        );
+        )
+        { IsApproximate = true };
     }
 
     /// <summary>
@@ -536,7 +553,7 @@ public static partial class AdvancedHypothesisTesting
 
         var df = (rows - 1) * (cols - 1);
         Steps.AddFormula("Test statistic", $@"\chi^2 = \sum_{{i,j}}\frac{{(O_{{ij}}-E_{{ij}})^2}}{{E_{{ij}}}} = {StatSteps.Num(chiSquare)},\quad \nu = {df}", "chi-squared statistic");
-        return ChiSquareResult("Chi-Square Test of Independence", chiSquare, df, alpha, context);
+        return ChiSquareResult(StatisticalTest.ChiSquareIndependence, chiSquare, df, alpha, context);
     }
 
     /// <summary>
@@ -608,11 +625,12 @@ public static partial class AdvancedHypothesisTesting
         return new NonparametricTestResult(
             aStar,
             pValue,
-            "Anderson-Darling Normality Test",
+            StatisticalTest.AndersonDarling,
             $"{(reject ? "Reject H₀" : "Fail to reject H₀")} (A*² = {StatSteps.Decimal(aStar, 4)}, critical = {criticalValue}, α = {alpha})",
             0,
             criticalValue
-        );
+        )
+        { IsApproximate = true };
     }
 
     // moves the difference of a statistic and its mean by 1/2 towards zero, never beyond it
@@ -986,10 +1004,11 @@ public static partial class AdvancedHypothesisTesting
         return new NonparametricTestResult(
             w,
             pValue,
-            "Shapiro-Wilk Normality Test",
+            StatisticalTest.ShapiroWilk,
             $"{(reject ? "Reject H₀" : "Fail to reject H₀")} (W = {StatSteps.Decimal(w, 4)}, p = {StatSteps.Decimal(pValue, 6)}, α = {alpha})",
             0,
-            critical);
+            critical)
+        { IsApproximate = true };
     }
 
     private static (Rational P, Rational Critical) ShapiroWilkPValue(Rational w, int count, Rational alpha, int digits, int work, EvaluationContext ctx)
@@ -1118,7 +1137,7 @@ public static partial class AdvancedHypothesisTesting
         return new NonparametricTestResult(
             new Rational(k),
             p,
-            "Sign Test",
+            StatisticalTest.Sign,
             $"{(p < alpha ? "Reject H₀" : "Fail to reject H₀")} (k = {k}, n = {n}, exact p = {StatSteps.Decimal(p, 6)}, α = {alpha})",
             0,
             new Rational(criticalK));

@@ -39,7 +39,7 @@ public sealed record QrFactorization<T>(Matrix<T> Q, Matrix<T> R)
 /// <param name="Value">The eigenvalue $\lambda$.</param>
 /// <param name="AlgebraicMultiplicity">Its multiplicity as a root of the characteristic polynomial.</param>
 /// <param name="Eigenvectors">A basis of the eigenspace (its size is the geometric multiplicity).</param>
-public sealed record Eigenspace<T>(T Value, int AlgebraicMultiplicity, IReadOnlyList<Vector<T>> Eigenvectors)
+public sealed partial record Eigenspace<T>(T Value, int AlgebraicMultiplicity, IReadOnlyList<Vector<T>> Eigenvectors)
     where T : IAdditionOperators<T, T, T>, ISubtractionOperators<T, T, T>, IMultiplyOperators<T, T, T>, IUnaryNegationOperators<T, T>,
         IAdditiveIdentity<T, T>, IMultiplicativeIdentity<T, T>, IEqualityOperators<T, T, bool>
 {
@@ -57,7 +57,7 @@ public sealed record Eigenspace<T>(T Value, int AlgebraicMultiplicity, IReadOnly
 /// <param name="Eigenspaces">One entry per distinct rational eigenvalue, ascending.</param>
 /// <param name="Remainder">The part of the characteristic polynomial without rational roots (ascending coefficients; <c>[1]</c> when
 /// every eigenvalue is rational).</param>
-public sealed record RationalEigenSystem(IReadOnlyList<Eigenspace<Rational>> Eigenspaces, ImmutableArray<Rational> Remainder)
+public sealed partial record RationalEigenSystem(IReadOnlyList<Eigenspace<Rational>> Eigenspaces, ImmutableArray<Rational> Remainder)
 {
     /// <summary>True when the characteristic polynomial splits into linear factors over $\mathbb{Q}$.</summary>
     public bool IsFullySplit => Remainder.Length <= 1;
@@ -117,7 +117,7 @@ public sealed record RationalEigenSystem(IReadOnlyList<Eigenspace<Rational>> Eig
 /// <typeparam name="T">A floating-point type.</typeparam>
 /// <param name="Values">The eigenvalues, ascending.</param>
 /// <param name="Vectors">The orthonormal eigenvectors as columns, in the order of <paramref name="Values"/>.</param>
-public sealed record SymmetricEigenResult<T>(ImmutableArray<T> Values, Matrix<T> Vectors)
+public sealed partial record SymmetricEigenResult<T>(ImmutableArray<T> Values, Matrix<T> Vectors)
     where T : IFloatingPointIeee754<T>;
 
 /// <summary>Shared algorithms of the generic decompositions (witness-based).</summary>

@@ -4,6 +4,7 @@ namespace AxiomSharp.Optics;
 /// A Jones vector $(E_x, E_y)$ of a fully polarised wave with fields varying as $e^{-i\omega t}$. Right circular light
 /// (clockwise for the observer looking into the beam) is $(1, -i)/\sqrt2$.
 /// </summary>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain angle is in radians.</remarks>
 public sealed record JonesVector(ComplexExpression X, ComplexExpression Y)
 {
     /// <summary>Linear polarisation along $x$.</summary>
@@ -19,10 +20,9 @@ public sealed record JonesVector(ComplexExpression X, ComplexExpression Y)
     public static JonesVector LeftCircular => Circular(1);
 
     /// <summary>Linear polarisation at the angle $\theta$ to the $x$ axis.</summary>
-    public static JonesVector Linear(Expression angle)
+    public static JonesVector Linear(Si<AngleKind> angle)
     {
-        ArgumentNullException.ThrowIfNull(angle);
-        var (c, s) = OpticsMath.CosSin(angle);
+        var (c, s) = OpticsMath.CosSin(OpticsMath.Given(angle, nameof(angle)));
         return new(OpticsMath.Real(c), OpticsMath.Real(s));
     }
 
@@ -55,34 +55,32 @@ public sealed record JonesVector(ComplexExpression X, ComplexExpression Y)
 }
 
 /// <summary>A Jones matrix; <c>a.Then(b)</c> passes $a$ first. Angles are measured from the $x$ axis towards $y$.</summary>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain angle is in radians.</remarks>
 public sealed record JonesMatrix(ComplexExpression M11, ComplexExpression M12, ComplexExpression M21, ComplexExpression M22)
 {
     /// <summary>No element.</summary>
     public static JonesMatrix Identity => Real(1, 0, 0, 1);
 
     /// <summary>An ideal linear polariser with the axis at $\theta$.</summary>
-    public static JonesMatrix Polariser(Expression angle)
+    public static JonesMatrix Polariser(Si<AngleKind> angle)
     {
-        ArgumentNullException.ThrowIfNull(angle);
-        var (cc, cs, ss) = Products(angle);
+        var (cc, cs, ss) = Products(OpticsMath.Given(angle, nameof(angle)));
         return Real(cc, cs, cs, ss);
     }
 
     /// <summary>A rotation of the polarisation by $\theta$ (optical activity).</summary>
-    public static JonesMatrix Rotator(Expression angle)
+    public static JonesMatrix Rotator(Si<AngleKind> angle)
     {
-        ArgumentNullException.ThrowIfNull(angle);
-        var (c, s) = OpticsMath.CosSin(angle);
+        var (c, s) = OpticsMath.CosSin(OpticsMath.Given(angle, nameof(angle)));
         return Real(c, (-s).Tidy(), s, c);
     }
 
     /// <summary>A wave plate with the retardance $\delta$ and the fast axis at $\theta$: $R(\theta)\,\mathrm{diag}(1, e^{i\delta})\,R(-\theta)$.</summary>
-    public static JonesMatrix Retarder(Expression retardance, Expression axis)
+    public static JonesMatrix Retarder(Si<AngleKind> retardance, Si<AngleKind> axis)
     {
-        ArgumentNullException.ThrowIfNull(retardance);
-        ArgumentNullException.ThrowIfNull(axis);
-        var (cc, cs, ss) = Products(axis);
-        var (cd, sd) = OpticsMath.CosSin(retardance);
+        var delta = OpticsMath.Given(retardance, nameof(retardance));
+        var (cc, cs, ss) = Products(OpticsMath.Given(axis, nameof(axis)));
+        var (cd, sd) = OpticsMath.CosSin(delta);
         var off = new ComplexExpression((cs * (1 - cd)).Tidy(), (-cs * sd).Tidy());
         return new(
             new((cc + (ss * cd)).Tidy(), (ss * sd).Tidy()),
@@ -92,10 +90,10 @@ public sealed record JonesMatrix(ComplexExpression M11, ComplexExpression M12, C
     }
 
     /// <summary>$\delta = \pi/2$.</summary>
-    public static JonesMatrix QuarterWave(Expression axis) => Retarder(Fn.Pi / 2, axis);
+    public static JonesMatrix QuarterWave(Si<AngleKind> axis) => Retarder((Expression)(Fn.Pi / 2), axis);
 
     /// <summary>$\delta = \pi$.</summary>
-    public static JonesMatrix HalfWave(Expression axis) => Retarder(Fn.Pi, axis);
+    public static JonesMatrix HalfWave(Si<AngleKind> axis) => Retarder((Expression)Fn.Pi, axis);
 
     /// <summary>This element followed by <paramref name="next"/>.</summary>
     public JonesMatrix Then(JonesMatrix next)

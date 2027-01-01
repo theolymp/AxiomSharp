@@ -6,7 +6,7 @@ namespace AxiomSharp.Statistics;
 /// <param name="Lower">A lower bound: the mutual information of <paramref name="Input"/>, rounded down.</param>
 /// <param name="Upper">An upper bound: the largest divergence $D(W(\cdot|x) \| q)$ of a row from the output distribution of <paramref name="Input"/>, rounded up.</param>
 /// <param name="Input">The input distribution that yields both bounds (nearly capacity achieving).</param>
-public sealed record CapacityBounds(Rational Lower, Rational Upper, IReadOnlyList<Rational> Input);
+public sealed partial record CapacityBounds(Rational Lower, Rational Upper, IReadOnlyList<Rational> Input);
 
 /// <summary>
 /// Capacities $C = \max_r I(X;Y)$ of discrete memoryless channels. A channel is a matrix $W(y|x)$ with one row per input.

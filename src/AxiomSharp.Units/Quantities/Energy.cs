@@ -55,6 +55,11 @@ public readonly struct Energy<TNumber> :
     public static Dimensions QuantityDimensions => Dimensions.EnergyDimension;
 
     /// <summary>Converts a <see cref="Quantity"/> of dimension energy (in any unit) to this type, expressed in the SI unit.</summary>
+    /// <remarks>
+    /// Energy and torque have the same dimension $M L^2 T^{-2}$ and are not told apart here: a computed work $F\cdot s$
+    /// carries the unit N·m just like a torque, so rejecting that unit would reject correct energies. Parameters of type
+    /// <c>Si&lt;Energy&gt;</c> and <c>Si&lt;Torque&gt;</c> are stricter and judge a quantity by its unit.
+    /// </remarks>
     /// <exception cref="DimensionalAnalysisException">The quantity has another dimension.</exception>
     public static Energy<TNumber> FromQuantity(Quantity quantity)
         => new(QuantityNumbers.SIValueOf<TNumber>(quantity, Dimensions.EnergyDimension, "energy"), default(Energy<TNumber>).BaseUnit);
@@ -224,6 +229,9 @@ public readonly struct Energy<TNumber> :
     #endregion
 
     /// <summary>Formats the value in the current unit with its abbreviation, for example <c>1 J</c>.</summary>
+    /// <summary>The value in the coherent SI unit, for a parameter of this kind.</summary>
+    public static implicit operator Si<Energy>(Energy<TNumber> value) => Si<Energy>.FromSI(value.AsBaseUnit());
+
     public override string ToString() => ToString("G", null);
 
     /// <summary>Formats the value in the current unit with <paramref name="format"/> and <paramref name="formatProvider"/> (for example <c>"F2"</c>, <c>CultureInfo.InvariantCulture</c>), followed by the unit abbreviation.</summary>

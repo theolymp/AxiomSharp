@@ -9,7 +9,7 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.Circuits;
 
 /// <summary>Settings of <see cref="SpiceExport.ToSpice"/>.</summary>
-public sealed record SpiceOptions
+public sealed partial record SpiceOptions
 {
     /// <summary>The first line of the netlist.</summary>
     public string Title { get; init; } = "circuit";
@@ -55,6 +55,7 @@ public static class SpiceExport
     public static SpiceNetlist ToSpice(this Circuit circuit, SpiceOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(circuit);
+        circuit.EnsureConnected();
         options ??= new();
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Digits, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Digits, 100, nameof(options));
@@ -255,10 +256,10 @@ public static class SpiceExport
             var rest = element switch
             {
                 Resistor r => Number(r.Resistance, name),
-                Capacitor c => Number(c.Capacitance, name) + (c.InitialVoltage is { } v ? $" ic={Number(v, name)}" : ""),
-                Inductor l => Number(l.Inductance, name) + (l.InitialCurrent is { } i ? $" ic={Number(i, name)}" : ""),
-                VoltageSource v => Source(v.Voltage, v.Phase, v.Frequency, name),
-                CurrentSource i => Source(i.Current, i.Phase, i.Frequency, name),
+                Capacitor c => Number(c.Capacitance, name) + (c.InitialVoltage.ValueOrNull is { } v ? $" ic={Number(v, name)}" : ""),
+                Inductor l => Number(l.Inductance, name) + (l.InitialCurrent.ValueOrNull is { } i ? $" ic={Number(i, name)}" : ""),
+                VoltageSource v => Source(v.Voltage, v.Phase.ValueOrNull, v.AngularFrequency.ValueOrNull, name),
+                CurrentSource i => Source(i.Current, i.Phase.ValueOrNull, i.AngularFrequency.ValueOrNull, name),
                 VoltageControlledVoltageSource e => $"{Node(e.ControlPositive)} {Node(e.ControlNegative)} {Number(e.Gain, name)}",
                 VoltageControlledCurrentSource g => $"{Node(g.ControlPositive)} {Node(g.ControlNegative)} {Number(g.Transconductance, name)}",
                 CurrentControlledVoltageSource h => $"{sense[h.Control]} {Number(h.Transresistance, name)}",

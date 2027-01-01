@@ -6,7 +6,7 @@ namespace AxiomSharp.Statistics;
 /// <param name="Path">One state path of maximal probability (the one with the smallest states, compared from the end).</param>
 /// <param name="Probability">The joint probability of that path and the observations.</param>
 /// <param name="PathCount">The number of paths with exactly this probability; more than 1 means a tie.</param>
-public sealed record ViterbiResult(IReadOnlyList<int> Path, Rational Probability, BigInteger PathCount)
+public sealed partial record ViterbiResult(IReadOnlyList<int> Path, Rational Probability, BigInteger PathCount)
 {
     /// <summary>True if no other path is as probable.</summary>
     public bool IsUnique => PathCount.IsOne;

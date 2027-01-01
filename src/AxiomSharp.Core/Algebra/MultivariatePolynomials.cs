@@ -263,6 +263,9 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
 {
     private readonly string[] variables;
 
+    // The symbol behind each name where it is known (rings over typed variables); null entries stand for the name alone.
+    private Symbol?[]? symbols;
+
     /// <summary>Creates $R[x_1, \dots, x_n]$; variable order = order of the names ($x_1 \gt x_2 \gt \dots$).</summary>
     /// <param name="domain">The coefficient ring $R$.</param>
     /// <param name="order">Monomial order (default graded reverse lexicographic).</param>
@@ -271,9 +274,9 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     {
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(variables);
-        if (variables.Distinct().Count() != variables.Length)
+        if (variables.GroupBy(v => v).FirstOrDefault(g => g.Count() > 1) is { } twice)
         {
-            throw new ArgumentException("Variable names must be distinct.", nameof(variables));
+            throw new ArgumentException($"Variable names must be distinct: two variables are named '{twice.Key}'.", nameof(variables));
         }
 
         Domain = domain;
@@ -284,8 +287,87 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     /// <summary>Creates $R[x_1, \dots, x_n]$ with the graded reverse lexicographic order.</summary>
     public MultivariatePolynomialRing(ICoefficientRing<T> domain, params string[] variables) : this(domain, null, variables) { }
 
-    /// <summary>Creates $R[x, y, \dots]$ over typed variables.</summary>
-    public MultivariatePolynomialRing(ICoefficientRing<T> domain, params VariableList variables) : this(domain, null, variables.Names) { }
+    /// <summary>
+    /// Creates $R[x, y, \dots]$ over typed variables. The ring remembers the symbols: another variable that only has the same
+    /// name is not one of its variables.
+    /// </summary>
+    public MultivariatePolynomialRing(ICoefficientRing<T> domain, params VariableList variables) : this(domain, null, variables.Names) =>
+        Bind(variables);
+
+    internal void Bind(VariableList list) => symbols = [.. list.Symbols];
+
+    /// <summary>For a ring built from names: each name means the symbol of that name in the expressions (the shared one of several).</summary>
+    internal void Resolve(IEnumerable<Symbol> occurring)
+    {
+        var all = occurring.ToList();
+        symbols = [.. variables.Select(name => all.Exists(s => s.Name == name) ? SymbolIsolation.Meant(all, name).Symbol : null)];
+    }
+
+    /// <summary>Takes over the symbols that <paramref name="source"/> knows for the names of this ring.</summary>
+    internal MultivariatePolynomialRing<T> Adopt(MultivariatePolynomialRing<T> source)
+    {
+        if (source.symbols is not null)
+        {
+            symbols = [.. variables.Select(source.SymbolOf)];
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// This ring with the symbols that only <paramref name="other"/> knows: an operation between two equal rings works in it,
+    /// so that the result does not depend on the order of the operands.
+    /// </summary>
+    internal MultivariatePolynomialRing<T> Join(MultivariatePolynomialRing<T> other)
+    {
+        Symbol?[] filled = [.. variables.Select(v => SymbolOf(v) ?? other.SymbolOf(v))];
+        if (filled.SequenceEqual(variables.Select(SymbolOf)))
+        {
+            return this;
+        }
+
+        if (Equals(other) && filled.SequenceEqual(variables.Select(other.SymbolOf)))
+        {
+            return other;
+        }
+
+        var joined = (MultivariatePolynomialRing<T>)MemberwiseClone();
+        joined.symbols = filled;
+        return joined;
+    }
+
+    internal Symbol? SymbolOf(string name) => Array.IndexOf(variables, name) is >= 0 and var i ? symbols?[i] : null;
+
+    /// <summary>Whether <paramref name="symbol"/> can be the variable of this ring that has its name.</summary>
+    internal bool Holds(Symbol symbol) =>
+        (symbols is not null && symbols.Any(own => own == symbol))   // an unnamed variable is known only by its object
+        || (Array.IndexOf(variables, symbol.Name) is >= 0 and var i && symbols?[i] is null);
+
+    /// <summary>A name of a ring variable that <paramref name="expression"/> also uses for another symbol, or <c>null</c>.</summary>
+    internal string? Clash(Expression expression)
+    {
+        if (!Symbol.HasHomonyms)
+        {
+            return null;
+        }
+
+        foreach (var group in expression.GetSymbols().GroupBy(s => s.Name))
+        {
+            if (group.Key is { } name && variables.Contains(name) && (group.Count() > 1 || !Holds(group.First())))
+            {
+                return name;
+            }
+        }
+
+        return null;
+    }
+
+    internal VariableExpression VariableExpressionAt(int i) =>
+        symbols?[i] is { } s ? new VariableExpression(s) : Expression.Variable(variables[i]);
+
+    private bool SameSymbols(MultivariatePolynomialRing<T> other) =>
+        symbols is null || other.symbols is null
+        || variables.All(v => SymbolOf(v) is not { } a || other.SymbolOf(v) is not { } b || a == b);
 
     /// <summary>The coefficient ring $R$.</summary>
     public ICoefficientRing<T> Domain { get; }
@@ -349,7 +431,8 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     }
 
     /// <summary>A ring with the same coefficients and variables and another monomial order.</summary>
-    public MultivariatePolynomialRing<T> WithOrder(MonomialOrder order) => new(Domain, order, variables);
+    public MultivariatePolynomialRing<T> WithOrder(MonomialOrder order) =>
+        new MultivariatePolynomialRing<T>(Domain, order, variables).Adopt(this);
 
     /// <summary>Maps a polynomial of a ring with (a superset of) the same variable names into this ring.</summary>
     /// <exception cref="ArgumentException">A variable that occurs in <paramref name="p"/> is missing in this ring.</exception>
@@ -357,10 +440,12 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     {
         if (p.Ring.Equals(this))
         {
-            return p;
+            var joined = Join(p.Ring);
+            return ReferenceEquals(joined, p.Ring) ? p : joined.FromSorted([.. p.Terms.Select(t => (t.Monomial, t.Coefficient))]);
         }
 
-        var map = p.Ring.variables.Select(v => Array.IndexOf(variables, v)).ToArray();
+        var map = p.Ring.variables.Select(v =>
+            SymbolOf(v) is { } a && p.Ring.SymbolOf(v) is { } b && a != b ? -1 : Array.IndexOf(variables, v)).ToArray();
         var terms = new List<(Monomial, T)>();
         foreach (var (m, c) in p.Terms)
         {
@@ -401,10 +486,14 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
 
     internal MultivariatePolynomial<T> FromSorted(List<(Monomial, T)> terms) => new(this, terms);
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Same domain, order and variable names, and no name stands for two different symbols. A ring that was built from names
+    /// does not know the symbol of a name and equals every ring that does, so this equality is not transitive: two rings over
+    /// different variables $x$ both equal the ring over the name <c>x</c>, but not each other.
+    /// </summary>
     public bool Equals(MultivariatePolynomialRing<T>? other) =>
         other is not null && (ReferenceEquals(this, other) || (Polynomial<T>.SameDomain(Domain, other.Domain)
-            && Order.Equals(other.Order) && variables.SequenceEqual(other.variables)));
+            && Order.Equals(other.Order) && variables.SequenceEqual(other.variables) && SameSymbols(other)));
     /// <inheritdoc/>
     public override bool Equals(object? obj) => Equals(obj as MultivariatePolynomialRing<T>);
     /// <inheritdoc/>
@@ -431,10 +520,10 @@ public sealed class MultivariatePolynomialRing : MultivariatePolynomialRing<Rati
     public MultivariatePolynomialRing(params string[] variables) : base(Q, null, variables) { }
 
     /// <summary>Creates $\mathbb{Q}[x, y, \dots]$ over typed variables: <c>new MultivariatePolynomialRing(x, y)</c>.</summary>
-    public MultivariatePolynomialRing(params VariableList variables) : base(Q, null, variables.Names) { }
+    public MultivariatePolynomialRing(params VariableList variables) : base(Q, null, variables.Names) => Bind(variables);
 
     /// <summary>Creates the ring over typed variables with a monomial order.</summary>
-    public MultivariatePolynomialRing(MonomialOrder? order, params VariableList variables) : base(Q, order, variables.Names) { }
+    public MultivariatePolynomialRing(MonomialOrder? order, params VariableList variables) : base(Q, order, variables.Names) => Bind(variables);
 }
 
 /// <summary>Members of $\mathbb{Q}[x_1, \dots, x_n]$ that need rational coefficients: expressions and named bindings.</summary>
@@ -449,7 +538,12 @@ public static class RationalMultivariatePolynomials
         /// <exception cref="ArgumentException">The expression is not a polynomial in these variables with rational coefficients.</exception>
         public MultivariatePolynomial<Rational> FromExpression(Expression expression) =>
             ring.TryFromExpression(expression) ?? throw new ArgumentException(
-                $"'{expression}' is not a polynomial in {string.Join(", ", ring.Variables)} with rational coefficients.", nameof(expression));
+                ring.Clash(expression) is { } name
+                    ? $"'{expression}' contains another variable named '{name}' than the one of {ring}; the two are not the same."
+                    : ring.Variables.Count == 0
+                        ? $"'{expression}' is not a constant; name the variables of the polynomial."
+                        : $"'{expression}' is not a polynomial in {string.Join(", ", ring.Variables)} with rational coefficients.",
+                nameof(expression));
 
         /// <summary>Like <c>FromExpression</c>, but <c>null</c> when the expression is not a polynomial in the ring's variables.</summary>
         public MultivariatePolynomial<Rational>? TryFromExpression(Expression expression) => ring.TryFromExpression(expression, 10_000);
@@ -457,6 +551,11 @@ public static class RationalMultivariatePolynomials
         internal MultivariatePolynomial<Rational>? TryFromExpression(Expression expression, int maxPower)
         {
             ArgumentNullException.ThrowIfNull(expression);
+            return !Approximation.In(expression) && ring.Clash(expression) is null ? ring.Read(expression, maxPower) : null;
+        }
+
+        internal MultivariatePolynomial<Rational>? Read(Expression expression, int maxPower)
+        {
             switch (expression)
             {
                 case ConstantExpression c: return ring.Constant(c.Value);
@@ -464,11 +563,11 @@ public static class RationalMultivariatePolynomials
                 case AddExpression a: return Both(ring, a.Left, a.Right, maxPower) is (var l, var r) ? l + r : null;
                 case SubtractExpression s: return Both(ring, s.Left, s.Right, maxPower) is (var l2, var r2) ? l2 - r2 : null;
                 case MultiplyExpression m: return Both(ring, m.Left, m.Right, maxPower) is (var l3, var r3) ? l3 * r3 : null;
-                case NegateExpression n: return ring.TryFromExpression(n.Operand, maxPower) is { } o ? -o : null;
-                case DivideExpression d when ring.TryFromExpression(d.Right, maxPower) is { IsConstant: true, IsZero: false } divisor:
-                    return ring.TryFromExpression(d.Left, maxPower) is { } q ? q * (1 / divisor.LeadingCoefficient) : null;
+                case NegateExpression n: return ring.Read(n.Operand, maxPower) is { } o ? -o : null;
+                case DivideExpression d when ring.Read(d.Right, maxPower) is { IsConstant: true, IsZero: false } divisor:
+                    return ring.Read(d.Left, maxPower) is { } q ? q * (1 / divisor.LeadingCoefficient) : null;
                 case PowerExpression p when p.Exponent is ConstantExpression { Value: var k } && k.IsInteger && k >= 0 && k <= maxPower:
-                    return ring.TryFromExpression(p.Base, maxPower)?.Power((int)k.Numerator);
+                    return ring.Read(p.Base, maxPower)?.Power((int)k.Numerator);
             }
             return null;
         }
@@ -476,7 +575,7 @@ public static class RationalMultivariatePolynomials
 
     private static (MultivariatePolynomial<Rational>, MultivariatePolynomial<Rational>)? Both(
         MultivariatePolynomialRing<Rational> ring, Expression left, Expression right, int maxPower) =>
-        ring.TryFromExpression(left, maxPower) is { } l && ring.TryFromExpression(right, maxPower) is { } r ? (l, r) : null;
+        ring.Read(left, maxPower) is { } l && ring.Read(right, maxPower) is { } r ? (l, r) : null;
 
     extension(MultivariatePolynomial<Rational> f)
     {
@@ -484,17 +583,35 @@ public static class RationalMultivariatePolynomials
         /// <exception cref="ArgumentException">A variable that occurs has no value.</exception>
         public Rational Evaluate(params ReadOnlySpan<Binding> bindings)
         {
-            var point = new (string, Rational)[bindings.Length];
-            for (int i = 0; i < bindings.Length; i++)
+            var point = new List<(string, Rational)>(bindings.Length);
+            var bound = new Dictionary<string, Symbol>();
+            foreach (var b in bindings)
             {
-                point[i] = (bindings[i].Name, bindings[i].Value);
+                if (b.Symbol is { } symbol)
+                {
+                    if (f.Ring.SymbolOf(b.Name) is { } own && own != symbol)
+                    {
+                        continue;   // a value for another variable of the same name
+                    }
+
+                    if (!bound.TryAdd(b.Name, symbol) && bound[b.Name] != symbol)
+                    {
+                        throw new ArgumentException(
+                            $"Values for two different variables named '{b.Name}': the polynomial only knows the name.", nameof(bindings));
+                    }
+                }
+
+                point.Add((b.Name, b.Value));
             }
 
-            return f.ValueAt(point);
+            return f.ValueAt([.. point]);
         }
 
         /// <summary>Substitutes $x_i = a$ for a typed variable.</summary>
-        public MultivariatePolynomial<Rational> Substitute(VariableExpression variable, Rational value) => f.Substitute(variable.Name, value);
+        public MultivariatePolynomial<Rational> Substitute(VariableExpression variable, Rational value) =>
+            f.Ring.Variables.Contains(variable.Name) && !f.Ring.Holds(variable.Symbol)
+                ? throw new ArgumentException($"'{variable.Name}' here is another variable than the one of {f.Ring}.", nameof(variable))
+                : f.Substitute(variable.Name, value);
 
         /// <summary>The expression $\sum c_\alpha x^\alpha$ (leading term first, negative coefficients as subtraction).</summary>
         public Expression ToExpression()
@@ -515,7 +632,7 @@ public static class RationalMultivariatePolynomials
                         continue;
                     }
 
-                    var v = Expression.Variable(f.Ring.Variables[i]);
+                    Expression v = f.Ring.VariableExpressionAt(i);
                     var e = m[i] == 1 ? v : v.Power(m[i]);
                     power = power is null ? e : power * e;
                 }
@@ -766,7 +883,7 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     }
 
     private static MultivariatePolynomialRing<T> Common(MultivariatePolynomial<T> a, MultivariatePolynomial<T> b) =>
-        a.Ring.Equals(b.Ring) ? a.Ring : throw new ArgumentException($"The polynomials belong to different rings {a.Ring} and {b.Ring}.");
+        a.Ring.Equals(b.Ring) ? a.Ring.Join(b.Ring) : throw new ArgumentException($"The polynomials belong to different rings {a.Ring} and {b.Ring}.");
 
     /// <summary>Sum.</summary>
     public static MultivariatePolynomial<T> operator +(MultivariatePolynomial<T> a, MultivariatePolynomial<T> b) => Combine(a, b, negate: false);

@@ -1,5 +1,6 @@
 using AxiomSharp.Physics;
 using AxiomSharp.Units.Core;
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Units.Solving;
 
 namespace AxiomSharp.Docs.Tests;
@@ -7,6 +8,48 @@ namespace AxiomSharp.Docs.Tests;
 /// <summary>Samples for docs/modules/physics.md (exact physical formulas with units).</summary>
 public class PhysicsExamples
 {
+    [Fact]
+    public void TypedSolve()
+    {
+        #region TypedSolve
+        PhysicalFormula ohm = PhysicsFormulas.Electricity.Ohm;               // U = R I
+        var (u, r, i) = (PhysicsVariables.Voltage, PhysicsVariables.Resistance, PhysicsVariables.Current);
+
+        var voltage = ohm.Solve(u, r.Is(5.Ohms()), i.Is(3.Amperes()));       // SiResult<ElectricPotential>: 15 V
+        var current = ohm.Solve(i, u.Is(230), r.Is(46.Ohms()));              // a plain number is in volts: 5 A
+        Expression rearranged = ohm.SolveFor(r);                             // U / I
+
+        // a letter stays a letter: U = 3 R
+        var general = ohm.Solve(u, r.Is(Expression.Variable("x")), i.Is(3));
+
+        // u.Is(3.Amperes()) does not compile.
+        #endregion
+
+        Assert.Equal(new Rational(15), voltage.Evaluate());
+        Assert.Equal(new Rational(5), current.Evaluate());
+        Assert.Equal(@"\frac{U}{I}", rearranged.ToLatex());
+        Assert.Equal(new Rational(12), general.Evaluate(("x", 4)));
+    }
+
+    [Fact]
+    public void TypedRoots()
+    {
+        #region TypedRoots
+        var motion = PhysicsFormulas.Kinematics.Displacement;                // s = v0 t + a t^2 / 2
+
+        // thrown upwards with 15 m/s (a = -10 m/s^2): at a height of 10 m after 1 s and after 2 s
+        var times = motion.SolveAll(PhysicsVariables.Time, PhysicsVariables.Displacement.Is(10.Meters()),
+            PhysicsVariables.InitialVelocity.Is(15), PhysicsVariables.Acceleration.Is(-10));
+
+        // an irrational result stays exact: the period of a 1 m pendulum is 2 pi sqrt(1 / g)
+        var period = PhysicsFormulas.Oscillations.PendulumPeriod.Solve(PhysicsVariables.Period,
+            PhysicsVariables.PendulumLength.Is(1.Meters()));                 // g is inserted: 9.80665 m/s^2
+        #endregion
+
+        Assert.Equal([Rational.One, new Rational(2)], times.Select(t => t.Evaluate()));
+        Assert.True(Rational.Abs(period.Evaluate(30) - new Rational(2006409, 1000000)) < new Rational(1, 100000));
+    }
+
     [Fact]
     public void SolveForUnknown()
     {
@@ -158,19 +201,37 @@ public class PhysicsExamples
     public void AnalyticalMechanics()
     {
         #region AnalyticalMechanics
-        var g = Expression.Variable("g");
+        var a = Var.New();
+        var b = Var.New();
+        var g = Var.New();
 
-        // two unit masses on two unit rods
-        var pendulum = Mechanics.Particles(["a", "b"],
-            q => [new PointMass(1, Fn.Sin(q[0]), -Fn.Cos(q[0])), new PointMass(1, Fn.Sin(q[0]) + Fn.Sin(q[1]), -Fn.Cos(q[0]) - Fn.Cos(q[1]))],
-            q => -g * Fn.Cos(q[0]) - g * (Fn.Cos(q[0]) + Fn.Cos(q[1])));
+        // two masses of 1 kg on two rods of 1 m; the angles are the coordinates
+        var pendulum = Mechanics.Particles([a, b],
+            [new PointMass(1.Kilograms(), Fn.Sin(a), -Fn.Cos(a)),
+             new PointMass(1.Kilograms(), Fn.Sin(a) + Fn.Sin(b), -Fn.Cos(a) - Fn.Cos(b))],
+            -g * Fn.Cos(a) - g * (Fn.Cos(a) + Fn.Cos(b)));
 
         var mass = pendulum.MassMatrix;                  // [[2, cos(a - b)], [cos(a - b), 1]]
         var equations = pendulum.EquationsOfMotion();
-        var modes = pendulum.NormalModes(0, 0);          // omega^2 = (2 -+ sqrt 2) g
-        var run = pendulum.Simulate(0.001, g.Is(10)).Start([2.0, 2.0], [0.0, 0.0]).Run(1000);
+        var modes = pendulum.NormalModes((a, 0), (b, 0)); // omega^2 = (2 -+ sqrt 2) g
+        var ratio = modes[0].Amplitude(b);               // sqrt 2 times the first angle
+
+        var run = pendulum.Simulate(1.Milliseconds(), g.Is(10)).Start((a, 2.0), (b, 2.0)).Run(1000);
+        var angle = run[a];                              // after run.Time = 1 s
+        var speed = run[pendulum.Velocity(a)];
         #endregion
 
+        Assert.Equal(Math.Sqrt(2), ratio.Evaluate(g.Is(1)).ToDouble(), 1e-9);
+        Assert.Equal(0.001, run.StepSize, 1e-15);
+        Assert.Equal(run.Position[0], angle);
+        Assert.Equal(run.Velocity[0], speed);
+
+        // the same motion from the form with names
+        var named = Mechanics.Particles(["a", "b"],
+            q => [new PointMass(1, Fn.Sin(q[0]), -Fn.Cos(q[0])), new PointMass(1, Fn.Sin(q[0]) + Fn.Sin(q[1]), -Fn.Cos(q[0]) - Fn.Cos(q[1]))],
+            q => -g * Fn.Cos(q[0]) - g * (Fn.Cos(q[0]) + Fn.Cos(q[1])));
+        var other = named.Simulate(0.001, g.Is(10)).Start([2.0, 2.0], [0.0, 0.0]).Run(1000);
+        Assert.Equal(other.Position[0], angle, 1e-9);
         Assert.Equal(2, equations.Equations.Length);
         Assert.Equal(new Rational(2), mass[0, 0].Evaluate(new Dictionary<string, Rational>()));
         var squared = modes.Select(m => m.SquaredFrequency.Evaluate(g.Is(1)).ToDouble()).ToArray();

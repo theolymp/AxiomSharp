@@ -17,6 +17,10 @@ public sealed record SymbolicZeroOrderHold(Matrix Ad, Matrix Bd, Rational Sample
 
 public sealed partial class StateSpace
 {
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public SymbolicZeroOrderHold ZeroOrderHoldSymbolic(DurationValue sampleTime) =>
+        ZeroOrderHoldSymbolic(sampleTime.Seconds);
+
     /// <summary>
     /// The exact zero-order hold.
     /// For $A$ diagonalisable over $\mathbb{Q}$, with $A = V\Lambda V^{-1}$, $A_d = e^{AT_s} = V\,\operatorname{diag}(e^{\lambda_i T_s})\,V^{-1}$ and

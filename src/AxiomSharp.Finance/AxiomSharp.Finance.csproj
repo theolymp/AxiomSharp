@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Financing as exact mathematics: money with a currency, explicit rate kinds, loans with down payment, commission and residual value solved for any one quantity, relations for two, and repayment schedules. Mathematics, not financial advice.</Description>
+    <PackageTags>$(PackageTags);finance;loan;financing;interest;amortization;annuity</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

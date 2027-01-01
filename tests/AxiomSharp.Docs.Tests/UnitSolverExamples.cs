@@ -84,7 +84,7 @@ public class UnitSolverExamples
         #endregion
 
         Assert.StartsWith("t ≈ 1.41421 s", fall.ToString());
-        Assert.Equal("(2^(1/2)) s", exact.ToString());
+        Assert.Equal("sqrt(2) s", exact.ToString());
         Assert.Equal(100, best!.Value);
         Assert.Equal(Dimensions.AreaDimension, best.Dimensions);
     }

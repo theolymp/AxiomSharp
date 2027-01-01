@@ -95,6 +95,6 @@ public class KktPointTests
         var r = await Task.Run(() => LagrangeMultipliers(x * x + y * y, [Eq(x + y - 1), Eq(2 * x + 2 * y - 3)], [x, y], [0, 0]));
 
         Assert.False(r.Converged);
-        Assert.Contains("infeasible", r.Method, StringComparison.Ordinal);
+        Assert.Contains("infeasible", r.Description, StringComparison.Ordinal);
     }
 }

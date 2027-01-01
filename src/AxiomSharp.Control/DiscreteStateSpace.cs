@@ -32,6 +32,12 @@ public sealed partial class DiscreteStateSpace
     /// <summary>Whether the matrices are exact (a zero-order hold of a nilpotent $A$, or a Tustin transform) rather than a rational approximation.</summary>
     public bool IsExact { get; }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteStateSpace(Matrix a, Matrix b, Matrix c, Matrix d, DurationValue sampleTime, bool isExact = true)
+        : this(a, b, c, d, sampleTime.Seconds, isExact)
+    {
+    }
+
     /// <summary>Creates the model; the shapes follow <see cref="StateSpace"/>.</summary>
     public DiscreteStateSpace(Matrix a, Matrix b, Matrix c, Matrix d, Rational sampleTime, bool isExact = true)
     {

@@ -6,7 +6,7 @@ public readonly record struct ContourSegment(PlotPoint Start, PlotPoint End);
 /// <summary>The level lines of one contour value.</summary>
 /// <param name="Level">The value $c$ of the level set $f(x, y) = c$.</param>
 /// <param name="Lines">The joined polylines (closed ones repeat their first point at the end).</param>
-public sealed record ContourLevel(double Level, ImmutableArray<Polyline> Lines);
+public sealed partial record ContourLevel(double Level, ImmutableArray<Polyline> Lines);
 
 /// <summary>Result of <see cref="MarchingSquares.Contours(Expression, VariableExpression, VariableExpression, double, double, double, double, int, int, IEnumerable{double}?, int, EvaluationContext?)"/>.</summary>
 /// <param name="Levels">One entry per contour value.</param>
@@ -14,7 +14,7 @@ public sealed record ContourLevel(double Level, ImmutableArray<Polyline> Lines);
 /// <param name="Ys">The grid ordinates $y_j$.</param>
 /// <param name="Values">The sampled values $f(x_i, y_j)$ (<see cref="double.NaN"/> where evaluation failed).</param>
 /// <param name="ZRange">Smallest and largest finite sampled value.</param>
-public sealed record ContourSet(ImmutableArray<ContourLevel> Levels, ImmutableArray<double> Xs, ImmutableArray<double> Ys,
+public sealed partial record ContourSet(ImmutableArray<ContourLevel> Levels, ImmutableArray<double> Xs, ImmutableArray<double> Ys,
     double[,] Values, (double Min, double Max) ZRange);
 
 /// <summary>

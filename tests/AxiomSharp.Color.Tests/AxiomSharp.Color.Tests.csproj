@@ -23,4 +23,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/Allocated.cs" Link="Allocated.cs" />
+  </ItemGroup>
+
 </Project>

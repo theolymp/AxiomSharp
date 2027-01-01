@@ -1,5 +1,6 @@
 #nullable enable
 
+using AxiomSharp.Core.Solving;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -332,6 +333,7 @@ public static class PolyMath
         T result = f.One;
         while (true)
         {
+            WorkBudget.Current?.Charge(SearchStage.Elimination, (a.Degree + b.Degree + 1L) * WorkBudget.Words(b.LeadingCoefficient));
             if (b.Degree == 0)
             {
                 return f.Multiply(result, Power(f, b.LeadingCoefficient, a.Degree));

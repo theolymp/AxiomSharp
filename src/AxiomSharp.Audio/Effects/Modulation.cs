@@ -20,6 +20,9 @@ internal struct Oscillator
     private ulong _phase;
     private ulong _step;
 
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public void SetRate(HertzValue rate, SamplingRate sampleRate) => SetRate(rate.Hertz, sampleRate.Hertz);
+
     public void SetRate(Rational rate, Rational sampleRate)
     {
         var cycles = rate / sampleRate;
@@ -47,6 +50,9 @@ internal struct Oscillator
 
     private static double At(LfoShape shape, double p) => shape == LfoShape.Sine ? Math.Sin(2 * Math.PI * p)
         : p < 0.25 ? 4 * p : p < 0.75 ? 2 - (4 * p) : (4 * p) - 4;
+
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public static Rational Triangle(long n, HertzValue rate, SamplingRate sampleRate) => Triangle(n, rate.Hertz, sampleRate.Hertz);
 
     /// <summary>The exact phase $n f / f_s$ modulo 1 and the exact triangle there.</summary>
     public static Rational Triangle(long n, Rational rate, Rational sampleRate)
@@ -116,6 +122,12 @@ public abstract class ModulationEffect<T> : AudioEffect<T>
 public sealed class Tremolo<T> : ModulationEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public Tremolo(SamplingRate sampleRate, HertzValue rate, Rational depth, LfoShape shape = LfoShape.Sine)
+        : this(sampleRate.Hertz, rate.Hertz, depth, shape)
+    {
+    }
+
     /// <summary>A tremolo.</summary>
     public Tremolo(Rational sampleRate, Rational rate, Rational depth, LfoShape shape = LfoShape.Sine)
         : base(sampleRate, 1, 1, rate, depth, shape)
@@ -147,6 +159,12 @@ public sealed class Tremolo<T> : ModulationEffect<T>
 public sealed class RingModulator<T> : ModulationEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public RingModulator(SamplingRate sampleRate, HertzValue rate, Rational? depth = null, LfoShape shape = LfoShape.Sine)
+        : this(sampleRate.Hertz, rate.Hertz, depth, shape)
+    {
+    }
+
     /// <summary>A ring modulator with the carrier frequency <paramref name="rate"/>.</summary>
     public RingModulator(Rational sampleRate, Rational rate, Rational? depth = null, LfoShape shape = LfoShape.Sine)
         : base(sampleRate, 1, 1, rate, depth ?? Rational.One, shape)
@@ -168,6 +186,12 @@ public sealed class RingModulator<T> : ModulationEffect<T>
 public sealed class AutoPan<T> : ModulationEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public AutoPan(SamplingRate sampleRate, HertzValue rate, Rational? depth = null, LfoShape shape = LfoShape.Sine)
+        : this(sampleRate.Hertz, rate.Hertz, depth, shape)
+    {
+    }
+
     /// <summary>An automatic panner.</summary>
     public AutoPan(Rational sampleRate, Rational rate, Rational? depth = null, LfoShape shape = LfoShape.Sine)
         : base(sampleRate, 1, 2, rate, depth ?? Rational.One, shape)
@@ -204,6 +228,13 @@ public sealed class ModulatedDelay<T> : ModulationEffect<T>
     private Ramp _mix;
     private Rational _g;
     private Rational _m;
+
+    /// <summary>The same with the times and the rate given with their units.</summary>
+    public ModulatedDelay(SamplingRate sampleRate, DurationValue delay, DurationValue sweep, HertzValue rate, Rational? mix = null,
+        Rational feedback = default, int voices = 1, LfoShape shape = LfoShape.Sine)
+        : this(sampleRate.Hertz, delay.Seconds, sweep.Seconds, rate.Hertz, mix, feedback, voices, shape)
+    {
+    }
 
     /// <summary>Times in seconds; the delay <c>delay - sweep</c> must still be at least one sample.</summary>
     public ModulatedDelay(Rational sampleRate, Rational delay, Rational sweep, Rational rate, Rational? mix = null,
@@ -289,15 +320,30 @@ public sealed class ModulatedDelay<T> : ModulationEffect<T>
 /// <summary>The usual settings of <see cref="ModulatedDelay{T}"/>.</summary>
 public static class ModulatedDelays
 {
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public static ModulatedDelay<T> Vibrato<T>(SamplingRate sampleRate, HertzValue rate, DurationValue? sweep = null)
+        where T : unmanaged, IBinaryFloatingPointIeee754<T> =>
+        Vibrato<T>(sampleRate.Hertz, rate.Hertz, sweep?.Seconds);
+
     /// <summary>Pitch wobble: only the moving delay (5 ms, swept by <paramref name="sweep"/>).</summary>
     public static ModulatedDelay<T> Vibrato<T>(Rational sampleRate, Rational rate, Rational? sweep = null)
         where T : unmanaged, IBinaryFloatingPointIeee754<T> =>
         new(sampleRate, new Rational(1, 200), sweep ?? new Rational(1, 500), rate, Rational.One);
 
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public static ModulatedDelay<T> Chorus<T>(SamplingRate sampleRate, HertzValue rate, DurationValue? sweep = null)
+        where T : unmanaged, IBinaryFloatingPointIeee754<T> =>
+        Chorus<T>(sampleRate.Hertz, rate.Hertz, sweep?.Seconds);
+
     /// <summary>Three voices around 20 ms, mixed half with the input.</summary>
     public static ModulatedDelay<T> Chorus<T>(Rational sampleRate, Rational rate, Rational? sweep = null)
         where T : unmanaged, IBinaryFloatingPointIeee754<T> =>
         new(sampleRate, new Rational(1, 50), sweep ?? new Rational(3, 1000), rate, voices: 3);
+
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public static ModulatedDelay<T> Flanger<T>(SamplingRate sampleRate, HertzValue rate, Rational? feedback = null)
+        where T : unmanaged, IBinaryFloatingPointIeee754<T> =>
+        Flanger<T>(sampleRate.Hertz, rate.Hertz, feedback);
 
     /// <summary>A delay around 3 ms with feedback: a comb whose notches sweep.</summary>
     public static ModulatedDelay<T> Flanger<T>(Rational sampleRate, Rational rate, Rational? feedback = null)
@@ -321,6 +367,13 @@ public sealed class Phaser<T> : ModulationEffect<T>
     private readonly double _m;
     private double _last;
 
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public Phaser(SamplingRate sampleRate, HertzValue rate, HertzValue low, HertzValue high, int stages = 4, Rational feedback = default,
+        Rational? mix = null, LfoShape shape = LfoShape.Sine)
+        : this(sampleRate.Hertz, rate.Hertz, low.Hertz, high.Hertz, stages, feedback, mix, shape)
+    {
+    }
+
     /// <summary>A phaser; frequencies in Hz below half the sample rate.</summary>
     public Phaser(Rational sampleRate, Rational rate, Rational low, Rational high, int stages = 4, Rational feedback = default,
         Rational? mix = null, LfoShape shape = LfoShape.Sine)
@@ -339,6 +392,10 @@ public sealed class Phaser<T> : ModulationEffect<T>
 
     /// <inheritdoc/>
     public override int Tail => Frames(new Rational(1, 20));
+
+    /// <summary>The same with the frequencies given with their unit, such as <c>5.Hertz()</c>.</summary>
+    public static Expression AllPassCoefficient(HertzValue frequency, SamplingRate sampleRate) =>
+        AllPassCoefficient(frequency.Hertz, sampleRate.Hertz);
 
     /// <summary>The exact coefficient $a = (t-1)/(t+1)$, $t = \tan(\pi f/f_s)$: the all-pass turns the phase by 90° at $f$.</summary>
     public static Expression AllPassCoefficient(Rational frequency, Rational sampleRate)

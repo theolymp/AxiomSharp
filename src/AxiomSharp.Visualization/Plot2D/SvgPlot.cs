@@ -25,7 +25,7 @@ public sealed record SeriesStyle
 /// <param name="Bounds">The data rectangle the series wants to be visible.</param>
 /// <param name="Style">Stroke (with the resolved colour).</param>
 /// <param name="Asymptotes">Abscissae of vertical asymptotes, drawn as dashed lines.</param>
-public sealed record PlotSeries(ImmutableArray<Polyline> Lines, PlotRect Bounds, SeriesStyle Style, ImmutableArray<double> Asymptotes);
+public sealed partial record PlotSeries(ImmutableArray<Polyline> Lines, PlotRect Bounds, SeriesStyle Style, ImmutableArray<double> Asymptotes);
 
 /// <summary>The resolved layout of a plot: view rectangle, ticks and the affine map to pixels.</summary>
 /// <param name="View">The visible data rectangle.</param>

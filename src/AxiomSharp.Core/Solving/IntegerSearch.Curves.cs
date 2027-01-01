@@ -26,7 +26,7 @@ internal sealed partial class IntegerSearch
         public Parabola Plus(Parabola o, BigInteger factor) => new(C0 + factor * o.C0, C1 + factor * o.C1, C2 + factor * o.C2);
     }
 
-    private (ImmutableArray<SolutionPoint> Points, string Method)? Curves()
+    private (ImmutableArray<SolutionPoint> Points, SolutionMethod Method)? Curves()
     {
         if (Quadratic() is not { } form || _others.Count > 0 || _constraints.Any(l => !l.IsEquation && l.Terms.Any(m => m.E.Sum() != 1)))
         {
@@ -58,7 +58,7 @@ internal sealed partial class IntegerSearch
         }
 
         var families = new List<(Parabola X, Parabola Y)>();
-        string method = "Pair of lines";
+        var method = SolutionMethod.PairOfLines;
         // the line p x + q y = r
         bool Line(BigInteger p, BigInteger q, BigInteger r)
         {
@@ -132,7 +132,7 @@ internal sealed partial class IntegerSearch
             }
             else
             {
-                method = "Parabola";
+                method = SolutionMethod.Parabola;
                 if (!Parabolas(a, b, d, f, m, families))
                 {
                     return null;

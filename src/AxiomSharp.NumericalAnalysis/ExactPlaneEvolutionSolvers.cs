@@ -8,7 +8,7 @@ namespace AxiomSharp.NumericalAnalysis;
 /// <summary>Grid values of a solution $u(x, y, t)$ at equidistant times as rational numbers.</summary>
 /// <param name="T">The times $t_0 = 0, \dots, t_K$.</param>
 /// <param name="Frames">The grid values at each time.</param>
-public sealed record RationalPlaneEvolution(ImmutableArray<Rational> T, ImmutableArray<RationalPlaneGridSolution> Frames)
+public sealed partial record RationalPlaneEvolution(ImmutableArray<Rational> T, ImmutableArray<RationalPlaneGridSolution> Frames)
 {
     /// <summary>$u(x, y, t)$, bilinear in space and linear in time between the grid values (exact).</summary>
     /// <exception cref="ArgumentOutOfRangeException">The point lies outside the grid.</exception>

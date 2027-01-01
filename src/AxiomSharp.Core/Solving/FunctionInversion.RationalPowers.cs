@@ -129,7 +129,7 @@ internal static partial class FunctionInversion
 
         var distinct = roots.Distinct().ToImmutableArray();
         Add(distinct.IsEmpty ? "No real solution" : "Solutions of the radical equation", null, "radical equation");
-        return new Outcome(distinct, "Radical equation", exact, [.. steps], periodic)
+        return new Outcome(distinct, SolutionMethod.RadicalEquation, exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 }

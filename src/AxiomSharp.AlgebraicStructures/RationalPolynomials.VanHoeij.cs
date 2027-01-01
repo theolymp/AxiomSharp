@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Solving;
 using System.Numerics;
 
 namespace AxiomSharp.AlgebraicStructures;
@@ -401,6 +402,7 @@ public static class IntegerLattice
 
         void Reduce(int kk, int l)
         {
+            WorkBudget.Current?.Charge(SearchStage.Factorisation, 1);
             if (BigInteger.Abs(2 * lambda[kk, l]) <= d[l + 1])
             {
                 return;

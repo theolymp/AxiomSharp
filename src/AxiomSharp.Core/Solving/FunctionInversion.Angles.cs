@@ -102,7 +102,7 @@ internal static partial class FunctionInversion
             if (monomials.Count == 0 && poles.Count == 0)
             {
                 Add("Both sides agree for every angle", null, "identity");
-                return new Outcome([], "Identity", true, [.. steps], false);
+                return new Outcome([], SolutionMethod.Identity, true, [.. steps], false);
             }
         }
 
@@ -151,7 +151,7 @@ internal static partial class FunctionInversion
 
         var distinct = roots.Distinct().ToImmutableArray();
         Add(distinct.IsEmpty ? "No real solution" : "Solutions of the trigonometric equation", null, "inverse function");
-        return new Outcome(distinct, "Inverse function (trigonometric)", exact, [.. steps], periodic)
+        return new Outcome(distinct, SolutionMethod.InverseTrigonometricFunction, exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 
@@ -185,6 +185,27 @@ internal static partial class FunctionInversion
             {
                 mine.Add(NonNegativeIndex());
             }
+        }
+
+        // r/x^2 = v gives x = ±sqrt(r/v); a family was renumbered so that r/v > 0
+        if (ReciprocalSquare(g, variable) is { } r && !HasParameter(value))
+        {
+            if (!value.GetVariables().Contains(PeriodParameter) && EquationSolver.SignOfConstant(value) is not { } sign)
+            {
+                return null;
+            }
+
+            if (!value.GetVariables().Contains(PeriodParameter) && EquationSolver.SignOfConstant(value) != (r.IsNegative ? -1 : 1))
+            {
+                return [];
+            }
+
+            var positive = Expression.Sqrt(Expression.Constant(r) / value).Simplify();
+            var negative = (-positive).Simplify();
+            owners.Add(positive, mine);
+            owners.Add(negative, mine);
+            add($"{g} = {value}: {variable} = ±{positive}", null, "square root");
+            return [positive, negative];
         }
 
         var equation = (g - value).Simplify();
@@ -661,13 +682,13 @@ internal static partial class FunctionInversion
         var radius = Expression.Sqrt((a * a + b * b).Simplify()).Simplify();
         var atan = Expression.Function("arctan", (b / a).Simplify()).Simplify();
         var phase = !av.IsNegative ? atan : (bv.IsNegative ? atan - Expression.Pi : atan + Expression.Pi).Simplify();
-        add($"a sin u + b cos u = R sin(u + phi) with R = sqrt(a^2 + b^2) = {radius}, phi = atan2(b, a) = {phase}: {radius} sin(u + {phase}) = {c}",
+        add($"a sin u + b cos u = R sin(u + phi) with R = sqrt(a^2 + b^2) = {radius}, phi = atan2(b, a) = {phase}: {ExpressionText.Factor(radius)} sin(u + {phase}) = {c}",
             null, "amplitude-phase form");
 
         var excess = cv * cv - av * av - bv * bv;
         if (excess > Negligible)
         {
-            add($"|c| > R: {radius} sin(u + phi) = {c} has no solution", null, "range");
+            add($"|c| > R: {ExpressionText.Factor(radius)} sin(u + phi) = {c} has no solution", null, "range");
             return [];
         }
 

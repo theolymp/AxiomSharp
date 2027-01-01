@@ -6,6 +6,10 @@ namespace AxiomSharp.Control;
 
 public sealed partial class TransferFunction
 {
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteTransferFunction Tustin(DurationValue sampleTime) =>
+        Tustin(sampleTime.Seconds);
+
     /// <summary>
     /// The Tustin (bilinear) discretisation: substitute $s = \dfrac{2}{T_s}\dfrac{z-1}{z+1}$ and multiply numerator and denominator by
     /// $(z+1)^m$, $m = \max(\deg N, \deg D)$. Exact over $\mathbb{Q}$; stability is preserved and the DC gain is unchanged.
@@ -50,6 +54,10 @@ public sealed partial class TransferFunction
         return new DiscreteTransferFunction(Sub(Numerator), Sub(Denominator), sampleTime);
     }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteTransferFunction ZeroOrderHold(DurationValue sampleTime) =>
+        ZeroOrderHold(sampleTime.Seconds);
+
     /// <summary>
     /// The zero-order-hold discretisation of a proper transfer function: realise it in controllable canonical form and sample the state space
     /// (see <see cref="StateSpace.ZeroOrderHold(Rational)"/>). For $G = 1/s$ the result is $T_s/(z-1)$; a pole at $-a$ gives the pole $e^{-aT_s}$,
@@ -71,6 +79,10 @@ public sealed partial class TransferFunction
 
         return StateSpace.FromTransferFunction(this).ZeroOrderHold(sampleTime).ToTransferFunction();
     }
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteTransferFunction ZeroOrderHold(DurationValue sampleTime, int digits) =>
+        ZeroOrderHold(sampleTime.Seconds, digits);
 
     /// <summary>
     /// The zero-order-hold discretisation with every numerator and denominator coefficient correct to <paramref name="digits"/> decimal places

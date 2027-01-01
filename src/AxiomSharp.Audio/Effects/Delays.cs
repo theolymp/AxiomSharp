@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.NumberSystems;
@@ -67,7 +68,15 @@ public sealed class DelayEffect<T> : AudioEffect<T>
     private Rational _g;
     private Rational _m;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public DelayEffect(SamplingRate sampleRate, DurationValue seconds, Rational feedback = default, Rational? mix = null,
+        DurationValue? maxSeconds = null)
+        : this(sampleRate.Hertz, seconds.Seconds, feedback, mix, maxSeconds?.Seconds)
+    {
+    }
+
     /// <summary>A delay of <paramref name="seconds"/> (at least one sample) that can later grow up to <paramref name="maxSeconds"/>.</summary>
+    [OverloadResolutionPriority(1)]   // plain numbers and default mean this one
     public DelayEffect(Rational sampleRate, Rational seconds, Rational feedback = default, Rational? mix = null, Rational? maxSeconds = null)
         : base(sampleRate, 1, 1)
     {
@@ -207,7 +216,14 @@ public sealed class PingPongDelay<T> : AudioEffect<T>
     private Rational _g;
     private Rational _m;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public PingPongDelay(SamplingRate sampleRate, DurationValue seconds, Rational feedback = default, Rational? mix = null)
+        : this(sampleRate.Hertz, seconds.Seconds, feedback, mix)
+    {
+    }
+
     /// <summary>A ping-pong echo with the delay <paramref name="seconds"/> per side.</summary>
+    [OverloadResolutionPriority(1)]   // plain numbers and default mean this one
     public PingPongDelay(Rational sampleRate, Rational seconds, Rational feedback = default, Rational? mix = null)
         : base(sampleRate, 2, 2)
     {

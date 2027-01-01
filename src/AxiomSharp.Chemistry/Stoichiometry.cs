@@ -7,7 +7,7 @@ namespace AxiomSharp.Chemistry;
 /// <param name="Extent">The extent $\xi$ in mol: each amount changes by $\nu\xi$.</param>
 /// <param name="Limiting">The reactants used up.</param>
 /// <param name="Amounts">The amounts in mol afterwards, for every species of the reaction.</param>
-public sealed record ReactionRun(
+public sealed partial record ReactionRun(
     Reaction Reaction, Expression Extent, ImmutableArray<ChemicalFormula> Limiting,
     IReadOnlyDictionary<ChemicalFormula, Expression> Amounts)
 {
@@ -16,25 +16,36 @@ public sealed record ReactionRun(
         ? n
         : throw new ArgumentException($"{species} is not part of {Reaction}.", nameof(species));
 
-    /// <summary>The mass of a species afterwards in grams.</summary>
-    public Expression Mass(ChemicalFormula species, params (string Element, Rational Weight)[] weights) =>
-        (this[species] * species.MolarMass(weights).Value).Tidy();
+    /// <summary>The mass of a species afterwards, in kg.</summary>
+    public SiResult<Mass> Mass(ChemicalFormula species, params (Element Element, Si<MolarMass> Weight)[] weights) =>
+        new((this[species] * species.MolarMass(weights).Value).Tidy());
+
+    /// <summary>The mass with the elements of the atomic weights named by symbol.</summary>
+    public SiResult<Mass> Mass(ChemicalFormula species, (string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        Mass(species, ChemicalFormula.Named(first, others));
 
     /// <summary>The yield: the mass obtained divided by the mass of the product the reaction can give.</summary>
+    /// <param name="product">A product of the reaction.</param>
+    /// <param name="obtained">The mass obtained, for example <c>30.Grams()</c>; a plain number means kg.</param>
+    /// <param name="weights">Atomic weights of the caller, as for <see cref="ChemicalFormula.MolarMass(ValueTuple{Element, Si{MolarMass}}[])"/>.</param>
     /// <exception cref="ArgumentException">Not a product.</exception>
-    public Expression Yield(ChemicalFormula product, Expression grams, params (string Element, Rational Weight)[] weights)
+    public Expression Yield(ChemicalFormula product, Si<Mass> obtained, params (Element Element, Si<MolarMass> Weight)[] weights)
     {
         if (Reaction.Nu(product) <= 0)
         {
             throw new ArgumentException($"{product} is not a product of {Reaction}.", nameof(product));
         }
 
-        ChemistryMath.NotNegative(grams, nameof(grams));
+        ChemistryMath.NotNegative(obtained.Value, nameof(obtained));
         var theory = (Extent * Reaction.Nu(product) * product.MolarMass(weights).Value).Tidy();
         return ChemistryMath.Sign(theory) == 0
             ? throw new InvalidOperationException("Nothing is formed, so there is no yield.")
-            : (grams / theory).Tidy();
+            : (obtained.Value / theory).Tidy();
     }
+
+    /// <summary>The yield with the elements of the atomic weights named by symbol.</summary>
+    public Expression Yield(ChemicalFormula product, Si<Mass> obtained, (string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        Yield(product, obtained, ChemicalFormula.Named(first, others));
 }
 
 /// <summary>The empirical formula found from mass fractions.</summary>
@@ -43,17 +54,20 @@ public sealed record ReactionRun(
 public sealed record EmpiricalFormula(ChemicalFormula Formula, Rational Deviation)
 {
     /// <summary>
-    /// The molecular formula with a molar mass in g/mol: the multiple $k$ of the empirical formula with $k M_e$ within the
-    /// relative tolerance of the given mass.
+    /// The molecular formula with a given molar mass: the multiple $k$ of the empirical formula with $k M_e$ within the
+    /// relative tolerance of it.
     /// </summary>
-    public ChemicalFormula Molecular(Rational molarMass, Rational? tolerance = null)
+    /// <param name="molarMass">The molar mass, for example <c>180.GramsPerMole()</c>; a plain number means kg/mol.</param>
+    /// <param name="tolerance">The largest accepted relative deviation, 1/100 by default.</param>
+    public ChemicalFormula Molecular(Si<MolarMass> molarMass, Rational? tolerance = null)
     {
-        var unit = Formula.MolarMass().Value;
-        var ratio = molarMass / unit;
+        var given = ChemistryMath.Number(molarMass.Value, nameof(molarMass));
+        var unit = ChemistryMath.Number(Formula.MolarMass().Value, nameof(molarMass));
+        var ratio = given / unit;
         var k = (2 * ratio.Numerator + ratio.Denominator) / (2 * ratio.Denominator);
-        var off = Rational.Abs(molarMass - (Rational)k * unit);
-        return k < 1 || k > 10_000 || off > (tolerance ?? new Rational(1, 100)) * molarMass
-            ? throw new InvalidOperationException($"{molarMass} g/mol is no multiple of the {unit} g/mol of {Formula}.")
+        var off = Rational.Abs(given - (Rational)k * unit);
+        return k < 1 || k > 10_000 || off > (tolerance ?? new Rational(1, 100)) * given
+            ? throw new InvalidOperationException($"{given} kg/mol is no multiple of the {unit} kg/mol of {Formula}.")
             : ChemicalFormula.FromCounts(Formula.Counts.ToImmutableSortedDictionary(p => p.Key, p => checked(p.Value * (int)k)));
     }
 }
@@ -62,25 +76,25 @@ public sealed record EmpiricalFormula(ChemicalFormula Formula, Rational Deviatio
 public static class Stoichiometry
 {
     /// <summary>
-    /// Runs a reaction to completion from amounts in mol. Every reactant needs an amount; products may have one. The
-    /// reaction is balanced first if it is not.
+    /// Runs a reaction to completion from amounts or masses: <c>("H2", 4.Grams()), ("O2", 1.Moles())</c>; a plain number
+    /// means mol. Every reactant needs an amount; products may have one. The reaction is balanced first if it is not.
     /// </summary>
     /// <exception cref="InvalidOperationException">The limiting reactant cannot be decided (letters).</exception>
-    public static ReactionRun React(this Reaction reaction, params (ChemicalFormula Species, Expression Moles)[] start)
+    public static ReactionRun React(this Reaction reaction, params (ChemicalFormula Species, ReactantAmount Amount)[] start)
     {
         ArgumentNullException.ThrowIfNull(reaction);
         ArgumentNullException.ThrowIfNull(start);
         var balanced = reaction.IsBalanced ? reaction : reaction.Balanced();
         var amounts = balanced.Signed.ToDictionary(s => s.Species, _ => (Expression)0);
         var given = new HashSet<ChemicalFormula>();
-        foreach (var (species, moles) in start)
+        foreach (var (species, amount) in start)
         {
             if (!amounts.ContainsKey(species) || !given.Add(species))
             {
                 throw new ArgumentException($"{species} is not part of {balanced} or given twice.", nameof(start));
             }
 
-            amounts[species] = ChemistryMath.NotNegative(moles, nameof(start));
+            amounts[species] = ChemistryMath.NotNegative(amount.Moles(species, []), nameof(start));
         }
 
         Expression? extent = null;
@@ -116,26 +130,19 @@ public static class Stoichiometry
         return new(balanced, extent!, [.. limiting], amounts);
     }
 
-    /// <summary>
-    /// Runs a reaction from masses or amounts given as quantities, for example <c>("H2", new Quantity(4, "g"))</c>.
-    /// </summary>
-    public static ReactionRun React(this Reaction reaction, params (ChemicalFormula Species, Quantity Amount)[] start)
-    {
-        ArgumentNullException.ThrowIfNull(start);
-        return reaction.React([.. start.Select(s => (s.Species, (Expression)ChemistryMath.N(Moles(s.Species, s.Amount))))]);
-    }
-
-    /// <summary>The amount in mol of a mass or an amount of a substance.</summary>
-    public static Rational Moles(ChemicalFormula species, Quantity amount, params (string Element, Rational Weight)[] weights)
+    /// <summary>The amount of substance of a mass or an amount; a plain number means mol.</summary>
+    public static SiResult<AmountOfSubstance> Moles(ChemicalFormula species, ReactantAmount amount, params (Element Element, Si<MolarMass> Weight)[] weights)
     {
         ArgumentNullException.ThrowIfNull(species);
-        ArgumentNullException.ThrowIfNull(amount);
-        var moles = amount.Unit.Dimensions == PhysicalUnit.Mole.Dimensions
-            ? amount.In(PhysicalUnit.Mole)
-            : amount.In("g") / species.MolarMass(weights).Value;
-        Steps.AddValue($"Amount of {species}", "n", moles);
-        return moles;
+        var moles = ChemistryMath.NotNegative(amount.Moles(species, weights), nameof(amount));
+        Steps.Add($"Amount of {species}", moles, "n");
+        return new(moles);
     }
+
+    /// <summary>The amount with the elements of the atomic weights named by symbol.</summary>
+    public static SiResult<AmountOfSubstance> Moles(
+        ChemicalFormula species, ReactantAmount amount, (string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        Moles(species, amount, ChemicalFormula.Named(first, others));
 
     /// <summary>
     /// The smallest whole numbers of atoms that reproduce mass fractions (or masses) of the elements. Measured values do
@@ -145,7 +152,7 @@ public static class Stoichiometry
     /// <param name="tolerance">The largest accepted distance from a whole number, below 1/2.</param>
     /// <param name="maxMultiplier">The largest number of atoms of the rarest element that is tried.</param>
     public static EmpiricalFormula Empirical(
-        IReadOnlyList<(string Element, Rational Share)> shares, Rational? tolerance = null, int maxMultiplier = 12)
+        IReadOnlyList<(Element Element, Rational Share)> shares, Rational? tolerance = null, int maxMultiplier = 12)
     {
         ArgumentNullException.ThrowIfNull(shares);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxMultiplier, 1);
@@ -163,7 +170,7 @@ public static class Stoichiometry
 
         var moles = shares.Select(s =>
         {
-            var element = Element.Of(s.Element);
+            var element = s.Element;
             var weight = element.AtomicWeight
                 ?? throw new InvalidOperationException($"{element.Name} has no standard atomic weight.");
             return (element.AtomicNumber, N: s.Share / weight);
@@ -185,44 +192,52 @@ public static class Stoichiometry
         throw new InvalidOperationException($"No whole numbers within {limit} up to the multiplier {maxMultiplier}.");
     }
 
-    /// <summary>The concentration $c = n/V$, in mol per unit of volume.</summary>
-    public static Expression Concentration(Expression moles, Expression volume) =>
-        (ChemistryMath.NotNegative(moles, nameof(moles)) / ChemistryMath.Positive(volume, nameof(volume))).Tidy();
-
-    /// <summary>The concentration after dilution: $c_2 = c_1 V_1/V_2$ with $V_2 \ge V_1$.</summary>
-    public static Expression Dilute(Expression concentration, Expression volume, Expression finalVolume)
+    /// <summary>The empirical formula with the elements named by symbol.</summary>
+    public static EmpiricalFormula Empirical(
+        IReadOnlyList<(string Element, Rational Share)> shares, Rational? tolerance = null, int maxMultiplier = 12)
     {
-        ChemistryMath.NotNegative(concentration, nameof(concentration));
-        ChemistryMath.Positive(volume, nameof(volume));
-        ChemistryMath.Positive(finalVolume, nameof(finalVolume));
-        return ChemistryMath.Sign(finalVolume - volume) is -1
+        ArgumentNullException.ThrowIfNull(shares);
+        return Empirical([.. shares.Select(s => (Element.Of(s.Element), s.Share))], tolerance, maxMultiplier);
+    }
+
+    /// <summary>The concentration $c = n/V$ in mol/m³; plain numbers mean mol and m³.</summary>
+    public static SiResult<Concentration> Concentration(Si<AmountOfSubstance> amount, Si<Volume> volume) =>
+        new((ChemistryMath.NotNegative(amount.Value, nameof(amount)) / ChemistryMath.Positive(volume.Value, nameof(volume))).Tidy());
+
+    /// <summary>The concentration after dilution: $c_2 = c_1 V_1/V_2$ with $V_2 \ge V_1$; plain numbers mean mol/m³ and m³.</summary>
+    public static SiResult<Concentration> Dilute(Si<Concentration> concentration, Si<Volume> volume, Si<Volume> finalVolume)
+    {
+        ChemistryMath.NotNegative(concentration.Value, nameof(concentration));
+        ChemistryMath.Positive(volume.Value, nameof(volume));
+        ChemistryMath.Positive(finalVolume.Value, nameof(finalVolume));
+        return ChemistryMath.Sign(finalVolume.Value - volume.Value) is -1
             ? throw new ArgumentOutOfRangeException(nameof(finalVolume), "Diluting does not reduce the volume.")
-            : (concentration * volume / finalVolume).Tidy();
+            : new((concentration.Value * volume.Value / finalVolume.Value).Tidy());
     }
 
-    /// <summary>The volume of stock solution for a dilution: $V_1 = c_2 V_2/c_1$ with $c_2 \le c_1$.</summary>
-    public static Expression StockVolume(Expression stock, Expression concentration, Expression volume)
+    /// <summary>The volume of stock solution for a dilution: $V_1 = c_2 V_2/c_1$ with $c_2 \le c_1$; plain numbers mean mol/m³ and m³.</summary>
+    public static SiResult<Volume> StockVolume(Si<Concentration> stock, Si<Concentration> concentration, Si<Volume> volume)
     {
-        ChemistryMath.Positive(stock, nameof(stock));
-        ChemistryMath.NotNegative(concentration, nameof(concentration));
-        ChemistryMath.Positive(volume, nameof(volume));
-        return ChemistryMath.Sign(stock - concentration) is -1
+        ChemistryMath.Positive(stock.Value, nameof(stock));
+        ChemistryMath.NotNegative(concentration.Value, nameof(concentration));
+        ChemistryMath.Positive(volume.Value, nameof(volume));
+        return ChemistryMath.Sign(stock.Value - concentration.Value) is -1
             ? throw new ArgumentOutOfRangeException(nameof(concentration), "Dilution cannot raise the concentration.")
-            : (concentration * volume / stock).Tidy();
+            : new((concentration.Value * volume.Value / stock.Value).Tidy());
     }
 
-    /// <summary>The concentration after mixing solutions of one substance, volumes taken as additive.</summary>
-    public static Expression Mix(params (Expression Concentration, Expression Volume)[] parts)
+    /// <summary>The concentration after mixing solutions of one substance, volumes taken as additive; plain numbers mean mol/m³ and m³.</summary>
+    public static SiResult<Concentration> Mix(params (Si<Concentration> Concentration, Si<Volume> Volume)[] parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentOutOfRangeException.ThrowIfZero(parts.Length);
         Expression moles = 0, volume = 0;
         foreach (var (c, v) in parts)
         {
-            moles += ChemistryMath.NotNegative(c, nameof(parts)) * ChemistryMath.Positive(v, nameof(parts));
-            volume += v;
+            moles += ChemistryMath.NotNegative(c.Value, nameof(parts)) * ChemistryMath.Positive(v.Value, nameof(parts));
+            volume += v.Value;
         }
 
-        return (moles / volume).Tidy();
+        return new((moles / volume).Tidy());
     }
 }

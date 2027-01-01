@@ -5,7 +5,7 @@ namespace AxiomSharp.Logic;
 /// <summary>
 /// Provides propositional logic operations and utilities.
 /// </summary>
-public static class PropositionalLogic
+public static partial class PropositionalLogic
 {
     /// <summary>
     /// Creates a variable expression.
@@ -223,7 +223,7 @@ public static class PropositionalLogic
     /// </summary>
     /// <param name="Variables">Truth value of every variable in this row.</param>
     /// <param name="Result">Truth value of the expression under <paramref name="Assignment"/>.</param>
-    public record TruthTableRow(
+    public partial record TruthTableRow(
         IReadOnlyDictionary<string, bool> Variables,
         bool Result
     );

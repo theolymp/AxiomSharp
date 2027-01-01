@@ -55,6 +55,28 @@ public readonly record struct Hwb<T>(T? Hue, T White, T Black)
 public readonly record struct Cmyk<T>(T C, T M, T Y, T K)
     where T : struct, INumber<T>
 {
+    /// <summary>The sum of the four inks as a fraction: 3 means 300 %.</summary>
+    public T TotalInk()
+    {
+        ColorMath<T>.RequireUnit(C, nameof(C));
+        ColorMath<T>.RequireUnit(M, nameof(M));
+        ColorMath<T>.RequireUnit(Y, nameof(Y));
+        ColorMath<T>.RequireUnit(K, nameof(K));
+        return C + M + Y + K;
+    }
+
+    /// <summary>True if <see cref="TotalInk"/> does not exceed the limit of a press, a fraction up to 4: 3.3 means 330 %.</summary>
+    public bool IsWithinInkLimit(T limit)
+    {
+        ColorMath<T>.Require(limit);
+        if (limit <= T.Zero || limit > T.CreateChecked(4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit), limit, "The ink limit is a fraction in (0, 4]; 330 % is 3.3.");
+        }
+
+        return TotalInk() <= limit;
+    }
+
     /// <summary>$R = (1 - C)(1 - K)$ and so on.</summary>
     public Srgb<T> ToSrgb()
     {

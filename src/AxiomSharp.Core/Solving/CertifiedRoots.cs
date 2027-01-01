@@ -15,7 +15,12 @@ namespace AxiomSharp.Core.Solving;
 public sealed record RealRoot(Rational Value, int Multiplicity, Expression? Exact, Rational Lower, Rational Upper)
 {
     /// <summary>The closed form, or the rounded value.</summary>
-    public Expression ToExpression() => Exact ?? Expression.Constant(Value);
+    public Expression ToExpression() => Exact ?? ConstantExpression.Approximately(Value);
+
+    // the closed form among the solutions of an exact method that is the proved root, or null
+    internal static Expression? Match(IEnumerable<Expression> solutions, RealRoot root)
+        => solutions.FirstOrDefault(s => s is not ConstantExpression && s.GetVariables().IsEmpty
+            && Rational.Abs(s.Evaluate(40) - root.Value) < new Rational(1, System.Numerics.BigInteger.Pow(10, 28)));
 
     // the correctly rounded double
     private static double Nearest(Rational v)
@@ -80,6 +85,13 @@ public static class CertifiedRoots
             throw new ArgumentException("The lower end must not be above the upper end.", nameof(a));
         }
 
+        if (Approximation.In(f))
+        {
+            // the roots belong to the rounded numbers, so none of them is an exact value of the equation as meant
+            var computed = Find(Approximation.Strip(f), x, a, b);
+            return computed with { Roots = [.. computed.Roots.Select(r => r with { Exact = null })] };
+        }
+
         if (f.GetVariables().Remove(x) is { IsEmpty: false } others)
         {
             throw new NotSupportedException($"Other variables than {x}: {string.Join(", ", others)}.");
@@ -102,9 +114,14 @@ public static class CertifiedRoots
     /// </summary>
     /// <remarks>Used before the fundamental theorem $\int_a^b f\,dx = F(b) - F(a)$, which needs $f$ continuous on $[a, b]$.</remarks>
     public static bool? IsContinuousOn(Expression f, Expression x, Rational a, Rational b, out Rational? gap)
+        => IsContinuousOn(f, x, a, b, out gap, out _);
+
+    // place: the gap for a message, "= sqrt(2)" where the root is known exactly and "≈ 1.133" where it is not
+    internal static bool? IsContinuousOn(Expression f, Expression x, Rational a, Rational b, out Rational? gap, out string? place)
     {
         ArgumentNullException.ThrowIfNull(f);
         gap = null;
+        place = null;
         if (x is not VariableExpression v)
         {
             throw new ArgumentException("A variable is needed.", nameof(x));
@@ -115,7 +132,14 @@ public static class CertifiedRoots
             (a, b) = (b, a);
         }
 
-        if (Pole(f, v, a, b) is { } pole) { gap = pole; return false; }
+        if (Pole(f, v, a, b) is { } pole)
+        {
+            var known = pole.Exact is ConstantExpression c ? c.Value : (Rational?)null;
+            gap = known ?? pole.Value;
+            place = pole.Exact is { } closed ? (known is { } number ? Place(number) : $"= {Readable(closed)}") : Approximately(pole.Value);
+            return false;
+        }
+
         var work = new Stack<(Rational Lo, Rational Hi, int Depth)>();
         work.Push((a, b, 0));
         bool decided = true;
@@ -135,7 +159,7 @@ public static class CertifiedRoots
                 // a tiny piece that is not proved continuous: a point where f is not defined decides it
                 foreach (var t in new[] { lo, (lo + hi) / 2, hi, Simplest(lo, hi) })
                 {
-                    if (!Defined(f, v.Name, t)) { gap = t; return false; }
+                    if (!Defined(f, v.Name, t)) { gap = t; place = Place(t); return false; }
                 }
 
                 decided = false;
@@ -153,8 +177,30 @@ public static class CertifiedRoots
     }
 
     // f = N/D (also tan = sin/cos, ...) with a proved root of D in [a, b] at which N is proved not to vanish: a pole
-    private static Rational? Pole(Expression f, VariableExpression x, Rational a, Rational b)
+    private static RealRoot? Pole(Expression f, VariableExpression x, Rational a, Rational b)
     {
+        // a pole stays one under a constant factor and next to a term that is continuous, hence bounded
+        switch (f)
+        {
+            case NegateExpression minus:
+                return Pole(minus.Operand, x, a, b);
+            case MultiplyExpression { Left: ConstantExpression { Value.IsZero: false } } scaled:
+                return Pole(scaled.Right, x, a, b);
+            case MultiplyExpression { Right: ConstantExpression { Value.IsZero: false } } scaled:
+                return Pole(scaled.Left, x, a, b);
+            case AddExpression or SubtractExpression:
+                var terms = f.GetChildren().ToArray();
+                foreach (var (one, other) in new[] { (terms[0], terms[1]), (terms[1], terms[0]) })
+                {
+                    if (Pole(one, x, a, b) is { } found && IsContinuousOn(other, x, a, b, out _) == true)
+                    {
+                        return found;
+                    }
+                }
+
+                return null;
+        }
+
         var (n, d) = f switch
         {
             DivideExpression q => (q.Left, q.Right),
@@ -173,13 +219,27 @@ public static class CertifiedRoots
             {
                 if (IntervalJet.Of(n, x.Name, new Bounds(Bounds.Around(r.Lower).Lo, Bounds.Around(r.Upper).Hi), 0) is { Smooth: true } j && !j[0].HasZero)
                 {
-                    return r.Exact?.IsConstant == true && r.Exact is ConstantExpression c ? c.Value : r.Value;
+                    return r;
                 }
             }
         }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { }
         return null;
     }
+
+    // a rational as it is if it is short enough to read
+    private static string Place(Rational t)
+        => $"{t}" is { Length: <= 20 } text ? $"= {text}" : Approximately(t);
+
+    // pi/2 and 2*pi/3 read better than 1/2 * pi and 2/3 * pi
+    private static string Readable(Expression root)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace($"{root}", @"(?<![\d/^])1/(\d+) \* pi(?![\w^])", "pi/$1");
+        return System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\d/^])(\d+)/(\d+) \* pi(?![\w^])", "$1*pi/$2");
+    }
+
+    private static string Approximately(Rational t)
+        => "≈ " + t.ToDouble().ToString("G4", System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool Defined(Expression f, string x, Rational t)
     {
@@ -370,6 +430,59 @@ public static class CertifiedRoots
         }
 
         // product, quotient and power: the roots of the parts; square-free parts of polynomials
+        /// <summary>For $e = a F(u) + b$ with an inverse function $F$ whose zeros of $e$ interval rules cannot settle (at an end
+        /// of the domain of $F$, or next to the pole of arcsch), the equivalent equation in $u$; a null argument means no root.</summary>
+        private (Expression? Argument, bool)? Inverted(Expression e)
+        {
+            if (Affine(e) is not { } affine || affine.Scale.Simplify().IsZero)
+            {
+                return null;
+            }
+
+            var (g, scale, shift) = affine;
+            var c = (-shift / scale).Simplify();
+            var u = g.Argument;
+            bool Is(Expression value) => (c - value).Simplify().IsZero;
+            var one = Expression.Constant(Rational.One);
+            switch (g.FunctionName)
+            {
+                // arcsch u = c exactly where u = csch c, for c != 0; 0 is not a value of arcsch
+                case KnownFunctions.Acsch or "acsch" or "arccsch":
+                    if (c.IsZero)
+                    {
+                        return (null, true);
+                    }
+
+                    return c is ConstantExpression ? (u - Expression.Function(KnownFunctions.Csch, c), true) : null;
+                case KnownFunctions.Acos or "arccos":
+                    return c.IsZero ? (u - one, true) : Is(Expression.Pi) ? (u + one, true) : null;
+                case KnownFunctions.Asin or "arcsin":
+                    return Is(Expression.Pi / 2) ? (u - one, true) : Is(-Expression.Pi / 2) ? (u + one, true) : null;
+                default:
+                    return null;
+            }
+        }
+
+        // e = scale F(u) + shift with scale and shift free of x
+        private (FunctionExpression F, Expression Scale, Expression Shift)? Affine(Expression e)
+        {
+            var zero = Expression.Constant(Rational.Zero);
+            bool Free(Expression k) => !k.GetVariables().Contains(x);
+            switch (e)
+            {
+                case FunctionExpression f when !Free(f.Argument): return (f, Expression.Constant(Rational.One), zero);
+                case NegateExpression n when Affine(n.Operand) is { } a: return (a.F, -a.Scale, -a.Shift);
+                case AddExpression s when Free(s.Right) && Affine(s.Left) is { } a: return (a.F, a.Scale, a.Shift + s.Right);
+                case AddExpression s when Free(s.Left) && Affine(s.Right) is { } a: return (a.F, a.Scale, a.Shift + s.Left);
+                case SubtractExpression s when Free(s.Right) && Affine(s.Left) is { } a: return (a.F, a.Scale, a.Shift - s.Right);
+                case SubtractExpression s when Free(s.Left) && Affine(s.Right) is { } a: return (a.F, -a.Scale, s.Left - a.Shift);
+                case MultiplyExpression m when Free(m.Left) && Affine(m.Right) is { } a: return (a.F, m.Left * a.Scale, m.Left * a.Shift);
+                case MultiplyExpression m when Free(m.Right) && Affine(m.Left) is { } a: return (a.F, a.Scale * m.Right, a.Shift * m.Right);
+                case DivideExpression d when Free(d.Right) && Affine(d.Left) is { } a: return (a.F, a.Scale / d.Right, a.Shift / d.Right);
+                default: return null;
+            }
+        }
+
         private void Split(Expression e, int order, List<(Expression, int)> parts)
         {
             if (!e.GetVariables().Contains(x))
@@ -377,6 +490,15 @@ public static class CertifiedRoots
                 if (e.Simplify().IsZero)
                 {
                     throw new ArgumentException("The function is 0 everywhere.");
+                }
+
+                return;
+            }
+            if (Inverted(e) is { } inverted)
+            {
+                if (inverted.Argument is { } rest)
+                {
+                    Split(rest, order, parts);
                 }
 
                 return;
@@ -389,6 +511,14 @@ public static class CertifiedRoots
                 case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: false } k } } p when k > 0 && k < 1000: Split(p.Base, order * (int)k.Numerator, parts); return;
                 case PowerExpression { Exponent: ConstantExpression { Value.IsNegative: true } }: return;
                 case FunctionExpression { FunctionName: KnownFunctions.Exp }: return;
+                // the only zero of these is at u = 1, the end of their domain, where no interval rule can prove it
+                case FunctionExpression { FunctionName: KnownFunctions.Acosh or "acosh" or "arccosh" or KnownFunctions.Asech or "asech" or "arcsech" or KnownFunctions.Asec or "arcsec" } one:
+                    Split(one.Argument - Expression.Constant(Rational.One), order, parts);
+                    return;
+                // arcsec u is 0 only at u = 1, the end of its domain, and arccsc is never 0
+                case FunctionExpression { FunctionName: KnownFunctions.Acsc or "arccsc" }: return;
+                // 1/u is never 0 and artanh vanishes nowhere outside [-1, 1]
+                case FunctionExpression { FunctionName: KnownFunctions.Acoth or "acoth" or "arccoth" }: return;
             }
             if (Polynomial.TryFrom(e, x, out var p1))
             {
@@ -508,6 +638,13 @@ public static class CertifiedRoots
                 return false;
             }
 
+            // a limit 0 that is not attained, as of acot: f keeps the weak sign and is monotone there. An analytic function
+            // that is not constant has no flat stretch at 0, and a monotone one could not leave it again.
+            if ((sign > 0 ? j[0].Lo >= 0 : j[0].Hi <= 0) && (j[1].Hi <= 0 || j[1].Lo >= 0))
+            {
+                return true;
+            }
+
             for (int n = 1; n <= Order; n++)
             {
                 // derivatives in the direction away from 0
@@ -534,6 +671,7 @@ public static class CertifiedRoots
             var stack = new Stack<Bounds>([start]);
             while (stack.TryPop(out var X))
             {
+                WorkBudget.Current?.Charge(SearchStage.Search, 16);
                 if (Clip(X) is not { } clipped)
                 {
                     continue;
@@ -836,7 +974,7 @@ public static class CertifiedRoots
         {
             var u = e switch
             {
-                FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" } fn => fn.Argument,
+                FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" or KnownFunctions.Log10 or KnownFunctions.Log2 } fn => fn.Argument,
                 PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: false, Denominator.IsEven: true } } } p => p.Base,
                 _ => null
             };
@@ -875,13 +1013,28 @@ public static class CertifiedRoots
 
                 result = v is null ? null : result;
             }
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Asech } s)
+            {
+                // 0 < u <= 1
+                var above = Holds((s.Argument, false, true), h);
+                var below = Holds((Expression.Constant(Rational.One) - s.Argument, true, true), h);
+                return above == false || below == false ? false : above is null || below is null ? null : result;
+            }
+
+            var square = (Expression u) => u * u - Expression.Constant(Rational.One);
             var (u, zeroAllowed, positive) = e switch
             {
+                FunctionExpression { FunctionName: KnownFunctions.Asin or "arcsin" or KnownFunctions.Acos or "arccos" } g => (-square(g.Argument), true, true),
+                FunctionExpression { FunctionName: KnownFunctions.Acosh or "acosh" or "arccosh" } g => (g.Argument - Expression.Constant(Rational.One), true, true),
+                FunctionExpression { FunctionName: KnownFunctions.Atanh or "atanh" or "arctanh" } g => (-square(g.Argument), false, true),
+                FunctionExpression { FunctionName: KnownFunctions.Acoth } g => (square(g.Argument), false, true),
+                FunctionExpression { FunctionName: KnownFunctions.Asec or KnownFunctions.Acsc } g => (square(g.Argument), true, true),
+                FunctionExpression { FunctionName: KnownFunctions.Coth or KnownFunctions.Csch or KnownFunctions.Acsch } g => (g.Argument, false, false),
                 DivideExpression d => (d.Right, false, false),
                 PowerExpression { Exponent: ConstantExpression { Value: var k } } p when k.IsInteger => k.IsNegative ? (p.Base, false, false) : (null, true, false),
                 PowerExpression p => (p.Base, p.Exponent is ConstantExpression { Value.IsNegative: false }, true),
                 FunctionExpression { FunctionName: KnownFunctions.Sqrt } r => (r.Argument, true, true),
-                FunctionExpression { FunctionName: KnownFunctions.Ln or "log" } l => (l.Argument, false, true),
+                FunctionExpression { FunctionName: KnownFunctions.Ln or "log" or KnownFunctions.Log10 or KnownFunctions.Log2 } l => (l.Argument, false, true),
                 FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Sec } t => (Expression.Cos(t.Argument), false, false),
                 FunctionExpression { FunctionName: KnownFunctions.Cot or KnownFunctions.Csc } t => (Expression.Sin(t.Argument), false, false),
                 _ => ((Expression?)null, true, false)
@@ -895,6 +1048,14 @@ public static class CertifiedRoots
 
                 return result;
             }
+
+            return Holds((u, zeroAllowed, positive), h) is { } holds ? holds ? result : false : null;
+        }
+
+        // u != 0, or u > 0 and u >= 0 where positive, at the root
+        private bool? Holds((Expression U, bool ZeroAllowed, bool Positive) condition, Hit h)
+        {
+            var (u, zeroAllowed, positive) = condition;
             if (IntervalJet.Of(u, x, h.Box, 0) is not { } at)
             {
                 return false;
@@ -902,15 +1063,10 @@ public static class CertifiedRoots
 
             if (at[0].Sign != 0)
             {
-                return positive && at[0].Sign < 0 ? false : result;
+                return !(positive && at[0].Sign < 0);
             }
 
-            if (h.Exact is { } c && IsZeroAt(u, c))
-            {
-                return zeroAllowed ? result : false;
-            }
-
-            return null;
+            return h.Exact is { } c && IsZeroAt(u, c) ? zeroAllowed : null;
         }
 
         private RealRoot Finish(Hit h)

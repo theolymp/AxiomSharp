@@ -10,7 +10,7 @@ namespace AxiomSharp.Visualization;
 /// <param name="Step">The exact tick distance.</param>
 /// <param name="Values">The tick positions $k\,s$, ascending.</param>
 /// <param name="Decimals">Decimal places needed to print every tick exactly ($\max(0, -e)$).</param>
-public sealed record TickSet(Rational Step, ImmutableArray<Rational> Values, int Decimals)
+public sealed partial record TickSet(Rational Step, ImmutableArray<Rational> Values, int Decimals)
 {
     /// <summary>The tick values printed with <see cref="Decimals"/> decimal places (invariant culture).</summary>
     public ImmutableArray<string> Labels => [.. Values.Select(Format)];

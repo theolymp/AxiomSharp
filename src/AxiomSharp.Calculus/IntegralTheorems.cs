@@ -8,8 +8,17 @@ namespace AxiomSharp.Calculus;
 /// <param name="InteriorSide">The integral over the region, surface or solid.</param>
 /// <param name="BoundaryPieces">The contributions of the boundary pieces (edges or faces of the parameter domain, with orientation).</param>
 /// <param name="Holds">True when both sides agree (exactly for exact results, otherwise within the numerical tolerance).</param>
-public sealed record TheoremCheck(string Theorem, FieldIntegralResult BoundarySide, FieldIntegralResult InteriorSide,
-    IReadOnlyList<FieldIntegralResult> BoundaryPieces, bool Holds);
+public sealed partial record TheoremCheck(IntegralTheorem Theorem, FieldIntegralResult BoundarySide, FieldIntegralResult InteriorSide,
+    IReadOnlyList<FieldIntegralResult> BoundaryPieces, bool Holds)
+{
+    /// <summary>Name of the theorem.</summary>
+    public string Description => Theorem switch
+    {
+        IntegralTheorem.Green => "Green's theorem",
+        IntegralTheorem.Stokes => "Stokes' theorem",
+        _ => "Gauss' theorem",
+    };
+}
 
 /// <summary>
 /// Green's, Stokes' and Gauss' (divergence) theorem: computes both sides for a parametrised region and reports them as steps.
@@ -71,7 +80,7 @@ public static class IntegralTheorems
             var det = FieldIntegrals.PlaneDeterminant(region);
             rhs = FieldIntegrals.Iterated(FieldIntegrals.Insert(rot, vars, region.Point) * det, FieldIntegrals.Dims(region), ctx);
         }
-        return Conclude("Green's theorem", lhs, rhs, pieces);
+        return Conclude(IntegralTheorem.Green, lhs, rhs, pieces);
     }
 
     /// <summary>Green's theorem for the region $a\le x\le b$, $g_1(x)\le y\le g_2(x)$.</summary>
@@ -121,7 +130,7 @@ public static class IntegralTheorems
 
             rhs = FieldIntegrals.Flux(curl, surface, variables, ctx);
         }
-        return Conclude("Stokes' theorem", lhs, rhs, pieces);
+        return Conclude(IntegralTheorem.Stokes, lhs, rhs, pieces);
     }
 
     #endregion
@@ -174,7 +183,7 @@ public static class IntegralTheorems
             rhs = FieldIntegrals.Iterated(FieldIntegrals.Insert(div, variables, solid.Point) * det, FieldIntegrals.Dims(solid), ctx);
         }
         var signed = pieces.Select((p, i) => signs[i] > 0 ? p : Negate(p)).ToList();
-        return Conclude("Gauss' theorem", lhs, rhs, signed);
+        return Conclude(IntegralTheorem.Gauss, lhs, rhs, signed);
     }
 
     #endregion
@@ -241,7 +250,7 @@ public static class IntegralTheorems
     private static FieldIntegralResult Negate(FieldIntegralResult r)
         => new(CoordinateSystem.Simplify(-r.Integrand), r.Exact is null ? null : CoordinateSystem.Simplify(-r.Exact), r.Value is { } v ? -v : null, r.IsExact);
 
-    private static TheoremCheck Conclude(string theorem, FieldIntegralResult lhs, FieldIntegralResult rhs, IReadOnlyList<FieldIntegralResult> pieces)
+    private static TheoremCheck Conclude(IntegralTheorem theorem, FieldIntegralResult lhs, FieldIntegralResult rhs, IReadOnlyList<FieldIntegralResult> pieces)
     {
         bool holds;
         if (lhs.IsExact && rhs.IsExact)
@@ -257,12 +266,13 @@ public static class IntegralTheorems
             holds = false;
         }
 
+        var check = new TheoremCheck(theorem, lhs, rhs, pieces, holds);
         if (Steps.IsRecording)
         {
             string Show(FieldIntegralResult r) => r.IsExact ? r.Exact!.ToLatex() : r.Value is { } v ? $"\\approx {LatexFormatter.Format(RationalMath.Round(v, 12))}" : "?";
-            Steps.AddFormula(holds ? $"{theorem} verified: both sides agree" : $"{theorem}: the two sides differ",
+            Steps.AddFormula(holds ? $"{check.Description} verified: both sides agree" : $"{check.Description}: the two sides differ",
                 $"{Show(lhs)} {(holds ? "=" : "\\neq")} {Show(rhs)}", approximate: !(lhs.IsExact && rhs.IsExact));
         }
-        return new TheoremCheck(theorem, lhs, rhs, pieces, holds);
+        return check;
     }
 }

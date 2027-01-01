@@ -7,12 +7,12 @@ namespace AxiomSharp.SignalProcessing;
 /// <summary>One section $(b_0 + b_1 z^{-1} + \dots)/(a_0 + a_1 z^{-1} + \dots)$ of a filter with exact coefficients.</summary>
 /// <param name="Numerator">The coefficients $b_k$ in ascending powers of $z^{-1}$.</param>
 /// <param name="Denominator">The coefficients $a_k$ in ascending powers of $z^{-1}$; $a_0 \ne 0$ but in general not 1.</param>
-public sealed record FilterSection(IReadOnlyList<Expression> Numerator, IReadOnlyList<Expression> Denominator);
+public sealed partial record FilterSection(IReadOnlyList<Expression> Numerator, IReadOnlyList<Expression> Denominator);
 
 /// <summary>A filter $H(z) = G \prod_k H_k(z)$ as a gain and sections whose coefficients are exact expressions in radicals and cosines.</summary>
 /// <param name="Gain">The real factor $G$.</param>
 /// <param name="Sections">The sections $H_k$.</param>
-public sealed record FilterSections(Expression Gain, IReadOnlyList<FilterSection> Sections)
+public sealed partial record FilterSections(Expression Gain, IReadOnlyList<FilterSection> Sections)
 {
     /// <summary>The conditions on the letters under which the sections are valid, such as <c>f &gt; 0</c>; empty for numbers.</summary>
     public IReadOnlyList<string> Requirements { get; init; } = [];
@@ -30,11 +30,17 @@ public sealed record FilterSections(Expression Gain, IReadOnlyList<FilterSection
 
     private (Rational Gain, IEnumerable<(Rational[] B, Rational[] A)> Sections) Evaluate(int work)
     {
-        var context = EvaluationContext.Empty.WithDigits(work);
-        return (Gain.Evaluate(context), Sections.Select(s => (Values(s.Numerator), Values(s.Denominator))));
+        // the nested radicals of the coefficients repeat: compiled as one group, every repeated subexpression is evaluated once
+        Expression[] all = [Gain, .. Sections.SelectMany(s => s.Numerator.Concat(s.Denominator))];
+        var compiled = CompiledExpression.CompileGroup(all, EvaluationContext.Empty.WithDigits(work));
+        Rational[] arguments = [];
+        int next = 0;
+        var gain = compiled[next++].InvokeShared(arguments);
+        var sections = Sections.Select(s => (Values(s.Numerator), Values(s.Denominator))).ToArray();
+        return (gain, sections);
 
         Rational[] Values(IReadOnlyList<Expression> coefficients) =>
-            [.. coefficients.Select(c => RationalMath.Round(c.Evaluate(context), work))];
+            [.. coefficients.Select(_ => RationalMath.Round(compiled[next++].InvokeShared(arguments), work))];
     }
 }
 

@@ -28,7 +28,7 @@ public class EquationSolverTests
     {
         var r = Solver.Solve(2 * X + 4, "x");
         Assert.True(r.IsExact);
-        Assert.Equal("Linear equation", r.Method);
+        Assert.Equal(SolutionMethod.LinearEquation, r.Method);
         Assert.Equal([new Rational(-2)], ExactRoots(r));
     }
 
@@ -45,7 +45,7 @@ public class EquationSolverTests
     {
         var r = Solver.Solve(X * X - 5 * X + 6, "x");
         Assert.Equal([new Rational(2), new Rational(3)], ExactRoots(r));
-        Assert.Equal("Quadratic formula", r.Method);
+        Assert.Equal(SolutionMethod.QuadraticFormula, r.Method);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class EquationSolverTests
         // x^2 - 8 = 0  ->  x = ±2 sqrt(2): squarefree part extracted
         var r = Solver.Solve(X * X - 8, "x");
         Assert.Equal(2, r.Solutions.Length);
-        Assert.Equal("(2 * (2^(1/2)))", r.Solutions[0].ToString("G"));
+        Assert.Equal("2 * sqrt(2)", r.Solutions[0].ToString("G"));
         foreach (var root in r.Solutions)
         {
             Assert.True(Residual(X * X - 8, root) < Tolerance);
@@ -73,8 +73,8 @@ public class EquationSolverTests
     {
         var r = Solver.Solve(X * X + 4, "x");
         Assert.Equal(2, r.Solutions.Length);
-        Assert.Equal("(2 * i)", r.Solutions[0].ToString("G"));
-        Assert.Equal("(-(2 * i))", r.Solutions[1].ToString("G"));
+        Assert.Equal("2 * i", r.Solutions[0].ToString("G"));
+        Assert.Equal("-2 * i", r.Solutions[1].ToString("G"));
     }
 
     [Fact]
@@ -94,6 +94,18 @@ public class EquationSolverTests
         // (x-1)(x-2)(x-3) = x^3 - 6x^2 + 11x - 6
         var r = Solver.Solve(X * X * X - 6 * X * X + 11 * X - 6, "x");
         Assert.Equal([Rational.One, new Rational(2), new Rational(3)], ExactRoots(r));
+        Assert.Equal(SolutionMethod.RationalRoots, r.Method);
+    }
+
+    [Fact]
+    public void Method_NamesWhatWasUsed()
+    {
+        // x^3 - x - 6 = (x - 2)(x^2 + 2x + 3): one rational root, then the quadratic formula
+        Assert.Equal(SolutionMethod.RationalRoots, Solver.Solve(X * X * X - X - 6, "x").Method);
+        // x^3 - x = x (x^2 - 1)
+        Assert.Equal(SolutionMethod.RationalRoots, Solver.Solve(X * X * X - X, "x").Method);
+        // (x - 1)(x^3 - 2): the rest is a cubic without a rational root
+        Assert.Equal(SolutionMethod.Factorisation, Solver.Solve((X - 1) * (X * X * X - 2), "x").Method);
     }
 
     [Fact]
@@ -101,7 +113,7 @@ public class EquationSolverTests
     {
         var f = X * X * X - 2;                      // real root: cube root of 2
         var r = Solver.Solve(f, "x");
-        Assert.Equal("Cubic formula", r.Method);
+        Assert.Equal(SolutionMethod.CubicFormula, r.Method);
         var real = r.Solutions.Where(s => !s.GetVariables().Contains("i")).ToList();
         Assert.Single(real);
         Assert.True(Residual(f, real[0]) < Tolerance);
@@ -171,9 +183,9 @@ public class EquationSolverTests
     [Fact]
     public void IdentityAndContradiction()
     {
-        Assert.Equal("Identity", Solver.Solve(X - X, "x").Method);
+        Assert.Equal(SolutionMethod.Identity, Solver.Solve(X - X, "x").Method);
         var none = Solver.Solve(X - X + 3, "x");
-        Assert.Equal("Contradiction", none.Method);
+        Assert.Equal(SolutionMethod.Contradiction, none.Method);
         Assert.Empty(none.Solutions);
     }
 

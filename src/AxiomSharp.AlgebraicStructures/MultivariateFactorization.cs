@@ -80,6 +80,9 @@ public static partial class MultivariatePolynomials
             throw new ArgumentException("The polynomials belong to different rings.");
         }
 
+        var ring = a.Ring.Join(b.Ring);
+        (a, b) = (ring.Embed(a), ring.Embed(b));
+
         if (a.IsZero)
         {
             return b.MakeMonic();
@@ -109,6 +112,9 @@ public static partial class MultivariatePolynomials
         {
             throw new ArgumentException("The polynomials belong to different rings.");
         }
+
+        var ring = a.Ring.Join(b.Ring);
+        (a, b) = (ring.Embed(a), ring.Embed(b));
 
         if (a.IsZero || b.IsZero)
         {
@@ -186,6 +192,25 @@ public static partial class MultivariatePolynomials
     /// <summary>The primitive part $f / \operatorname{cont}_x f$ with respect to <paramref name="variable"/>.</summary>
     public static MultivariatePolynomial<Rational> PrimitivePart(MultivariatePolynomial<Rational> f, string variable) => PrimitivePart(f, f.Ring.IndexOf(variable));
 
+    /// <summary>The content of <paramref name="f"/> as a polynomial in the variable <paramref name="variable"/> of its ring.</summary>
+    /// <exception cref="ArgumentException">The variable is not a variable of the ring.</exception>
+    public static MultivariatePolynomial<Rational> Content(MultivariatePolynomial<Rational> f, VariableExpression variable)
+        => Content(f, IndexIn(f, variable)).MakeMonic();
+
+    /// <summary>The primitive part of <paramref name="f"/> with respect to the variable <paramref name="variable"/> of its ring.</summary>
+    /// <exception cref="ArgumentException">The variable is not a variable of the ring.</exception>
+    public static MultivariatePolynomial<Rational> PrimitivePart(MultivariatePolynomial<Rational> f, VariableExpression variable)
+        => PrimitivePart(f, IndexIn(f, variable));
+
+    // a different variable of the same name as a ring variable is not the ring's variable
+    private static int IndexIn(MultivariatePolynomial<Rational> f, VariableExpression variable)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        ArgumentNullException.ThrowIfNull(variable);
+        return f.Ring.Holds(variable.Symbol) ? f.Ring.IndexOf(variable.Name)
+            : throw new ArgumentException($"'{variable.Name}' is not a variable of {f.Ring}.", nameof(variable));
+    }
+
     /// <summary>The exact quotient $a / b$.</summary>
     /// <exception cref="ArgumentException"><paramref name="b"/> does not divide <paramref name="a"/>.</exception>
     public static MultivariatePolynomial<Rational> DivideExact(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b) =>
@@ -215,11 +240,25 @@ public static partial class MultivariatePolynomials
     }
 
     /// <summary>Factorises a polynomial expression in the given variables over $\mathbb{Q}$, e.g. $x^2 - y^2 = (x - y)(x + y)$.</summary>
-    public static Expression Factor(Expression expression, params string[] variables) =>
-        Factor(new MultivariatePolynomialRing(variables).FromExpression(expression)).ToExpression();
+    public static Expression Factor(Expression expression, params string[] variables)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        var ring = new MultivariatePolynomialRing(variables);
+        ring.Resolve(expression.GetSymbols());
+        return Factor(ring.FromExpression(expression)).ToExpression();
+    }
 
     /// <summary>Factorises a polynomial expression in typed variables: <c>Factor(e, x, y)</c>.</summary>
-    public static Expression Factor(Expression expression, params VariableList variables) => Factor(expression, variables.Names);
+    public static Expression Factor(Expression expression, params VariableList variables)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        static Expression Run(Expression e, VariableList v) => Factor(new MultivariatePolynomialRing(v).FromExpression(e)).ToExpression();
+
+        // Listed variables that share a name get stand-ins; the ring itself rejects an unlisted variable of a listed name.
+        return variables.Names.Distinct().Count() == variables.Count
+            ? Run(expression, variables)
+            : SymbolIsolation.Distinct([expression], [.. variables], (e, v) => Run(e[0], VariableList.Of(v)), (r, back) => back(r));
+    }
 
     /// <summary>
     /// Factorises $f = c \prod_i f_i^{m_i}$ over $\mathbb{Q}$ into monic irreducible factors (see the class remarks for the method).
@@ -242,7 +281,7 @@ public static partial class MultivariatePolynomials
         }
 
         var merged = found.GroupBy(p => p.Item1).Select(g => new FactorPower<MultivariatePolynomial<Rational>>(g.Key, g.Sum(p => p.Item2), complete))
-            .OrderBy(p => p.Factor.TotalDegree).ThenBy(p => p.Factor.ToString(), StringComparer.Ordinal).ToList();
+            .OrderBy(p => p.Factor.TotalDegree).ThenBy(p => ExpressionText.Key(p.Factor), StringComparer.Ordinal).ToList();
         var unit = f.LeadingCoefficient;   // the factors are monic, so the leading coefficients multiply to LC(f) / c = 1
         foreach (var p in merged)
         {
@@ -703,6 +742,9 @@ public static partial class MultivariatePolynomials
         {
             throw new ArgumentException("Both polynomials must belong to the same ring.");
         }
+
+        var ring = a.Ring.Join(b.Ring);
+        (a, b) = (ring.Embed(a), ring.Embed(b));
     }
 
     // ---- term-level helpers ----

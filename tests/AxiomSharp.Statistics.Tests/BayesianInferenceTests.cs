@@ -27,8 +27,8 @@ public class BayesianInferenceTests
         var expectedPosteriorMean = expectedPosteriorAlpha / (expectedPosteriorAlpha + expectedPosteriorBeta);
 
         Assert.Equal(expectedPosteriorMean, result.PosteriorMean);
-        Assert.Equal("Beta(2, 3)", result.PriorType);
-        Assert.Equal("Binomial(10, p)", result.LikelihoodType);
+        Assert.Equal("Beta(2, 3)", result.PriorDescription);
+        Assert.Equal("Binomial(10, p)", result.LikelihoodDescription);
 
         // Check that credible interval is within [0,1]
         Assert.True(result.CredibleIntervalLower >= Rational.Zero);
@@ -70,8 +70,8 @@ public class BayesianInferenceTests
         var expectedMean = expectedPosteriorShape / expectedPosteriorRate;
 
         Assert.Equal(expectedMean, result.PosteriorMean);
-        Assert.Equal("Gamma(2, 1)", result.PriorType);
-        Assert.Equal("Poisson(λ)", result.LikelihoodType);
+        Assert.Equal("Gamma(2, 1)", result.PriorDescription);
+        Assert.Equal("Poisson(λ)", result.LikelihoodDescription);
     }
 
     [Fact]

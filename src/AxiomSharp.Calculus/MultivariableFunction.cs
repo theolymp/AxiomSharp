@@ -21,6 +21,10 @@ public class MultivariableFunction
     /// <summary>Number $n$ of variables.</summary>
     public int Dimension => Variables.Count;
 
+    // the listed variable or the one of that name in the expression, not the shared one, so that results keep it
+    private VariableExpression Coordinate(string name) =>
+        _symbols.TryGetValue(name, out var own) ? new VariableExpression(own) : Expression.Variable(name);
+
     /// <summary>Creates $f(x_1, \dots, x_n)$ from an expression and the ordered variable names.</summary>
     public MultivariableFunction(Expression expression, params string[] variables)
     {
@@ -31,10 +35,19 @@ public class MultivariableFunction
         {
             throw new ArgumentException("At least one variable must be specified");
         }
+
+        _symbols = CoordinateSymbols.Of([expression], Variables, null);
     }
 
+    private readonly Dictionary<string, Symbol> _symbols;
+
     /// <summary>Creates $f(x_1, \dots, x_n)$ from typed variables: <c>new MultivariableFunction(f, x, y)</c>.</summary>
-    public MultivariableFunction(Expression expression, params VariableList variables) : this(expression, variables.Names) { }
+    /// <exception cref="ArgumentException">
+    /// Two listed variables, or a listed one and another variable of the expression, share a name: the function knows its
+    /// variables by name.
+    /// </exception>
+    public MultivariableFunction(Expression expression, params VariableList variables) : this(expression, variables.Names) =>
+        _symbols = CoordinateSymbols.Of([Expression], Variables, variables);
 
     /// <summary>
     /// Evaluate function at specific point
@@ -78,7 +91,10 @@ public class MultivariableFunction
     }
 
     /// <summary>Partial derivative with respect to a typed variable.</summary>
-    public MultivariableFunction PartialDerivative(VariableExpression variable) => PartialDerivative(variable.Name);
+    public MultivariableFunction PartialDerivative(VariableExpression variable) =>
+        _symbols.TryGetValue(variable.Name, out var own) && own != variable.Symbol
+            ? throw new ArgumentException($"'{variable.Name}' here is another variable than the one of the function.", nameof(variable))
+            : PartialDerivative(variable.Name);
 
     /// <summary>
     /// Compute gradient vector ∇f = (∂f/∂x₁, ∂f/∂x₂, ..., ∂f/∂xₙ)
@@ -127,7 +143,7 @@ public class MultivariableFunction
             return criticalPoints;
         }
         // exact elimination first (polynomial and rational systems); its points are exact when rational
-        var exact = Antiderivatives.Quiet(() => MultivariableExtrema.CriticalPoints(Expression, [.. Variables.Select(v => Expression.Variable(v))]));
+        var exact = Antiderivatives.Quiet(() => MultivariableExtrema.CriticalPoints(Expression, [.. Variables.Select(v => Coordinate(v))]));
         if (exact.IsComplete)
         {
             return exact.Points.Select(p => new CriticalPoint
@@ -136,6 +152,7 @@ public class MultivariableFunction
                 Value = p.Value.RationalValue ?? RationalMath.Round(p.Value.Approximation, 40),
                 Variables = [.. Variables],
                 Type = p.Type,
+                IsExact = p.Coordinates.All(c => c.RationalValue is not null) && p.Value.RationalValue is not null,
             }).ToList();
         }
 
@@ -144,7 +161,7 @@ public class MultivariableFunction
             return criticalPoints;
         }
 
-        var vars = Variables.Select(v => (Expression)Expression.Variable(v)).ToArray();
+        var vars = Variables.Select(v => (Expression)Coordinate(v)).ToArray();
         var grad = Variables.Select(v => Expression.Differentiate(v).Compile(vars)).ToArray();
         var hess = new CompiledExpression[n, n];
         for (int i = 0; i < n; i++)
@@ -226,7 +243,7 @@ public class MultivariableFunction
     /// <param name="upper">Upper end of every coordinate.</param>
     public CriticalPointSearch FindCriticalPoints(Rational lower, Rational upper)
     {
-        var vars = Variables.Select(v => (Expression)Expression.Variable(v)).ToArray();
+        var vars = Variables.Select(v => (Expression)Coordinate(v)).ToArray();
         var set = CertifiedSystems.Find([.. Variables.Select(v => Expression.Differentiate(v))], vars, lower, upper);
         var points = set.Points.Select(p => new CriticalPoint
         {
@@ -422,7 +439,7 @@ public class MultivariableFunction
                          .ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
             );
 
-            var displacement = Expression.Variable(Variables[i]) - Expression.Constant(point[i]);
+            var displacement = Coordinate(Variables[i]) - Expression.Constant(point[i]);
             approximation = approximation + Expression.Constant(gradientAtPoint) * displacement;
         }
 
@@ -465,6 +482,11 @@ public class VectorField
     /// <summary>Number of components.</summary>
     public int Dimension => Variables.Length;
 
+    private VariableExpression Coordinate(string name) =>
+        _symbols.TryGetValue(name, out var own) ? new VariableExpression(own) : Expression.Variable(name);
+
+    private Dictionary<string, Symbol> _symbols = [];
+
     /// <summary>Creates a vector field $\mathbf{F} = (F_1, \dots, F_n)$.</summary>
     public VectorField(Expression[] components, string[] variables)
     {
@@ -475,10 +497,13 @@ public class VectorField
         {
             throw new ArgumentException("Vector field must have at least one component");
         }
+
+        _symbols = CoordinateSymbols.Of(Components, Variables, null);
     }
 
     /// <summary>Creates a vector field over typed variables: <c>new VectorField(components, [x, y])</c>.</summary>
-    public VectorField(Expression[] components, VariableList variables) : this(components, variables.Names) { }
+    public VectorField(Expression[] components, VariableList variables) : this(components, variables.Names) =>
+        _symbols = CoordinateSymbols.Of(Components, Variables, variables);
 
     /// <summary>
     /// Evaluate vector field at specific point
@@ -736,11 +761,11 @@ public class VectorField
         if (!expr.GetVariables().Contains(variable))
         {
             // ∫c dx = cx (constant)
-            return new MultiplyExpression(expr, Expression.Variable(variable));
+            return new MultiplyExpression(expr, Coordinate(variable));
         }
 
         // For complex expressions, return symbolic integral
-        return new FunctionExpression($"∫({expr})d{variable}", Expression.Variable(variable));
+        return new FunctionExpression($"∫({expr})d{variable}", Coordinate(variable));
     }
 
     private Expression Differentiate(Expression expr, string variable)
@@ -754,8 +779,8 @@ public class VectorField
         // Alternative method using line integral from origin
         // φ(x,y) = ∫[C] F·dr where C is path from (0,0) to (x,y)
 
-        var x = Expression.Variable(Variables[0]);
-        var y = Expression.Variable(Variables[1]);
+        var x = Coordinate(Variables[0]);
+        var y = Coordinate(Variables[1]);
 
         // Use path: (0,0) → (x,0) → (x,y)
         // First segment: ∫[0,x] P(t,0) dt
@@ -791,7 +816,7 @@ public class VectorField
     /// <inheritdoc/>
     public override string ToString()
     {
-        var components = Components.Select((comp, i) => $"{comp}e{i + 1}").ToArray();
+        var components = Components.Select((comp, i) => $"{ExpressionText.Factor(comp)}e{i + 1}").ToArray();
         return string.Join(" + ", components);
     }
 }
@@ -823,10 +848,13 @@ public class HessianMatrix
         {
             throw new ArgumentException("Matrix size must match number of variables");
         }
+
+        CoordinateSymbols.Of(matrix.Cast<Expression>(), variables, null);
     }
 
     /// <summary>Creates a Hessian matrix over typed variables: <c>new HessianMatrix(entries, [x, y])</c>.</summary>
-    public HessianMatrix(Expression[,] matrix, VariableList variables) : this(matrix, variables.Names) { }
+    public HessianMatrix(Expression[,] matrix, VariableList variables) : this(matrix, variables.Names) =>
+        CoordinateSymbols.Of(Matrix.Cast<Expression>(), Variables, variables);
 
     /// <summary>
     /// Evaluate Hessian matrix at specific point
@@ -950,7 +978,7 @@ public class HessianMatrix
 /// <summary>The critical points of a cube found by <see cref="MultivariableFunction.FindCriticalPoints(Rational, Rational)"/>.</summary>
 /// <param name="Points">The proved critical points, ordered by their coordinates.</param>
 /// <param name="Proof">The enclosures of the points and the boxes that stayed undecided.</param>
-public sealed record CriticalPointSearch(IReadOnlyList<CriticalPoint> Points, CertifiedPointSet Proof)
+public sealed partial record CriticalPointSearch(IReadOnlyList<CriticalPoint> Points, CertifiedPointSet Proof)
 {
     /// <summary><c>true</c> if the cube is proved to hold no other critical points.</summary>
     public bool IsComplete => Proof.IsComplete;
@@ -962,6 +990,9 @@ public class CriticalPoint
     public Rational[] Position { get; set; } = [];
     /// <summary>Function value at the critical point.</summary>
     public Rational Value { get; set; }
+    /// <summary>True if <see cref="Position"/> and <see cref="Value"/> are the exact numbers, found by elimination. False if they
+    /// are (or may be) roundings, as for the points of Newton's method and of the certified search.</summary>
+    public bool IsExact { get; init; }
     /// <summary>Classification via the Hessian matrix.</summary>
     public CriticalPointType Type { get; set; }
     /// <summary>Names of the variables the coordinates belong to.</summary>
@@ -988,4 +1019,32 @@ public enum CriticalPointType
     SaddlePoint,
     /// <summary>The second-order test is inconclusive.</summary>
     Inconclusive
+}
+
+// The coordinate types keep names only, so each coordinate name must stand for one variable.
+file static class CoordinateSymbols
+{
+    public static Dictionary<string, Symbol> Of(IEnumerable<Expression> expressions, IReadOnlyList<string> names, VariableList? listed)
+    {
+        var result = new Dictionary<string, Symbol>(StringComparer.Ordinal);
+        var symbols = (listed?.Symbols ?? []).Concat(expressions.SelectMany(e => e?.GetSymbols() ?? []));
+        if (names.GroupBy(n => n).FirstOrDefault(g => listed is not null && g.Count() > 1) is { } twice)
+        {
+            throw Twice(twice.Key);
+        }
+
+        foreach (var s in symbols)
+        {
+            var name = s.ToString();
+            if (names.Contains(name) && !result.TryAdd(name, s) && result[name] != s)
+            {
+                throw Twice(name);
+            }
+        }
+
+        return result;
+    }
+
+    private static ArgumentException Twice(string name) =>
+        new($"Two different variables are named '{name}', and the coordinates are known by name only; rename one of them.");
 }

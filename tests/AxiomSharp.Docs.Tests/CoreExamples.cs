@@ -15,6 +15,29 @@ public class CoreExamples
     private static readonly IReadOnlyDictionary<string, Rational> NoVariables = new Dictionary<string, Rational>();
 
     [Fact]
+    public void ExpressionPrinting()
+    {
+        #region ExpressionPrinting
+        var x = Expression.Variable("x");
+        var k = Expression.Variable("k");
+        var period = Expression.Pi / 6 + 2 * (k * Expression.Pi);
+        var sum = period.ToString();                          // pi / 6 + 2 * k * pi
+        var negated = (-1 * k).ToString();                    // -k
+        var root = Expression.Sqrt(8 * (k * Expression.Pi)).ToString();   // sqrt(8 * k * pi)
+        var nested = (x - (k + 1)) / (x * k);                 // (x - (k + 1)) / (x * k)
+        var back = Expression.Parse(nested.ToString());       // the text reads back
+        var signs = (x + -3 * k).ToString();                  // x - 3 * k
+        #endregion
+
+        Assert.Equal("pi / 6 + 2 * k * pi", sum);
+        Assert.Equal("-k", negated);
+        Assert.Equal("x - 3 * k", signs);
+        Assert.Equal("sqrt(8 * k * pi)", root);
+        Assert.Equal("(x - (k + 1)) / (x * k)", nested.ToString());
+        Assert.Equal(nested, back, ExpressionComparer);
+    }
+
+    [Fact]
     public void ExamplesInTheXmlDocumentation()
     {
         var x = Expression.Variable("x");
@@ -240,12 +263,12 @@ public class CoreExamples
         var nested = Expression.Parse("sqrt(5 + 2 sqrt(6))").Simplify();   // √3 + √2
         #endregion
 
-        Assert.Equal("(4 * (2^(1/2)))", root.ToString());
+        Assert.Equal("4 * sqrt(2)", root.ToString());
         Assert.Equal(0.5 - Math.Sqrt(2) / 2, angle.Evaluate(20).ToDouble(), 12);
         Assert.Equal(new Rational(243), cube.Evaluate(Expression.Variable("x").Is(2)));
         // cos(2π/3) = -1/2, and (√3 + √2)² = 5 + 2√6
-        Assert.Equal("(2/3 * pi)", inverse.ToString());
-        Assert.Equal("((3^(1/2)) + (2^(1/2)))", nested.ToString());
+        Assert.Equal("2/3 * pi", inverse.ToString());
+        Assert.Equal("sqrt(3) + sqrt(2)", nested.ToString());
     }
 
     private static readonly IEqualityComparer<Expression> ExpressionComparer =
@@ -262,12 +285,12 @@ public class CoreExamples
         Rational value = f.Evaluate(at5);               // 25 + 10 - 3 = 32
 
         var variables = f.GetVariables();               // { "x" }
-        string text = f.ToString("G");                  // ((x * x) + (2 * x)) - 3, fully parenthesised
+        string text = f.ToString("G");                  // x * x + 2 * x - 3, only the brackets it needs
         #endregion
 
         Assert.Equal(new Rational(32), value);
         Assert.Equal(["x"], variables.ToArray());
-        Assert.Equal("(((x * x) + (2 * x)) - 3)", text);
+        Assert.Equal("x * x + 2 * x - 3", text);
     }
 
     [Fact]
@@ -287,10 +310,10 @@ public class CoreExamples
         Expression product = (x * x * x).Simplify();         // x^3
         #endregion
 
-        Assert.Equal("(x + 6)", simple.ToString("G"));
-        Assert.Equal("(((x^2) + (2 * x)) + 1)", collected.ToString("G"));
-        Assert.Equal("(5 * x)", sum.ToString("G"));
-        Assert.Equal("(x^3)", product.ToString("G"));
+        Assert.Equal("x + 6", simple.ToString("G"));
+        Assert.Equal("x^2 + 2 * x + 1", collected.ToString("G"));
+        Assert.Equal("5 * x", sum.ToString("G"));
+        Assert.Equal("x^3", product.ToString("G"));
         Assert.Equal(new Rational(16), expanded.Evaluate(new Dictionary<string, Rational> { ["x"] = new Rational(3) }));
     }
 
@@ -338,12 +361,12 @@ public class CoreExamples
         #endregion
 
         Assert.Equal(new Rational(-2), linear.Solutions[0].Evaluate(new Dictionary<string, Rational>()));
-        Assert.Equal("Quadratic formula", quadratic.Method);
+        Assert.Equal(SolutionMethod.QuadraticFormula, quadratic.Method);
         Assert.Equal([new Rational(2), new Rational(3)],
             quadratic.Solutions.Select(s => s.Evaluate(new Dictionary<string, Rational>())).OrderBy(v => v).ToArray());
-        Assert.Equal("(2 * (2^(1/2))), (-(2 * (2^(1/2))))", roots);
+        Assert.Equal("2 * sqrt(2), -2 * sqrt(2)", roots);
         Assert.True(Rational.Abs(approx * approx - 8) < new Rational(1, 1_000_000_000_000L));
-        Assert.Equal("(2 * i)", complex.Solutions[0].ToString("G"));
+        Assert.Equal("2 * i", complex.Solutions[0].ToString("G"));
         Assert.Equal(3, cubic.Solutions.Length);
     }
 
@@ -678,6 +701,101 @@ public class CoreExamples
     }
 
     [Fact]
+    public void SolveLogarithmsWithBase()
+    {
+        #region SolveLogarithmsWithBase
+        var x = Expression.Variable("x");
+
+        var half = Fn.Log((1 - x) / x, 2).Solve(x);                          // 1/2
+        var eight = (Fn.Log2(x) - 3).Solve(x);                               // 8
+        var hundred = (Fn.Log10(x) - 2).Solve(x);                            // 100
+        var four = (Fn.Log(x, 2) + Fn.Log(x - 2, 2) - 3).Solve(x);           // 4; -2 is rejected
+        var all = (Fn.Ln(x * x) - 2 * Fn.Ln(x)).Solve(x);                    // Identity: every x > 0
+        #endregion
+
+        Assert.Equal(Rational.Half, half.Solutions.Single().Evaluate(EvaluationContext.Empty));
+        Assert.Equal(new Rational(4), four.Solutions.Single().Evaluate(EvaluationContext.Empty));
+        Assert.Contains(four.TransformationSteps, s => s.StartsWith("Discard x = -2", StringComparison.Ordinal));
+        Assert.Equal(SolutionMethod.Identity, all.Method);
+        Assert.Single(all.Requirements);                                     // x > 0 implies x x > 0
+        Assert.Equal(new Rational(8), eight.Solutions.Single().Evaluate(EvaluationContext.Empty));
+        Assert.Equal(new Rational(100), hundred.Solutions.Single().Evaluate(EvaluationContext.Empty));
+    }
+
+    [Fact]
+    public void SolveLogarithmPlusLinear()
+    {
+        #region SolveLogarithmPlusLinear
+        var x = Var.New();
+        var w = (Fn.Ln(x) + x - 3).Solve(x);                                 // W(e^3)
+        var open = (Fn.Ln(x) + Fn.Sin(x) + x * x - 3).Solve(x);              // a root, but no closed form
+        #endregion
+
+        Assert.Equal(SolutionMethod.LambertW, w.Method);
+        Assert.Equal(SolutionMethod.RootsIsolated, open.Method);
+        Assert.Empty(open.Solutions);
+    }
+
+    [Fact]
+    public void SolveSquaredLogarithm()
+    {
+        #region SolveSquaredLogarithm
+        var x = Var.New();
+        var both = (Fn.Log2(x) * Fn.Log2(x) - 4).Solve(x);                   // 4 and 1/4
+        #endregion
+
+        Assert.Equal([new Rational(4), new Rational(1, 4)], both.Solutions.Select(r => r.Evaluate(EvaluationContext.Empty)));
+    }
+
+    [Fact]
+    public void SolveLogarithmOfQuotient()
+    {
+        #region SolveLogarithmOfQuotient
+        var x = Var.New();
+        var y = Var.New();
+        var below = InequalitySolver.Solve(Fn.Ln((1 - x) / x), InequalityKind.Greater, 0, x).Solution;   // (0, 1/2)
+        var pair = new EquationSolver().SolveSystem([Fn.Log2(x) + Fn.Log2(y) - 3, x - y - 2], VariableList.Of(x, y));  // 4, 2
+        #endregion
+
+        Assert.Equal("(0, 1/2)", below.ToString());
+        Assert.Equal([new Rational(4), new Rational(2)], pair.Solutions.Select(v => v.Evaluate(EvaluationContext.Empty)));
+    }
+
+    [Fact]
+    public void SolveAsWritten()
+    {
+        #region SolveAsWritten
+        var x = Var.New();
+        var one = ((x + 3) * (x - 1) + Fn.Ln(x) - Fn.Ln(x)).Solve(x);        // 1; -3 is discarded
+        var nonZero = (x / x - 1).Solve(x);                                  // every x != 0
+        #endregion
+
+        Assert.Equal(Expression.Constant(1), Assert.Single(one.Solutions));
+        Assert.Equal(SolutionMethod.Identity, nonZero.Method);
+        Assert.Single(nonZero.Requirements);
+    }
+
+    [Fact]
+    public void SimplifyLogarithms()
+    {
+        #region SimplifyLogarithms
+        Expression Ln(int n) => Fn.Ln(Expression.Constant(n));
+
+        var zero = (Ln(6) - Ln(2) - Ln(3)).Simplify();             // 0
+        var shorter = (Ln(8) + Ln(3) - 3 * Ln(2)).Simplify();      // ln 3
+        var kept = (Ln(12) - Ln(2)).Simplify();                    // stays
+        var two = (Fn.Log(4, 6) + Fn.Log(9, 6)).Simplify();        // 2
+        var gone = (1 / Ln(2) - 2 / (2 * Ln(2))).Simplify();       // 0
+        #endregion
+
+        Assert.True(zero.IsZero);
+        Assert.Equal(Ln(3), shorter);
+        Assert.Equal(Ln(12) - Ln(2), kept);
+        Assert.Equal(Expression.Constant(2), two);
+        Assert.True(gone.IsZero);
+    }
+
+    [Fact]
     public void SolveLogarithmEquations()
     {
         #region SolveLogarithmEquations
@@ -713,6 +831,27 @@ public class CoreExamples
         var tol = new Rational(1, 1_000_000_000_000_000L);
         Assert.All(squares.Solutions, s =>
             Assert.True(Rational.Abs(Fn.Sin(s * s).Evaluate(ctx) - new Rational(1, 2)) < tol));
+    }
+
+    [Fact]
+    public void SolveProductsAndRanges()
+    {
+        #region SolveProductsAndRanges
+        var x = Var.New();
+
+        var product = (x * Fn.Sin(x)).EqualTo(0).Solve(x);        // {2kπ, π + 2kπ}
+        var unreached = Fn.Erf(x).EqualTo(1).Solve(x);            // ∅
+        var reciprocal = Fn.Exp(1 / x).EqualTo(1).Solve(x);       // ∅
+        var half = Fn.Sqrt(x * x).EqualTo(x).Solve(x);            // [0, ∞)
+        var squares = Fn.Sin(1 / (x * x)).EqualTo(0).Solve(x);    // ±sqrt(1/(2(k+1)π)), ±sqrt(1/(π + 2kπ)), k ≥ 0
+        #endregion
+
+        Assert.Equal(2, product.Families.Length);
+        Assert.True(unreached.Solution.IsEmpty);
+        Assert.True(reciprocal.Solution.IsEmpty);
+        Assert.Equal("[0, ∞)", half.ToString());
+        Assert.Equal(4, squares.Families.Length);
+        Assert.NotEmpty(squares.Requirements);
     }
 
     [Fact]
@@ -755,7 +894,7 @@ public class CoreExamples
         bool traced = result.TraceLog.Count > 0;               // every rule application is logged
         #endregion
 
-        Assert.Equal("(2 * x)", simplified.ToString("G"));
+        Assert.Equal("2 * x", simplified.ToString("G"));
         Assert.Equal(3, steps);
         Assert.True(traced);
     }
@@ -771,7 +910,7 @@ public class CoreExamples
         Expression g = f.Accept(new Substitute("x", Expression.Variable("y") + 1));
         #endregion
 
-        Assert.Equal("(((y + 1) * (y + 1)) + 1)", g.ToString("G"));
+        Assert.Equal("(y + 1) * (y + 1) + 1", g.ToString("G"));
     }
 
     #region SubstituteClass
@@ -795,8 +934,8 @@ public class CoreExamples
         Assert.Equal(new Rational(5), new ComplexOf<Rational>(new Rational(3), new Rational(4)).Magnitude);
 
         // records print through ToString("G")
-        Assert.Equal("(x + 1)", (x + 1).ToString());
-        Assert.Equal("(2 * x)", (x + x).Simplify().ToString("G"));
+        Assert.Equal("x + 1", (x + 1).ToString());
+        Assert.Equal("2 * x", (x + x).Simplify().ToString("G"));
         Assert.Equal(1, default(FixedPoint32).ScaleFactor);
 
         // Rounding is half away from zero; Pi/E are exact to the requested digits
@@ -935,7 +1074,7 @@ public class CoreExamples
             Assert.Equal(Rational.One / (2 * t - 2), c.Evaluate(ctx.With("x", t)));
         }
         Assert.IsNotType<DivideExpression>(a);
-        Assert.Equal("((x + 2) / (x - 1))", d.ToString("G"));
+        Assert.Equal("(x + 2) / (x - 1)", d.ToString("G"));
         foreach (var (xv, yv) in new (Rational, Rational)[] { (3, 1), (new(1, 2), -5) })
         {
             Assert.Equal((xv - yv) / (xv + yv), e.Evaluate(ctx.With("x", xv).With("y", yv)));
@@ -973,7 +1112,7 @@ public class CoreExamples
         Rational beta = Fn.Beta(2, 3).Evaluate();                     // 1/12
         #endregion
 
-        Assert.Equal("((exp((-x)) * besselj0(x)) + artanh((x / 2)))", damped.ToString("G"));
+        Assert.Equal("exp(-x) * besselj0(x) + artanh(x / 2)", damped.ToString("G"));
         Assert.Equal(Math.PI / 4, angle.ToDouble(), 1e-12);
         Assert.Equal(new Rational(1, 12), beta);
     }

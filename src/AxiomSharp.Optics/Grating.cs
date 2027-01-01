@@ -4,52 +4,43 @@ namespace AxiomSharp.Optics;
 /// A grating with the line spacing $d$: $d(\sin\theta_m - \sin\theta_i) = m\lambda$. Both angles are measured in the
 /// direction of travel, so order zero is the straight continuation of the incident beam.
 /// </summary>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain length is in metres and a plain angle is in radians.</remarks>
 public sealed record Grating
 {
     private const int MaxOrders = 100_000;
 
     /// <summary>A grating with the spacing $d$.</summary>
-    public Grating(Expression spacing) => Spacing = OpticsMath.Positive(spacing, nameof(spacing));
-
-    /// <summary>A grating with the spacing as a length (then wavelengths are lengths or metres).</summary>
-    public Grating(Quantity spacing)
-        : this(OpticsMath.Metres(spacing, nameof(spacing)))
-    {
-    }
+    public Grating(Si<LengthKind> spacing) => Spacing = new(OpticsMath.Positive(spacing, nameof(spacing)));
 
     /// <summary>The line spacing $d$.</summary>
-    public Expression Spacing { get; }
+    public SiResult<LengthKind> Spacing { get; }
 
     /// <summary>A grating with so many lines per millimetre; the spacing is in metres.</summary>
     public static Grating FromLinesPerMillimetre(Expression lines) =>
-        new((1 / (1000 * OpticsMath.Positive(lines, nameof(lines)))).Tidy());
+        new((Expression)(1 / (1000 * OpticsMath.Positive(lines, nameof(lines)))).Tidy());
 
     /// <summary>$\sin\theta_m = \sin\theta_i + m\lambda/d$.</summary>
-    public Expression Sine(int order, Expression wavelength, Expression? incidence = null)
+    public Expression Sine(int order, Si<LengthKind> wavelength, Si<AngleKind>? incidence = null)
     {
-        OpticsMath.Positive(wavelength, nameof(wavelength));
-        var incident = incidence is null ? (Expression)0 : OpticsMath.CosSin(OpticsMath.QuarterRange(incidence, nameof(incidence))).Sin;
-        return (incident + (order * wavelength / Spacing)).Tidy();
+        var lambda = OpticsMath.Positive(wavelength, nameof(wavelength));
+        var incident = incidence?.ValueOrNull is not { } from ? (Expression)0 : OpticsMath.CosSin(OpticsMath.QuarterRange(from, nameof(incidence))).Sin;
+        return (incident + (order * lambda / Spacing.Value)).Tidy();
     }
 
     /// <summary>The angle of order $m$; an order that does not propagate is refused.</summary>
-    public Expression Angle(int order, Expression wavelength, Expression? incidence = null)
+    public SiResult<AngleKind> Angle(int order, Si<LengthKind> wavelength, Si<AngleKind>? incidence = null)
     {
         var sine = Sine(order, wavelength, incidence);
         return OpticsMath.Sign((1 - OpticsMath.Square(sine)).Tidy()) is -1
             ? throw new InvalidOperationException($"Order {order} does not propagate: the sine would be {sine}.")
-            : Fn.Asin(sine).Tidy();
+            : new(Fn.Asin(sine).Tidy());
     }
 
-    /// <summary>The angle of order $m$ for a wavelength given as a length.</summary>
-    public Expression Angle(int order, Quantity wavelength, Expression? incidence = null) =>
-        Angle(order, OpticsMath.Metres(wavelength, nameof(wavelength)), incidence);
-
     /// <summary>All orders that propagate, grazing ones included; needs numbers.</summary>
-    public IReadOnlyList<int> Orders(Expression wavelength, Expression? incidence = null)
+    public IReadOnlyList<int> Orders(Si<LengthKind> wavelength, Si<AngleKind>? incidence = null)
     {
         var start = OpticsMath.Value(Sine(0, wavelength, incidence), 40);
-        var ratio = OpticsMath.Value(Spacing / wavelength, 40);
+        var ratio = OpticsMath.Value(Spacing.Value / wavelength.Value, 40);
         if (ratio > MaxOrders)
         {
             throw new InvalidOperationException($"More than {MaxOrders} orders.");
@@ -82,11 +73,11 @@ public sealed record Grating
     }
 
     /// <summary>The smallest wavelength difference resolved, $\lambda/(|m|N)$.</summary>
-    public static Expression MinimumResolvable(Expression wavelength, int order, int lines) =>
-        (OpticsMath.Positive(wavelength, nameof(wavelength)) / ResolvingPower(order, lines)).Tidy();
+    public static SiResult<LengthKind> MinimumResolvable(Si<LengthKind> wavelength, int order, int lines) =>
+        new((OpticsMath.Positive(wavelength, nameof(wavelength)) / ResolvingPower(order, lines)).Tidy());
 
     /// <summary>The angular dispersion $d\theta_m/d\lambda = m/(d\cos\theta_m)$; refused at grazing exit.</summary>
-    public Expression AngularDispersion(int order, Expression wavelength, Expression? incidence = null)
+    public SiResult<Wavenumber> AngularDispersion(int order, Si<LengthKind> wavelength, Si<AngleKind>? incidence = null)
     {
         var sine = Sine(order, wavelength, incidence);
         var radicand = (1 - OpticsMath.Square(sine)).Tidy();
@@ -95,13 +86,13 @@ public sealed record Grating
             throw new InvalidOperationException($"Order {order} has no finite dispersion here: the sine is {sine}.");
         }
 
-        return (order / (Spacing * Expression.Sqrt(radicand))).Tidy();
+        return new((order / (Spacing.Value * Expression.Sqrt(radicand))).Tidy());
     }
 
     /// <summary>The range without overlap with the next order, $\lambda/|m|$.</summary>
-    public static Expression FreeSpectralRange(Expression wavelength, int order)
+    public static SiResult<LengthKind> FreeSpectralRange(Si<LengthKind> wavelength, int order)
     {
         ArgumentOutOfRangeException.ThrowIfZero(order);
-        return (OpticsMath.Positive(wavelength, nameof(wavelength)) / Math.Abs(order)).Tidy();
+        return new((OpticsMath.Positive(wavelength, nameof(wavelength)) / Math.Abs(order)).Tidy());
     }
 }

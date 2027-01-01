@@ -702,7 +702,7 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
             for (int k = a.Factor.Degree - 1; c == 0 && k >= 0; k--)
             {
                 c = a.Factor[k] is IComparable<T> x ? x.CompareTo(b.Factor[k])
-                    : string.CompareOrdinal(a.Factor[k].ToString(), b.Factor[k].ToString());
+                    : string.CompareOrdinal(ExpressionText.Key(a.Factor[k]), ExpressionText.Key(b.Factor[k]));
             }
 
             return c != 0 ? c : a.Multiplicity.CompareTo(b.Multiplicity);

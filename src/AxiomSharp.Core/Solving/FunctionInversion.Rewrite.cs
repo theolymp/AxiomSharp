@@ -79,9 +79,9 @@ internal static partial class FunctionInversion
         }
 
         var distinct = roots.Distinct().ToImmutableArray();
-        var kind = kernel is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } ? "trigonometric" : "exponential";
-        Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
-        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic)
+        var kind = kernel is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } ? FunctionKernel.Trigonometric : FunctionKernel.Exponential;
+        Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind.ToString().ToLowerInvariant()} equation", null, "inverse function");
+        return new Outcome(distinct, InverseMethod(kind), exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 

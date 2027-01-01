@@ -264,6 +264,23 @@ unevaluated <xref:AxiomSharp.Calculus.IndefiniteIntegral> (or `null` from `TryIn
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#AntiderivativeAndDefiniteIntegral)]
 
+The fundamental theorem needs a continuous integrand. A point between the limits where the integrand is not defined throws
+(`k/t^2` from $-1$ to $1$). Where the point depends on a letter, as for $\int_0^1\frac{dt}{t-a}$, `Compute` gives
+$F(b) - F(a)$ and records the condition as a step; `Continuity()` returns it as typed requirements. Conditions that the
+assumptions on a variable already decide are left out, and an assumption that puts the point inside the interval throws.
+A removable gap, as in $\frac{t^2 - k^2}{t - k}$, needs no condition.
+The message of the exception names the point: exactly where the root is known (`t = sqrt(2)`, `t = pi/2`), otherwise
+approximately (`t ≈ 1.133`). A pole also stays one under a constant factor and beside a continuous term
+($3\tan t$, $\tan t + t$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#DefiniteIntegralContinuity)]
+
+The formula $F(b) - F(a)$ can also need something that the integral does not: $\int_0^T e^{-kt}\,dt = \frac1k - \frac{e^{-kT}}{k}$
+divides by $k$. `FormulaRequirements()` returns such conditions ($k \ne 0$), and `Compute` records them as steps. At $k = 0$
+integrate the integrand with $k = 0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#DefiniteIntegralFormulaConditions)]
+
 #### Trigonometric functions and roots
 
 As a last tidy step two logarithms with the same coefficient are combined, $c\ln|u| - c\ln|v| = c\ln\left|\frac uv\right|$ (constant factors
@@ -800,7 +817,7 @@ $\sqrt{n+1} - \sqrt n = \frac12 n^{-1/2} + \dots$ (divergent). The step records 
 `Test` applies in turn the term test ($a_n \not\to 0$), the limit comparison with $p$-series
 ($|a_n| \sim c\,n^{-p}$ converges exactly for $p \gt 1$), the ratio and root tests, Leibniz's test and the integral test
 ($\sum f(n)$ and $\int^\infty f\,dx$ converge together for positive decreasing $f$, decided by the improper integrals
-above). Limits are taken with the algebra of limits; $(n+1)! = (n+1)\,n!$ and $c^{n+1} = c\cdot c^n$ are shifted
+above). The deciding test is `Test` (`ConvergenceTest`), its readable text `Description`. Limits are taken with the algebra of limits; $(n+1)! = (n+1)\,n!$ and $c^{n+1} = c\cdot c^n$ are shifted
 exactly before $a_{n+1}/a_n$ is simplified. `Sum` knows the geometric series, the arithmetic-geometric series
 $\sum P(n)\,r^n$ (polynomial $P$, rational $|r| \lt 1$), $\sum r^n/n = -\ln(1 - r)$, geometric terms over linear factors (below), telescoping rational series (partial
 fractions $\sum_j \frac{c_j}{n + a_j}$ with $\sum_j c_j = 0$ and integer differences $a_i - a_j$), and
@@ -816,6 +833,11 @@ $$
 $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#ClosedFormSeriesAndLimits)]
+
+A limit whose `Value` is only a rounding says so: `IsExact` is `false`, and `ToExpression()` returns the exact term, or a
+number marked with `≈` where there is none.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#ApproximateLimit)]
 
 **Rational series via digamma and zeta.** Any other $\sum_{n\ge k} P(n)/Q(n)$ with $\deg Q \ge \deg P + 2$ whose denominator splits
 into rational linear factors (multiple roots allowed) is summed through partial fractions
@@ -963,7 +985,7 @@ Products and quotients of factorials, $\Gamma$, polynomials, $c^{ax+b}$ and $u^{
 comparing growth orders with Stirling's formula $\Gamma(z + a) \sim \sqrt{2\pi}\,z^{z+a-1/2}e^{-z}$ (valid for real and
 integer variables): $\frac{n!}{2^n} \to \infty$, $\frac{n!}{n^n} \to 0$, $\frac{n!\,e^{n}}{n^{n}\sqrt n} \to \sqrt{2\pi}$.
 The result <xref:AxiomSharp.Calculus.LimitValue> holds the value (`Symbolic` keeps an irrational limit such as
-$\pi/2$ exactly), the sign of an infinite limit, whether the limit exists and the method used; numerical extrapolation
+$\pi/2$ exactly), the sign of an infinite limit, whether the limit exists and the method used (`LimitMethod`, readable in `Description`); numerical extrapolation
 is the last resort and is flagged with `IsExact == false`.
 
 At infinity, reciprocal arguments are removed first: $x = \pm\frac1t$ turns $x\sin\frac1x$ into $\frac{\sin t}{t}$. The form
@@ -1517,6 +1539,10 @@ The class <xref:AxiomSharp.Calculus.OrdinaryDifferentialEquations> offers the si
   roots in Cardano's or the trigonometric form, and only roots of other irreducible factors of degree $\ge 4$ (for example
   $r^5 - r - 1$, which has no expression in radicals) are approximations with an error below $10^{-30}$ (`IsExact = false`).
 
+The solvers take the variables as objects, `SolveSeparable(f, g, x, y)`, `SolveLinearFirstOrder(p, q, x)`,
+`SolveExact(M, N, x, y)`, `BuildHomogeneousSolution(ode, x)`, `FindParticularSolution(ode, x)` and `new FirstOrderODE(f, x, y)`;
+the solutions contain these objects. The forms with names are for input read at run time.
+
 For a right-hand side made of terms $x^{d}e^{rx}\cos\omega x$ and $x^{d}e^{rx}\sin\omega x$ `LinearODESolver.FindParticularSolution`
 finds a particular solution by undetermined coefficients. With $\lambda = r + i\omega$ and the characteristic polynomial $P$ it solves
 $\sum_j \frac{P^{(j)}(\lambda)}{j!}u^{(j)} = x^{d}$ for the polynomial $u$ and takes the real or imaginary part of $u\,e^{\lambda x}$;
@@ -1539,6 +1565,19 @@ Euler's method runs in exact rational arithmetic; the higher-order methods too, 
 grow quickly in size.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#NumericalInitialValueProblem)]
+
+#### Adaptive integration with dense output and events
+
+<xref:AxiomSharp.Calculus.AdaptiveIntegrator> integrates $y' = f(t, y)$ in any IEEE floating point type with the
+pair of Dormand and Prince (order 5, error estimate of order 4, adaptive steps), forwards or backwards. The
+<xref:AxiomSharp.Calculus.IntegrationRun`1> holds the accepted steps and gives every value between them from the
+interpolation polynomial of order 4. A <xref:AxiomSharp.Calculus.CrossingEvent`1> locates the zeros of a function
+$g(t, y)$ on that polynomial, with a direction (rising or falling in the order of the run) and optionally ending the
+run. A start on the zero set is not an event, a tangency is reported as a touch and not as a crossing. All results are
+numerical: the tolerance bounds the error of one step, not the accumulated error. It is also the method behind
+`ValueAt` of a solution without a closed form.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#AdaptiveIntegrationWithEvents)]
 
 ### Partial differential equations
 
@@ -1974,6 +2013,12 @@ $\bar D_3 = 8\lambda(x^{2} + y^{2}) = 16\lambda$ is positive at $(1, 1)$ (maximu
 with several functions `du[i]`. The result is a `VariationalProblem`:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#VariationalCalculus)]
+
+Unknown functions with names of their own are objects; a result is then asked for by object and order,
+`Derivative(phi, 1)` and `Momentum(phi)`, never by a composed name such as `dphi`. The multiplier of a side condition can
+be an object too:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#VariationalFunctionObjects)]
 
 * `EulerLagrange()`: $\sum_k (-1)^k \frac{d^k}{dx^k}\frac{\partial L}{\partial y^{(k)}} = 0$ with steps, one equation per function
   (letters stay symbols).
@@ -2501,6 +2546,15 @@ the origin, and $\frac{e^{z^2+1} - 1}{(z^2+1)(z-3)}$ radius $3$. If neither test
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ElementaryResidues)]
 
+## Variables as objects
+
+Members that take a variable accept the variable object; results contain the object the caller passed, and two variables of the same
+name stay apart. This covers also the polar area and arc length, the economic applications, `SubstitutionIntegration` and the
+trigonometric, hyperbolic, Weierstrass and Euler substitutions with a new variable, the Poisson integral,
+`ComplexFunction.FromExpression(f, z, x, y)` and `SolveHomogeneous(f, x, y, u)`. The overloads with names are for input read at run time.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#VariableObjects)]
+
 ## Exact vs. approximate
 
 | Area | Result type | Exact? |
@@ -2583,6 +2637,18 @@ These are deliberate properties of the implementation rather than missing featur
 
 Genuine gaps, checked against the implementation (design decisions and numerical fallbacks are listed under
 [Behaviour by design](#behaviour-by-design)):
+
+* **Rounded values:** `LimitValue.Value` of an irrational limit is a rounding to 30 digits (`IsExact` is `false`); the exact
+  term is `Symbolic` or `ToExpression()`. `CriticalPoint.IsExact` is `false` for the points of Newton's method, even if
+  they look exact.
+* **Adaptive integration:** the method is explicit and not suited to stiff equations; the accumulated error is not
+  estimated. Events are found from 8 samples per step and a search around every smallest absolute value: several zeros
+  without such an extremum within an eighth of a step can be missed (limit the longest step), and a contact closer to
+  zero than the tolerance is reported as a touch.
+* **Definite integrals with letters:** continuity is decided for denominators, logarithms and roots that are linear in the
+  integration variable, for factors without letters, and where the assumptions give a sign. Otherwise (for example
+  $1/(t^2 + k^2)$, $\tan kt$, $t^a$ or a function such as `gamma`) `Continuity().IsDecided` is false and a step says so;
+  the value is then not certified. Conditions from different parts are not checked against each other.
 
 * **Calculus of variations:** one independent variable (no field theories); side conditions are integrals only (no differential or
   inequality constraints); no Jacobi (conjugate point) condition and no sufficiency test; `SolveSystem()` takes first derivatives
@@ -2689,7 +2755,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   half-integers with $x \gt 0$ and every shift for $x = -1$. Irrational poles with other ratios are values of the Lerch
   function, for which there is no expression node.
 * `Test` expands the whole term in powers of $n$ and $\ln n$ (and $(-1)^n$) when it can. It stays undecided, and says why in
-  `Test`, when a coefficient would be irrational, the expansion holds a geometric factor, factorial or letter, or the largest
+  `Description`, when a coefficient would be irrational, the expansion holds a geometric factor, factorial or letter, or the largest
   term of a quotient or root is not a single power of $n$; a sum which has no expansion is decided from its parts only when
   at most one part diverges.
 * Pole pairs of rational series are only reduced to elementary functions for $x \pm i\omega$, or real $x \pm \theta$, with rational

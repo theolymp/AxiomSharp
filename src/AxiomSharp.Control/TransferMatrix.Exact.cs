@@ -11,6 +11,10 @@ namespace AxiomSharp.Control;
 
 public sealed partial class TransferMatrix
 {
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public ImmutableArray<Rational> SingularValuesAt(AngularValue omega, int digits) =>
+        SingularValuesAt(omega.RadiansPerSecond, digits);
+
     /// <summary>
     /// The singular values of $G(j\omega)$, largest first, to about <paramref name="digits"/> decimal places: square roots of
     /// the roots of the exact characteristic polynomial of $M^{T}M$, $M$ the real embedding of $G(j\omega)$.

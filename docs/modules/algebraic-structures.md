@@ -498,7 +498,7 @@ domain.
 * *membership:* $f \in I$ iff the normal form of $f$ (remainder modulo the Gröbner basis) is 0; `NormalForm` gives the canonical
   representative of $f + I$;
 * *elimination:* for an elimination order of $x_1, \dots, x_k$, $G \cap \mathbb{Q}[x_{k+1}, \dots, x_n]$ is a Gröbner basis of
-  the elimination ideal $I \cap \mathbb{Q}[x_{k+1}, \dots, x_n]$ (`Eliminate`); this turns a parametrisation into implicit
+  the elimination ideal $I \cap \mathbb{Q}[x_{k+1}, \dots, x_n]$ (`ideal.Eliminate(t)`, the eliminated variables as objects); this turns a parametrisation into implicit
   equations;
 * *sum, product, intersection:* $I + J$, $IJ$, and $I \cap J = \bigl(tI + (1-t)J\bigr) \cap \mathbb{Q}[x]$;
 * *radical membership:* $f \in \sqrt I$ (some power of $f$ lies in $I$) iff $1 \in I + \langle 1 - tf\rangle$

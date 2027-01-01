@@ -6,7 +6,7 @@ namespace AxiomSharp.Geometry;
 /// <param name="Points">The input points.</param>
 /// <param name="Triangles">Counter-clockwise triples of point indices (first occurrence of repeated points).</param>
 /// <param name="IsCollinear">All points lie on one line (or there are fewer than three distinct points): no triangle exists.</param>
-public sealed record DelaunayTriangulation(IReadOnlyList<Point> Points, IReadOnlyList<(int A, int B, int C)> Triangles, bool IsCollinear);
+public sealed partial record DelaunayTriangulation(IReadOnlyList<Point> Points, IReadOnlyList<(int A, int B, int C)> Triangles, bool IsCollinear);
 
 /// <summary>An edge of a Voronoi diagram, part of the perpendicular bisector of two sites.</summary>
 /// <param name="SiteA">Index of the first site.</param>
@@ -24,14 +24,14 @@ public sealed record VoronoiEdge(int SiteA, int SiteB, int? Start, int? End, Poi
 /// <param name="StartRay">Direction from the first vertex to infinity (unbounded cell with vertices).</param>
 /// <param name="EndRay">Direction from the last vertex to infinity (unbounded cell with vertices).</param>
 /// <param name="Neighbours">The sites sharing a boundary piece of positive length with this cell.</param>
-public sealed record VoronoiCell(int Site, IReadOnlyList<int> Vertices, bool IsBounded, Point? StartRay, Point? EndRay, IReadOnlyList<int> Neighbours);
+public sealed partial record VoronoiCell(int Site, IReadOnlyList<int> Vertices, bool IsBounded, Point? StartRay, Point? EndRay, IReadOnlyList<int> Neighbours);
 
 /// <summary>The Voronoi diagram of a finite set of sites.</summary>
 /// <param name="Sites">The input points.</param>
 /// <param name="Vertices">The Voronoi vertices (rational circumcentres), each once.</param>
 /// <param name="Edges">Segments, rays and, for collinear sites, lines.</param>
 /// <param name="Cells">One cell per distinct site.</param>
-public sealed record VoronoiDiagram(IReadOnlyList<Point> Sites, IReadOnlyList<Point> Vertices, IReadOnlyList<VoronoiEdge> Edges, IReadOnlyList<VoronoiCell> Cells);
+public sealed partial record VoronoiDiagram(IReadOnlyList<Point> Sites, IReadOnlyList<Point> Vertices, IReadOnlyList<VoronoiEdge> Edges, IReadOnlyList<VoronoiCell> Cells);
 
 /// <summary>Delaunay triangulation and Voronoi diagram with exact orientation and in-circle tests.</summary>
 public static class Delaunay

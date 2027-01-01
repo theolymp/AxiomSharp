@@ -25,7 +25,7 @@ internal static partial class FunctionInversion
     /// <summary>The integer parameter of periodic solutions.</summary>
     public const string PeriodParameter = "k";
 
-    internal sealed record Outcome(ImmutableArray<Expression> Roots, string Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic)
+    internal sealed record Outcome(ImmutableArray<Expression> Roots, SolutionMethod Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic)
     {
         /// <summary>The families describe the real roots only for $k \ge 0$.</summary>
         public bool Restricted { get; init; }
@@ -69,21 +69,31 @@ internal static partial class FunctionInversion
 
     private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan"];
 
+    private static SolutionMethod InverseMethod(FunctionKernel? kind) => kind switch
+    {
+        FunctionKernel.Trigonometric => SolutionMethod.InverseTrigonometricFunction,
+        FunctionKernel.Exponential => SolutionMethod.InverseExponentialFunction,
+        FunctionKernel.Logarithmic => SolutionMethod.InverseLogarithm,
+        FunctionKernel.Power => SolutionMethod.InversePower,
+        _ => SolutionMethod.InverseFunction,
+    };
+
     /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
-    public static string? KernelKind(Expression f, VariableExpression variable)
+    public static FunctionKernel? KernelKind(Expression f, VariableExpression variable)
         => KernelKind(f, variable.Name);
 
-    /// <summary>Kind of the single kernel of <paramref name="f"/> ("exponential", "logarithmic", "trigonometric", "power"), or null.</summary>
-    public static string? KernelKind(Expression f, string variable)
+    /// <summary>Kind of the single kernel of <paramref name="f"/> (<see cref="FunctionKernel"/>), or null.</summary>
+    public static FunctionKernel? KernelKind(Expression f, string variable)
     {
         var kernel = FindKernel(f, variable);
         return kernel switch
         {
-            FunctionExpression { FunctionName: KnownFunctions.Exp } => "exponential",
-            PowerExpression p when p.Exponent.GetVariables().Contains(variable) => "exponential",
-            FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } => "logarithmic",
-            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } => "trigonometric",
-            PowerExpression => "power",
+            FunctionExpression { FunctionName: KnownFunctions.Exp } => FunctionKernel.Exponential,
+            PowerExpression p when p.Exponent.GetVariables().Contains(variable) => FunctionKernel.Exponential,
+            FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } => FunctionKernel.Logarithmic,
+            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } => FunctionKernel.Trigonometric,
+            PowerExpression => FunctionKernel.Power,
+            FunctionExpression g when ArcName(g.FunctionName) is not null => FunctionKernel.ArcOrArea,
             _ => null,
         };
     }
@@ -162,6 +172,20 @@ internal static partial class FunctionInversion
             }
 
             int first = requirements.Count;
+            if (kernel is FunctionExpression arc && ArcName(arc.FunctionName) is { } name)
+            {
+                if (InArcRange(name, c, requirements) is not { } inside)
+                {
+                    return null;
+                }
+
+                if (!inside)
+                {
+                    Add($"{c} is not a value of {name}: no solution", null, "range");
+                    continue;
+                }
+            }
+
             var inner = Invert(kernel, c, variable, Add, requirements, ref periodic);
             var shared = requirements.GetRange(first, requirements.Count - first);
             foreach (var (g, value) in inner)
@@ -176,9 +200,9 @@ internal static partial class FunctionInversion
             }
         }
         var distinct = roots.Distinct().ToImmutableArray();
-        var kind = KernelKind(f, variable) ?? "function";
-        Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
-        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic)
+        var kind = KernelKind(f, variable);
+        Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind?.ToString().ToLowerInvariant() ?? "function"} equation", null, "inverse function");
+        return new Outcome(distinct, InverseMethod(kind), exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 
@@ -227,6 +251,11 @@ internal static partial class FunctionInversion
         var pi = Expression.Pi;
         switch (kernel)
         {
+            case FunctionExpression { Argument: var g } arc when ArcName(arc.FunctionName) is { } name:
+                var undone = UndoArc(name, c);
+                add($"Apply the inverse of {name}: {g} = {undone}", null, "inverse function");
+                result.Add((g, undone));
+                break;
             case FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var g }:
                 if (numeric is { } ce && ce.Numerator.Sign <= 0) { add($"e^u = {c} has no real solution", null, "range"); break; }
                 add($"Take the logarithm: {g} = ln({c})", null, "logarithm");
@@ -371,7 +400,7 @@ internal static partial class FunctionInversion
 
             bool isKernel = e switch
             {
-                FunctionExpression fe => Invertible.Contains(fe.FunctionName),
+                FunctionExpression fe => Invertible.Contains(fe.FunctionName) || ArcName(fe.FunctionName) is not null,
                 PowerExpression p => p.Exponent.GetVariables().Contains(variable)
                                      || p.Exponent is ConstantExpression { Value: var q } && !q.IsInteger,
                 _ => false,

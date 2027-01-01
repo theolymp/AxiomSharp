@@ -232,7 +232,7 @@ public sealed partial record IccProfile
         Encoding.Latin1.GetBytes(signature, target);
     }
 
-    private static void WriteFixed(Span<byte> target, Rational value)
+    internal static void WriteFixed(Span<byte> target, Rational value)
     {
         var scaled = value * 65536;
         if (!scaled.IsInteger || scaled < int.MinValue || scaled > int.MaxValue)
@@ -280,12 +280,15 @@ public sealed partial record IccProfile
         Encoding.Latin1.GetBytes(text, target);
     }
 
-    private static byte[] Encode(IccTagData data)
+    internal static byte[] Encode(IccTagData data)
     {
         switch (data)
         {
             case IccRawData raw:
                 return [.. raw.Bytes];
+
+            case IccLutData lut:
+                return [.. lut.Block];
 
             case IccXyzData xyz:
                 var x = Block("XYZ ", 8 + (12L * xyz.Values.Length));

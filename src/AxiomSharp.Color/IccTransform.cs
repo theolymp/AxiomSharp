@@ -8,22 +8,34 @@ namespace AxiomSharp.Colors;
 /// $XYZ' = k\,XYZ + (1-k)\,XYZ_w$ with $k = (1 - Y_{dst})/(1 - Y_{src})$, and has no effect with the absolute intent. The black
 /// point is neutral: the luminance of device black, at most that of $L^* = 50$. Perceptual and saturation behave like relative
 /// colorimetric, a matrix profile has no separate tables for them.
+/// <para>
+/// A table device converts by the table of the intent, <c>A2B0</c>/<c>B2A0</c> perceptual, <c>A2B1</c>/<c>B2A1</c>
+/// colorimetric, <c>A2B2</c>/<c>B2A2</c> saturation; a missing one is replaced by the perceptual table, and that by the matrix
+/// of the profile if it has one. The absolute intent takes the colorimetric table and scales by the media whites. Black point
+/// compensation is for matrix devices only.
+/// </para>
 /// </summary>
 /// <remarks>
 /// Scalar values: with rational numbers, everything that is rational stays exact; other powers are rounded to <c>digits</c>.
 /// Spans: computed in <c>double</c> with tables that are built once per transform, without allocation per pixel.
 /// </remarks>
-public sealed class IccTransform
+public sealed partial class IccTransform
 {
-    private readonly ColorMatrix.Entries<double> matrix;
+    private readonly ColorMatrix.Entries<double> matrix = null!; // unused with tables
+    private readonly ColorMatrix? product;
+    private readonly IccLutData? sourceTable;
+    private readonly IccLutData? destinationTable;
+    private readonly (Rational X, Rational Y, Rational Z) scale;
     private readonly double o1, o2, o3;
+    private readonly double scaleX, scaleY, scaleZ;
     private readonly (Rational X, Rational Y, Rational Z) offset;
     private double[][]? bytes;
     private double[][]? words;
     private double[][]? byteSteps;
     private double[][]? wordSteps;
 
-    internal IccTransform(IccDevice source, IccDevice destination, IccIntent intent, bool blackPointCompensation)
+    internal IccTransform(IccDevice source, IccDevice destination, IccIntent intent, bool blackPointCompensation,
+        IccInterpolation interpolation, IccInterpolation? sourceInterpolation)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -32,8 +44,20 @@ public sealed class IccTransform
             throw new ArgumentOutOfRangeException(nameof(intent));
         }
 
-        destination.RequireInverse();
         (Source, Destination, Intent) = (source, destination, intent);
+        (sourceTable, destinationTable) = (source.ToPcsTable(intent), destination.FromPcsTable(intent));
+        if (destinationTable is null)
+        {
+            destination.RequireInverse();
+        }
+
+        IccDevice.CheckInterpolation(interpolation, sourceTable, destinationTable);
+        IccDevice.CheckInterpolation(sourceInterpolation ?? IccInterpolation.Automatic, sourceTable);
+        (Interpolation, SourceInterpolation) = (interpolation, sourceInterpolation ?? interpolation);
+        if (Tabled && blackPointCompensation && intent != IccIntent.AbsoluteColorimetric)
+        {
+            throw new NotSupportedException("Black point compensation is not supported for table profiles.");
+        }
 
         // XYZ' = diag(s) XYZ + t in the connection space
         var w = IccProfile.ConnectionWhite;
@@ -57,13 +81,17 @@ public sealed class IccTransform
             t = ((1 - k) * w.X, (1 - k) * w.Y, (1 - k) * w.Z);
         }
 
-        // the destination rows of a gray device only take Y
-        var inverse = destination.Channels == 1
-            ? ColorMatrix.FromRows(0, 1, 0, 0, 1, 0, 0, 1, 0)
-            : destination.Matrix.Inverse();
-        Matrix = inverse * ColorMatrix.FromRows(s.X, 0, 0, 0, s.Y, 0, 0, 0, s.Z) * source.Matrix;
+        scale = s;
+        (scaleX, scaleY, scaleZ) = (s.X.ToDouble(), s.Y.ToDouble(), s.Z.ToDouble());
+        if (Tabled)
+        {
+            return;
+        }
+
+        var inverse = destination.FromXyzMatrix;
+        product = inverse * ColorMatrix.FromRows(s.X, 0, 0, 0, s.Y, 0, 0, 0, s.Z) * source.Matrix;
         offset = inverse.Apply(t.X, t.Y, t.Z);
-        matrix = Matrix.As<double>();
+        matrix = product.As<double>();
         (o1, o2, o3) = (offset.X.ToDouble(), offset.Y.ToDouble(), offset.Z.ToDouble());
     }
 
@@ -76,11 +104,28 @@ public sealed class IccTransform
     /// <summary>The rendering intent.</summary>
     public IccIntent Intent { get; }
 
+    /// <summary>
+    /// The interpolation of the tables behind the connection space, the gamut table included, and of the source table
+    /// unless <see cref="SourceInterpolation"/> was given. It concerns tables with three or four inputs: a matrix or a table
+    /// with one input has nothing to choose, so <see cref="IccInterpolation.Multilinear"/> has no effect there, and
+    /// <see cref="IccInterpolation.Tetrahedral"/> is refused if neither side has a table to apply it to.
+    /// </summary>
+    public IccInterpolation Interpolation { get; }
+
+    /// <summary>
+    /// The interpolation of the source table, the same as <see cref="Interpolation"/> unless given separately. LittleCMS
+    /// interpolates the source table tetrahedrally and a table behind a Lab connection space multilinearly.
+    /// </summary>
+    public IccInterpolation SourceInterpolation { get; }
+
     /// <summary>The exact matrix $M$ from linear source values to linear destination values.</summary>
-    public ColorMatrix Matrix { get; }
+    /// <exception cref="NotSupportedException">A device converts by tables.</exception>
+    public ColorMatrix Matrix => product ?? throw new NotSupportedException("A conversion by tables has no matrix.");
 
     /// <summary>The exact offset $o$, zero without black point compensation.</summary>
-    public (Rational X, Rational Y, Rational Z) Offset => offset;
+    /// <exception cref="NotSupportedException">A device converts by tables.</exception>
+    public (Rational X, Rational Y, Rational Z) Offset
+        => Tabled ? throw new NotSupportedException("A conversion by tables has no offset.") : offset;
 
     /// <summary>
     /// The linear destination values before clipping; a gray source takes <paramref name="r"/> only, a gray destination gives
@@ -89,6 +134,11 @@ public sealed class IccTransform
     public (T R, T G, T B) ToLinear<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits)
         where T : struct, INumber<T>
     {
+        if (Tabled)
+        {
+            throw new NotSupportedException("A conversion by tables has no linear values.");
+        }
+
         ColorMath<T>.Require(r, g, b);
         ColorDigits.Check(digits);
         if (ColorMath<T>.IsIeee)
@@ -107,11 +157,19 @@ public sealed class IccTransform
     public (T R, T G, T B) Convert<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits)
         where T : struct, INumber<T>
     {
+        RequireRgb(Source, "Use ToRgb, ToSrgb or ToCmyk with a Cmyk<T>.");
+        RequireRgb(Destination, "Use ToCmyk for a CMYK destination.");
         ColorMath<T>.Require(r, g, b);
         ColorDigits.Check(digits);
         var gray = Destination.Channels == 1;
         (T, T, T) result;
-        if (ColorMath<T>.IsIeee)
+        if (Tabled)
+        {
+            Span<T> output = new T[3];
+            Run<T>(Source.Channels == 1 ? [r] : [r, g, b], output[..Destination.Channels], digits);
+            result = gray ? (output[0], output[0], output[0]) : (output[0], output[1], output[2]);
+        }
+        else if (ColorMath<T>.IsIeee)
         {
             var (x, y, z) = Linear(double.CreateChecked(r), double.CreateChecked(g), double.CreateChecked(b));
             var first = T.CreateChecked(Destination.Encoded(0, x));
@@ -142,6 +200,12 @@ public sealed class IccTransform
     public bool IsInGamut<T>(T r, T g, T b, int digits = RationalMath.DefaultDigits)
         where T : struct, INumber<T>
     {
+        RequireRgb(Source, "Use IsInGamut with a Cmyk<T>.");
+        if (Tabled || Destination.Channels == 4)
+        {
+            return InGamut<T>(Source.Channels == 1 ? [r] : [r, g, b], digits);
+        }
+
         var (x, y, z) = ToLinear(r, g, b, digits);
         var tolerance = ColorMath<T>.IsIeee
             ? (Rational)new decimal(1, 0, 0, false, typeof(T) == typeof(double) ? (byte)9 : (byte)4)
@@ -162,6 +226,28 @@ public sealed class IccTransform
     public void Convert(ReadOnlySpan<byte> source, Span<byte> destination)
     {
         var count = Count(source.Length, destination.Length);
+        if (Tabled)
+        {
+            Span<double> a = stackalloc double[4];
+            Span<double> b = stackalloc double[4];
+            var (n, m) = (Source.Channels, Destination.Channels);
+            for (var i = 0; i < count; i++)
+            {
+                for (var c = 0; c < n; c++)
+                {
+                    a[c] = source[(n * i) + c] / 255.0;
+                }
+
+                RunDouble(a[..n], b[..m]);
+                for (var c = 0; c < m; c++)
+                {
+                    destination[(m * i) + c] = (byte)((Math.Clamp(b[c], 0, 1) * 255) + 0.5);
+                }
+            }
+
+            return;
+        }
+
         var from = bytes ??= Table(255);
         var steps = byteSteps ??= Halves(255);
         var (s, d) = (Source.Channels, Destination.Channels);
@@ -183,6 +269,28 @@ public sealed class IccTransform
     public void Convert(ReadOnlySpan<ushort> source, Span<ushort> destination)
     {
         var count = Count(source.Length, destination.Length);
+        if (Tabled)
+        {
+            Span<double> a = stackalloc double[4];
+            Span<double> b = stackalloc double[4];
+            var (n, m) = (Source.Channels, Destination.Channels);
+            for (var i = 0; i < count; i++)
+            {
+                for (var c = 0; c < n; c++)
+                {
+                    a[c] = source[(n * i) + c] / 65535.0;
+                }
+
+                RunDouble(a[..n], b[..m]);
+                for (var c = 0; c < m; c++)
+                {
+                    destination[(m * i) + c] = (ushort)((Math.Clamp(b[c], 0, 1) * 65535) + 0.5);
+                }
+            }
+
+            return;
+        }
+
         var from = words ??= Table(65535);
         var steps = wordSteps ??= Halves(65535);
         var (s, d) = (Source.Channels, Destination.Channels);
@@ -205,6 +313,31 @@ public sealed class IccTransform
     {
         var count = Count(source.Length, destination.Length);
         var (s, d) = (Source.Channels, Destination.Channels);
+        if (Tabled)
+        {
+            Span<double> a = stackalloc double[4];
+            Span<double> b = stackalloc double[4];
+            for (var i = 0; i < count; i++)
+            {
+                for (var c = 0; c < s; c++)
+                {
+                    a[c] = source[(s * i) + c];
+                    if (double.IsNaN(a[c]))
+                    {
+                        throw new ArgumentException("A colour value is not a number.");
+                    }
+                }
+
+                RunDouble(a[..s], b[..d]);
+                for (var c = 0; c < d; c++)
+                {
+                    destination[(d * i) + c] = (float)b[c];
+                }
+            }
+
+            return;
+        }
+
         for (var i = 0; i < count; i++)
         {
             var (x, y, z) = s == 1 ? Linear(source[i], 0, 0) : Linear(source[3 * i], source[(3 * i) + 1], source[(3 * i) + 2]);
@@ -222,6 +355,31 @@ public sealed class IccTransform
     {
         var count = Count(source.Length, destination.Length);
         var (s, d) = (Source.Channels, Destination.Channels);
+        if (Tabled)
+        {
+            Span<double> a = stackalloc double[4];
+            Span<double> b = stackalloc double[4];
+            for (var i = 0; i < count; i++)
+            {
+                for (var c = 0; c < s; c++)
+                {
+                    a[c] = source[(s * i) + c];
+                    if (double.IsNaN(a[c]))
+                    {
+                        throw new ArgumentException("A colour value is not a number.");
+                    }
+                }
+
+                RunDouble(a[..s], b[..d]);
+                for (var c = 0; c < d; c++)
+                {
+                    destination[(d * i) + c] = b[c];
+                }
+            }
+
+            return;
+        }
+
         for (var i = 0; i < count; i++)
         {
             var (x, y, z) = s == 1 ? Linear(source[i], 0, 0) : Linear(source[3 * i], source[(3 * i) + 1], source[(3 * i) + 2]);

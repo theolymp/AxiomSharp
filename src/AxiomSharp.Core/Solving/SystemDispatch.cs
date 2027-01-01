@@ -14,19 +14,22 @@ namespace AxiomSharp.Core.Solving;
 /// </summary>
 internal static class SystemDispatch
 {
-    internal sealed record Outcome(ImmutableArray<SolutionPoint> Points, SolutionStatus Status, string Method);
+    internal sealed record Outcome(ImmutableArray<SolutionPoint> Points, SolutionStatus Status, SolutionMethod Method)
+    {
+        public string? Description { get; init; }
+    }
 
     public static Outcome Solve(IReadOnlyList<Expression> equations, IReadOnlyList<VariableExpression> unknowns, IReadOnlyList<Condition> conditions)
     {
         // each attempt records into its own derivation: only the steps of the successful one are shown
         if (Attempt(() => IntegerSearch.Finite(null, equations, unknowns, conditions)) is { } finite)
         {
-            return new Outcome([.. finite.Solutions], finite.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, FiniteOptimizer.Method);
+            return new Outcome([.. finite.Solutions], finite.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, SolutionMethod.ConstraintPropagation);
         }
 
         if (Attempt(() => DiophantineSystem.Solve(equations, unknowns, conditions)) is { } integers)
         {
-            return new Outcome(integers, SolutionStatus.Complete, "Linear Diophantine equations");
+            return new Outcome(integers, SolutionStatus.Complete, SolutionMethod.LinearDiophantineEquations);
         }
 
         if (Attempt(() => IntegerSearch.Solve(equations, unknowns, conditions)) is { } found)
@@ -36,28 +39,28 @@ internal static class SystemDispatch
 
         if (Attempt(() => Substitute(equations, unknowns, equivalentOnly: true)) is { } safe)
         {
-            return new Outcome(safe, SolutionStatus.Complete, "Substitution");
+            return new Outcome(safe, SolutionStatus.Complete, SolutionMethod.Substitution);
         }
 
         foreach (var solver in SystemSolvers.All)
         {
             if (Attempt(() => solver.TrySolve(equations, unknowns)) is { } r && (r.IsComplete || r.Points.Length > 0))
             {
-                return new Outcome(r.Points, r.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, solver.Name);
+                return new Outcome(r.Points, r.IsComplete ? SolutionStatus.Complete : SolutionStatus.Partial, solver.Method) { Description = solver.Name };
             }
         }
 
         if (Attempt(() => Substitute(equations, unknowns, equivalentOnly: false)) is { IsEmpty: false } partial)
         {
-            return new Outcome(partial, SolutionStatus.Partial, "Substitution");
+            return new Outcome(partial, SolutionStatus.Partial, SolutionMethod.Substitution);
         }
 
         if (Numerically(equations, unknowns) is { IsEmpty: false } numeric)
         {
-            return new Outcome(numeric, SolutionStatus.Partial, "Newton's method");
+            return new Outcome(numeric, SolutionStatus.Partial, SolutionMethod.NewtonIteration);
         }
 
-        return new Outcome([], SolutionStatus.Unknown, "No method found a solution");
+        return new Outcome([], SolutionStatus.Unknown, SolutionMethod.None);
     }
 
     internal static T? Attempt<T>(Func<T?> method)
@@ -157,7 +160,7 @@ internal static class SystemDispatch
             if (unknowns.Where(x => Contains(f, x)).Take(2).ToList() is [var x] && IsDecided(f, x.Name) && f.GetVariables().Count == 1)
             {
                 var r = new EquationSolver().Solve(f, x.Name);
-                if (r.Method == "Identity")
+                if (r.Method == SolutionMethod.Identity)
                 {
                     return null;
                 }
@@ -363,6 +366,7 @@ internal static class SystemDispatch
         {
             foreach (var start in Starts(unknowns))
             {
+                WorkBudget.Current?.Charge(SearchStage.Search, 100L * n);
                 if (Search(coarse, start) is not { } x || seen.Any(s => Near(s, x)))
                 {
                     continue;

@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.SignalProcessing;
 
@@ -251,6 +252,15 @@ public sealed class DynamicsCurve
     }
 
     /// <summary>
+    /// <see cref="Apply(Sequence, Rational, Rational, Rational, int)"/> with a sample rate and times that carry units
+    /// (<c>curve.Apply(x, 48.Kilohertz(), 5.Milliseconds(), 100.Milliseconds())</c>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The sample rate or a time is out of range, or digits are outside 1 to 500.</exception>
+    /// <exception cref="InvalidOperationException">A value is not given (<c>default</c>).</exception>
+    public Sequence Apply(Sequence x, SamplingRate sampleRate, DurationValue attack, DurationValue release, int digits = RationalMath.DefaultDigits) =>
+        Apply(x, sampleRate.Hertz, attack.Seconds, release.Seconds, digits);
+
+    /// <summary>
     /// Processes measured samples (full scale 1) in floating point: a peak envelope with the given attack and release times in
     /// seconds, its level in dB (re full scale), and the gain of this curve applied to each sample.
     /// </summary>
@@ -288,6 +298,14 @@ public sealed class DynamicsCurve
 
         return y;
     }
+
+    /// <summary>
+    /// <see cref="Apply(ReadOnlySpan{double}, double, double, double)"/> for measured samples with a sample rate and times that carry units.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The sample rate or a time is out of range.</exception>
+    /// <exception cref="InvalidOperationException">A value is not given (<c>default</c>).</exception>
+    public double[] Apply(ReadOnlySpan<double> x, SamplingRate sampleRate, DurationValue attack, DurationValue release) =>
+        Apply(x, sampleRate.Hertz.ToDouble(), attack.Seconds.ToDouble(), release.Seconds.ToDouble());
 
     /// <summary>Gain plus makeup gain in dB for a level in dB, in floating point, for sample processing.</summary>
     internal Func<double, double> GainFunction()

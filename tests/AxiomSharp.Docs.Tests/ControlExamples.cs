@@ -1,3 +1,4 @@
+using AxiomSharp.Units.Quantities;
 using AxiomSharp.Calculus;
 using AxiomSharp.Control;
 using AxiomSharp.Core.Algebra;
@@ -714,5 +715,22 @@ public class ControlExamples
         #endregion
 
         Assert.Equal((0d, 0.5, 0.75), (y0, y1, y2));
+    }
+
+    [Fact]
+    public void TimesAndFrequenciesWithUnits()
+    {
+        #region Units
+        var plant = TransferFunction.Of([1], [1, 1]);
+        var discrete = plant.ZeroOrderHold(100.Milliseconds(), 20);
+        var delayed = plant.WithDelay(50.Milliseconds());
+        double atFiveHertz = plant.MagnitudeAt(5.Hertz());           // omega = 2 pi 5
+        double atTenRadians = plant.MagnitudeAt(10.RadiansPerSecond());
+
+        Assert.Equal(new Rational(1, 10), discrete.SampleTime);
+        Assert.Equal(new Rational(1, 20), delayed.Delay);
+        Assert.Equal(1 / Math.Sqrt(1 + Math.Pow(10 * Math.PI, 2)), atFiveHertz, 1e-12);
+        Assert.Equal(1 / Math.Sqrt(101), atTenRadians, 1e-12);
+        #endregion
     }
 }

@@ -7,13 +7,13 @@ namespace AxiomSharp.Statistics;
 /// <param name="States">The states (indices, ascending) that reach each other.</param>
 /// <param name="IsRecurrent">Whether the class is closed: its states are recurrent, otherwise transient.</param>
 /// <param name="Period">The period of the states; <c>null</c> for a state that can never return (no cycle).</param>
-public sealed record MarkovClass(IReadOnlyList<int> States, bool IsRecurrent, int? Period);
+public sealed partial record MarkovClass(IReadOnlyList<int> States, bool IsRecurrent, int? Period);
 
 /// <summary>Where a chain started in a transient state ends up.</summary>
 /// <param name="TransientStates">The transient states (rows of <see cref="Probabilities"/>).</param>
 /// <param name="RecurrentClasses">The closed classes (columns of <see cref="Probabilities"/>).</param>
 /// <param name="Probabilities">Probability of being absorbed by class $j$ from the $i$-th transient state.</param>
-public sealed record AbsorptionResult(IReadOnlyList<int> TransientStates, IReadOnlyList<IReadOnlyList<int>> RecurrentClasses, Rational[,] Probabilities);
+public sealed partial record AbsorptionResult(IReadOnlyList<int> TransientStates, IReadOnlyList<IReadOnlyList<int>> RecurrentClasses, Rational[,] Probabilities);
 
 // the directed graph of a chain and the exact linear systems on it
 internal static class ChainGraph

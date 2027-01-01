@@ -14,7 +14,7 @@ namespace AxiomSharp.Optimization;
 /// $r_N=c_N-N^{\top}y\ge0$. The simplex methods compute exactly (no tolerances, no round-off) and use Dantzig's rule with Bland's rule as safeguard against cycling.
 /// Two-phase: Phase I minimises the sum of artificial variables to find a feasible basis (or proves infeasibility). Every pivot is reported through <see cref="Steps"/>.
 /// </remarks>
-public static class LinearProgramming
+public static partial class LinearProgramming
 {
     /// <summary>
     /// Result of linear programming
@@ -23,13 +23,13 @@ public static class LinearProgramming
     /// <c>Optimal</c> is true if the optimality test (all reduced costs $\ge0$) was met; <c>Status</c> is "Optimal", "Infeasible", "Unbounded" or "Max iterations reached".
     /// For infeasible or unbounded problems <c>Solution</c> is the zero vector. <c>DualVariables</c> are the multipliers $y$ of the equality constraints (shadow prices).
     /// </remarks>
-    public record LPResult(
+    public partial record LPResult(
         Vector Solution,
         Rational ObjectiveValue,
         Vector DualVariables,
         int Iterations,
         bool Optimal,
-        string Status)
+        ProgramStatus Status)
     {
         /// <summary>The solution as exact numbers.</summary>
         public Rational[] Point => ToArray(Solution, null);
@@ -37,7 +37,7 @@ public static class LinearProgramming
 
     private enum Outcome { Optimal, Unbounded, MaxIterations }
 
-    private static LPResult Failure(int n, int m, int it, string status) =>
+    private static LPResult Failure(int n, int m, int it, ProgramStatus status) =>
         new(Vector.Zero(n), Rational.Zero, Vector.Zero(m), it, false, status);
 
     private static string Var(int j, int n) => j < n ? $"x_{{{j + 1}}}" : $"a_{{{j - n + 1}}}";
@@ -231,13 +231,13 @@ public static class LinearProgramming
         var o1 = RunPrimal(t, cost1, n + m, n, maxIterations, ref iteration, "Phase I");
         if (o1 == Outcome.MaxIterations)
         {
-            return Failure(n, m, iteration, "Max iterations reached");
+            return Failure(n, m, iteration, ProgramStatus.IterationLimit);
         }
 
         if (t.Objective(cost1) > Rational.Zero)
         {
             Steps.Add("The minimum of the artificial variables is positive: the constraints have no common point");
-            return Failure(n, m, iteration, "Infeasible");
+            return Failure(n, m, iteration, ProgramStatus.Infeasible);
         }
         for (int i = 0; i < m; i++)
         {
@@ -266,7 +266,7 @@ public static class LinearProgramming
         if (o2 == Outcome.Unbounded)
         {
             Steps.Add("No row limits the entering variable: the objective is unbounded");
-            return Failure(n, m, iteration, "Unbounded");
+            return Failure(n, m, iteration, ProgramStatus.Unbounded);
         }
 
         var x = Zeros(n);
@@ -286,7 +286,7 @@ public static class LinearProgramming
 
         var obj = Dot(c, x);
         Value("Optimal value", @"c^{\top}x", obj);
-        return new LPResult(ToVector(x), obj, ToVector(y), iteration, o2 == Outcome.Optimal, o2 == Outcome.Optimal ? "Optimal" : "Max iterations reached");
+        return new LPResult(ToVector(x), obj, ToVector(y), iteration, o2 == Outcome.Optimal, o2 == Outcome.Optimal ? ProgramStatus.Optimal : ProgramStatus.IterationLimit);
     }
 
     /// <summary>
@@ -336,7 +336,7 @@ public static class LinearProgramming
             duals = Negate(duals);
         }
 
-        return new LPResult(ToVector(xs), Dot(cc, xs), ToVector(duals), r.Iterations, true, "Optimal");
+        return new LPResult(ToVector(xs), Dot(cc, xs), ToVector(duals), r.Iterations, true, ProgramStatus.Optimal);
     }
 
     // ------------------------------------------------------------------ dual simplex
@@ -426,7 +426,7 @@ public static class LinearProgramming
 
             if (iteration >= maxIterations)
             {
-                return Failure(n, m, iteration, "Max iterations reached");
+                return Failure(n, m, iteration, ProgramStatus.IterationLimit);
             }
 
             int enter = -1;
@@ -441,7 +441,7 @@ public static class LinearProgramming
                 var ratio = t.Reduced(cc, j) / -t.T[leave, j];
                 if (enter < 0 || ratio < best) { enter = j; best = ratio; }
             }
-            if (enter < 0) { Steps.Add("The leaving row has no negative entry: the constraints are infeasible"); return Failure(n, m, iteration, "Infeasible"); }
+            if (enter < 0) { Steps.Add("The leaving row has no negative entry: the constraints are infeasible"); return Failure(n, m, iteration, ProgramStatus.Infeasible); }
             var leavingVar = t.Basis[leave];
             t.Pivot(leave, enter);
             iteration++;
@@ -464,7 +464,7 @@ public static class LinearProgramming
         var y = Duals(AA, cc, t.Basis);
         var obj = Dot(cc, x);
         Value("Optimal value", @"c^{\top}x", obj);
-        return new LPResult(ToVector(x), obj, ToVector(y), iteration, true, "Optimal");
+        return new LPResult(ToVector(x), obj, ToVector(y), iteration, true, ProgramStatus.Optimal);
 
         LPResult Fallback(string why)
         {
@@ -609,7 +609,7 @@ public static class LinearProgramming
         var p1 = Phase(cost1, n + m, "Phase I");
         if (p1 == Outcome.MaxIterations)
         {
-            return Failure(n, m, iteration, "Max iterations reached");
+            return Failure(n, m, iteration, ProgramStatus.IterationLimit);
         }
 
         var xb1 = Solve(BasisMatrix(), rhs)!;
@@ -624,7 +624,7 @@ public static class LinearProgramming
 
         if (infeas > Rational.Zero)
         {
-            return Failure(n, m, iteration, "Infeasible");
+            return Failure(n, m, iteration, ProgramStatus.Infeasible);
         }
 
         for (int i = 0; i < m; i++)
@@ -659,7 +659,7 @@ public static class LinearProgramming
         var p2 = Phase(cost2, n, "Phase II");
         if (p2 == Outcome.Unbounded)
         {
-            return Failure(n, m, iteration, "Unbounded");
+            return Failure(n, m, iteration, ProgramStatus.Unbounded);
         }
 
         var xB2 = Solve(BasisMatrix(), rhs)!;
@@ -678,7 +678,7 @@ public static class LinearProgramming
             y2[i] *= sign[i];
         }
 
-        return new LPResult(ToVector(x), Dot(cc, x), ToVector(y2), iteration, p2 == Outcome.Optimal, p2 == Outcome.Optimal ? "Optimal" : "Max iterations reached");
+        return new LPResult(ToVector(x), Dot(cc, x), ToVector(y2), iteration, p2 == Outcome.Optimal, p2 == Outcome.Optimal ? ProgramStatus.Optimal : ProgramStatus.IterationLimit);
     }
 
     // ------------------------------------------------------------------ interior point
@@ -744,7 +744,7 @@ public static class LinearProgramming
 
             if (done)
             {
-                return new LPResult(ToVector(x), Dot(cc, x), ToVector(y), it, true, "Optimal");
+                return new LPResult(ToVector(x), Dot(cc, x), ToVector(y), it, true, ProgramStatus.Optimal);
             }
 
             if (it == maxIterations)
@@ -824,11 +824,11 @@ public static class LinearProgramming
         using (Steps.Section("No convergence: exact decision by the simplex method"))
         {
             var exact = SimplexMethod(c, A, b, Math.Max(1000, 50 * (m + n)));
-            if (exact.Status is "Infeasible" or "Unbounded" or "Optimal")
+            if (exact.Status is ProgramStatus.Infeasible or ProgramStatus.Unbounded or ProgramStatus.Optimal)
             {
                 return exact;
             }
         }
-        return new LPResult(ToVector(x), Dot(cc, x), ToVector(y), maxIterations, false, "Max iterations reached");
+        return new LPResult(ToVector(x), Dot(cc, x), ToVector(y), maxIterations, false, ProgramStatus.IterationLimit);
     }
 }

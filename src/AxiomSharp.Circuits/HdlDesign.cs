@@ -40,7 +40,11 @@ public sealed partial class GateNetwork
     /// In the simulation form: a delay has letters or is no multiple of the precision, inputs of a gate have different delays,
     /// transport delay has different rise and fall delays, or a register has a clock arrival time.
     /// </exception>
-    public ExportedCode ToVerilog(HdlOptions? options = null) => new HdlDesign(this, options ?? new(), HdlLanguage.Verilog).Write();
+    public ExportedCode ToVerilog(HdlOptions? options = null)
+    {
+        var (network, scaled, _) = InHdlUnit(options ?? new(), []);
+        return new HdlDesign(network, scaled, HdlLanguage.Verilog).Write();
+    }
 
     /// <summary>
     /// The network, with the registers of the options, as a VHDL entity and architecture. Without <see cref="HdlOptions.Delays"/>
@@ -52,7 +56,69 @@ public sealed partial class GateNetwork
     /// In the simulation form: a delay has letters or is no multiple of the precision, inputs of a gate have different delays, or a
     /// register has a clock arrival time.
     /// </exception>
-    public ExportedCode ToVhdl(HdlOptions? options = null) => new HdlDesign(this, options ?? new(), HdlLanguage.Vhdl).Write();
+    public ExportedCode ToVhdl(HdlOptions? options = null)
+    {
+        var (network, scaled, _) = InHdlUnit(options ?? new(), []);
+        return new HdlDesign(network, scaled, HdlLanguage.Vhdl).Write();
+    }
+
+    // With durations every time of the export is in seconds and is converted to HdlOptions.Unit; without them the plain
+    // numbers count in that unit, as before. A mixture has no single reading and is refused.
+    private (GateNetwork Network, HdlOptions Options, (string Net, Waveform Wave)[] Stimuli) InHdlUnit(HdlOptions options,
+        (string Net, Waveform Wave)[] stimuli)
+    {
+        var registers = options.Registers.IsDefault ? [] : options.Registers;
+        foreach (var net in registers.SelectMany(r => r?.Nets ?? []))
+        {
+            _ = NameOf(net);
+        }
+
+        var source = Gates.SelectMany(g => g.InputDelays.Values.Append(g.Delay)).Aggregate(TimeSource.None, (s, d) => s | d.Source);
+        source = registers.Aggregate(source, (s, r) => s | r.Source);
+        source = stimuli.Aggregate(source, (s, x) => s | (x.Wave?.Source ?? default));
+        foreach (var time in new[] { options.Until, options.ClockPeriod })
+        {
+            if (time is not null)
+            {
+                source |= options.TimeSources.Contains(time) ? TimeSource.Quantity : TimeValue.SourceOfPlain(time);
+            }
+        }
+
+        if (!source.HasFlag(TimeSource.Quantity))
+        {
+            return (this, options, stimuli);
+        }
+
+        // synthesis without a test bench writes no time, so nothing can be misread there
+        if (source.HasFlag(TimeSource.Plain) && (options.Delays || stimuli.Length > 0))
+        {
+            throw new ArgumentException(
+                "The export mixes durations with plain times: a plain number counts in HdlOptions.Unit there. Give all times as durations.",
+                nameof(options));
+        }
+
+        var factor = new Rational(System.Numerics.BigInteger.Pow(10, -(int)options.Unit), System.Numerics.BigInteger.One);
+        Expression Scale(Expression e) => (e * Expression.Constant(factor)).Simplify();
+        var network = new GateNetwork([.. Gates.Select(g => g with
+        {
+            Delay = g.Delay.Scale(factor),
+            InputDelays = g.InputDelays.ToImmutableDictionary(p => p.Key, p => p.Value.Scale(factor)),
+        })]);
+        var converted = options with
+        {
+            Registers = [.. registers.Select(r => new Register(r.Name, r.Data, r.Output)
+            {
+                Setup = Scale(r.Setup),
+                Hold = Scale(r.Hold),
+                ClockToOutput = r.ClockToOutput.Scale(factor),
+                ClockArrival = Scale(r.ClockArrival),
+            })],
+            Until = options.Until is null ? null : Scale(options.Until),
+            ClockPeriod = options.ClockPeriod is null ? null : Scale(options.ClockPeriod),
+            TimeSources = [],
+        };
+        return (network, converted, [.. stimuli.Select(x => (x.Net, x.Wave.Scale(factor)))]);
+    }
 
     internal GateNetwork WithoutDelays() => new([.. Gates.Select(g => new Gate(g.Output, g.Function, 0))]);
 

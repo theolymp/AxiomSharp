@@ -23,11 +23,11 @@ public static partial class QuadraticProgramming
     /// <param name="Multipliers">The multipliers $\lambda\ge0$ of $Ax\le b$: the minimal value changes by $-\lambda_i$ per unit of $b_i$ where it is differentiable.</param>
     /// <param name="EqualityMultipliers">The multipliers $\mu$ of $Ex=d$.</param>
     /// <param name="Iterations">The number of pivots.</param>
-    public sealed record QPResult(
-        string Status, Vector Solution, Rational ObjectiveValue, IReadOnlyList<Rational> Multipliers, IReadOnlyList<Rational> EqualityMultipliers, int Iterations)
+    public sealed partial record QPResult(
+        ProgramStatus Status, Vector Solution, Rational ObjectiveValue, IReadOnlyList<Rational> Multipliers, IReadOnlyList<Rational> EqualityMultipliers, int Iterations)
     {
         /// <summary>Whether a minimum exists.</summary>
-        public bool Optimal => Status == "Optimal";
+        public bool Optimal => Status == ProgramStatus.Optimal;
 
         /// <summary>The solution as exact numbers.</summary>
         public Rational[] Point => ToArray(Solution, null);
@@ -70,8 +70,16 @@ public static partial class QuadraticProgramming
         ArgumentNullException.ThrowIfNull(constraints);
         ArgumentNullException.ThrowIfNull(variables);
         int n = variables.Length;
-        var ring = new MultivariatePolynomialRing([.. variables.Select(v => v is VariableExpression x
-            ? x.Name : throw new ArgumentException("The unknowns must be plain variables.", nameof(variables)))]);
+        VariableExpression[] unknowns = [.. variables.Select(v => v as VariableExpression
+            ?? throw new ArgumentException("The unknowns must be plain variables.", nameof(variables)))];
+        if (unknowns.Select(v => v.Name).Distinct().Count() < n && unknowns.Distinct().Count() == n)
+        {
+            // unknowns with the same name get stand-ins; the program consists of numbers and needs no mapping back
+            return SymbolIsolation.Distinct([objective, .. constraints.Select(g => g.Function)], [.. unknowns],
+                (x, v) => Read(x[0], [.. constraints.Select((g, i) => g with { Function = x[i + 1] })], v));
+        }
+
+        var ring = new MultivariatePolynomialRing(VariableList.Of(unknowns));
         var (q, c, constant) = Form(objective, 2, "The objective is not a polynomial of degree at most 2.");
         var split = constraints.ToLookup(g => g.Type, g => Form(g.Function, 1, "The constraints must be linear."));
         var (a, b) = System([.. split[ConstrainedOptimization.ConstraintType.Inequality]]);
@@ -165,14 +173,14 @@ public static partial class QuadraticProgramming
         {
             // the conditions have no solution: without an objective they only ask for a point that satisfies the constraints
             var (point, more) = Solve(Zeros(n, n), Zeros(n), a, b, e, d);
-            return new QPResult(point is null ? "Infeasible" : "Unbounded", Vector.Zero(n), Rational.Zero, Zeros(b.Length), Zeros(d.Length), pivots + more);
+            return new QPResult(point is null ? ProgramStatus.Infeasible : ProgramStatus.Unbounded, Vector.Zero(n), Rational.Zero, Zeros(b.Length), Zeros(d.Length), pivots + more);
         }
 
         var x = z[..n];
         var value = program.Value(x);
         Values("Minimum point", "x", x);
         Value("Minimal value", "f(x)", value);
-        return new QPResult("Optimal", ToVector(x), value, z[n..(n + b.Length)], z[(n + b.Length)..], pivots);
+        return new QPResult(ProgramStatus.Optimal, ToVector(x), value, z[n..(n + b.Length)], z[(n + b.Length)..], pivots);
     }
 
     // x, lambda and mu from the complementarity problem w = Mz + r, w, z >= 0, w'z = 0 with x = x' - x'' and mu = mu' - mu''

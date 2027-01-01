@@ -13,11 +13,23 @@
     <InternalsVisibleTo Include="AxiomSharp.Optimization" />
     <InternalsVisibleTo Include="AxiomSharp.Units" />
     <InternalsVisibleTo Include="AxiomSharp.Calculus" />
+    <InternalsVisibleTo Include="AxiomSharp.Astronomy" />
+    <InternalsVisibleTo Include="AxiomSharp.Circuits" />
+    <InternalsVisibleTo Include="AxiomSharp.Control" />
     <InternalsVisibleTo Include="AxiomSharp.LinearAlgebra" />
     <InternalsVisibleTo Include="AxiomSharp.Combinatorics" />
     <InternalsVisibleTo Include="AxiomSharp.NumericalAnalysis" />
     <InternalsVisibleTo Include="AxiomSharp.Statistics" />
     <InternalsVisibleTo Include="AxiomSharp.Topology" />
+    <InternalsVisibleTo Include="AxiomSharp.SignalProcessing" />
+    <InternalsVisibleTo Include="AxiomSharp.Dynamics" />
+    <InternalsVisibleTo Include="AxiomSharp.FunctionalAnalysis" />
+    <InternalsVisibleTo Include="AxiomSharp.Sets" />
+    <InternalsVisibleTo Include="AxiomSharp.Physics" />
+    <InternalsVisibleTo Include="AxiomSharp.Antennas" />
+    <InternalsVisibleTo Include="AxiomSharp.Optics" />
+    <InternalsVisibleTo Include="AxiomSharp.Geometry" />
+    <InternalsVisibleTo Include="AxiomSharp.Earth" />
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 

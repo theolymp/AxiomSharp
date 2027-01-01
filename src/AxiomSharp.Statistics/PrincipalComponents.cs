@@ -9,7 +9,7 @@ namespace AxiomSharp.Statistics;
 /// <param name="Multiplicity">The number of directions with this variance.</param>
 /// <param name="Directions">A basis of the eigenspace, not normalised (rounded for an approximate eigenvalue).</param>
 /// <param name="ExplainedRatio">The share of the total variance of all <paramref name="Multiplicity"/> directions, rounded to the requested digits.</param>
-public sealed record PrincipalComponent(Expression Variance, Rational VarianceValue, bool IsExact, int Multiplicity,
+public sealed partial record PrincipalComponent(Expression Variance, Rational VarianceValue, bool IsExact, int Multiplicity,
     ImmutableArray<Vector> Directions, Rational ExplainedRatio);
 
 /// <summary>Result of a principal component analysis.</summary>
@@ -17,7 +17,7 @@ public sealed record PrincipalComponent(Expression Variance, Rational VarianceVa
 /// <param name="Covariance">The sample covariance matrix (divisor $n - 1$), exact.</param>
 /// <param name="TotalVariance">Its trace, the sum of all variances, exact.</param>
 /// <param name="Components">The components, largest variance first.</param>
-public sealed record PrincipalComponentResult(ImmutableArray<Rational> Means, Matrix Covariance, Rational TotalVariance,
+public sealed partial record PrincipalComponentResult(ImmutableArray<Rational> Means, Matrix Covariance, Rational TotalVariance,
     ImmutableArray<PrincipalComponent> Components);
 
 /// <summary>Principal component analysis of exact data: the eigen decomposition of the sample covariance matrix.</summary>
@@ -96,7 +96,7 @@ public static class PrincipalComponents
                 bool exact = e.IsExact || e.IsClosedForm;
                 var share = e.Value is ConstantExpression constant && exact ? constant.Value : e.Approximation.Re;
                 var value = RationalMath.Round(share * total, digits + below);
-                var variance = exact ? (e.Value * Expression.Constant(total)).Simplify() : Expression.Constant(value);
+                var variance = exact ? (e.Value * Expression.Constant(total)).Simplify() : ConstantExpression.Approximately(value);
                 return new PrincipalComponent(variance, value, exact, e.AlgebraicMultiplicity, e.Eigenvectors,
                     RationalMath.Round(e.AlgebraicMultiplicity * share, digits));
             })

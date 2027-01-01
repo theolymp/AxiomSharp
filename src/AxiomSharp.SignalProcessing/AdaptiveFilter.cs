@@ -4,7 +4,7 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>The result of an adaptive run: final weights and, per sample, the filter output and the error $e = d - y$.</summary>
-public sealed record AdaptiveResult(double[] Weights, double[] Output, double[] Error);
+public sealed partial record AdaptiveResult(double[] Weights, double[] Output, double[] Error);
 
 /// <summary>The result of an exact adaptive run: final weights and, per sample, the filter output and the error $e = d - y$.</summary>
 public sealed record ExactAdaptiveResult(Sequence Weights, Sequence Output, Sequence Error);
@@ -19,7 +19,7 @@ public sealed record ExactLatticeResult(Sequence ForwardReflection, Sequence Bac
 /// The result of a lattice run in <c>double</c>: the reflection coefficients of the stages $1 \dots M-1$ and the regression coefficients of
 /// the orders $0 \dots M-1$ after the last sample, and per sample the output and the error $e = d - y$.
 /// </summary>
-public sealed record LatticeResult(double[] ForwardReflection, double[] BackwardReflection, double[] Regression, double[] Output, double[] Error);
+public sealed partial record LatticeResult(double[] ForwardReflection, double[] BackwardReflection, double[] Regression, double[] Output, double[] Error);
 
 /// <summary>
 /// Least-mean-squares (LMS), normalised LMS, block LMS, recursive least-squares, gradient lattice and least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:

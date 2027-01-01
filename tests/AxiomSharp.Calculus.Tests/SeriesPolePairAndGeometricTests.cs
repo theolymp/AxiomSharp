@@ -181,7 +181,7 @@ public class SeriesPolePairAndGeometricTests
         var before = GC.GetAllocatedBytesForCurrentThread();
         var result = SeriesAnalysis.Test(K * K * H(1, 2) / (K + 1), K);
         Assert.Equal(Convergence.Convergent, result.Convergence);
-        Assert.Equal("ratio test", result.Test);
+        Assert.Equal(ConvergenceTest.RatioTest, result.Test);
         Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 100_000_000);
         Assert.Equal(Convergence.Divergent, SeriesAnalysis.Test(K * K * H(3, 2) / (K + 1), K).Convergence);
     }

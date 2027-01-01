@@ -25,6 +25,13 @@ public sealed class SimulatedRealtimeDevice<T> : IRealtimeDevice<T>
     private int _block;
     private volatile bool _stopped;
 
+    /// <summary>The same with the sample rate given with its unit, such as <c>48.Kilohertz()</c>.</summary>
+    public SimulatedRealtimeDevice(IReadOnlyList<T[]> input, HertzValue sampleRate, int blockSize, SimulatedClock? clock = null,
+        Func<int, TimeSpan>? wakeUpDelay = null)
+        : this(input, sampleRate.Hertz, blockSize, clock, wakeUpDelay)
+    {
+    }
+
     /// <summary>A device over one signal per channel, all of the same length. The signals are copied.</summary>
     /// <param name="input">The input of each channel.</param>
     /// <param name="sampleRate">Frames per second.</param>

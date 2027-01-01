@@ -611,7 +611,7 @@ public static class SetExpressionAnalyzer
 /// <param name="IsInNormalForm">Whether the expression is already in normal form.</param>
 /// <param name="Depth">Nesting depth of the expression tree.</param>
 /// <param name="OperationCount">Number of set operations in the tree.</param>
-public record SetAnalysisResult(
+public partial record SetAnalysisResult(
     SetExpression Expression,
     int Complexity,
     IReadOnlyList<PatternMatch> Patterns,

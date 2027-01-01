@@ -83,9 +83,47 @@ public sealed partial record LinearArray
         return new(z, [.. weights], Zeroes(z.Length), N(0));
     }
 
+    /// <summary>Positions given with their unit and amplitudes, all in phase; a plain wavelength is in metres.</summary>
+    public static LinearArray Of(IEnumerable<PhysicalLength> positions, IEnumerable<Expression> weights, Si<LengthKind> wavelength)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        var metres = Wavelengths.Of(wavelength);
+        return Of(positions.Select(z => Wavelengths.Count(z, metres, positive: false, nameof(positions))), weights);
+    }
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static LinearArray Of(IEnumerable<PhysicalLength> positions, IEnumerable<Expression> weights, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Of(positions, weights, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Of(positions, weights, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>Positions given with their unit and amplitudes, all in phase; a plain frequency is in hertz, wavelength in vacuum.</summary>
+    public static LinearArray Of(IEnumerable<PhysicalLength> positions, IEnumerable<Expression> weights, Si<FrequencyKind> frequency)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        var metres = Wavelengths.OfFrequency(frequency);
+        return Of(positions.Select(z => Wavelengths.Count(z, metres, positive: false, nameof(positions))), weights);
+    }
+
     /// <summary>$n$ equal sources with the given spacing.</summary>
     public static LinearArray Uniform(int n, Expression spacing) =>
         new(Grid(n, spacing), [.. Enumerable.Repeat(N(1), n)], Zeroes(n), N(0), Law.Uniform);
+
+    /// <summary><see cref="Uniform(int, Expression)"/> with a spacing given with its unit; a plain wavelength is in metres.</summary>
+    public static LinearArray Uniform(int n, PhysicalLength spacing, Si<LengthKind> wavelength) =>
+        Uniform(n, Wavelengths.Count(spacing, Wavelengths.Of(wavelength), positive: true, nameof(spacing)));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static LinearArray Uniform(int n, PhysicalLength spacing, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Uniform(n, spacing, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Uniform(n, spacing, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary><see cref="Uniform(int, Expression)"/> with a spacing given with its unit; a plain frequency is in hertz, wavelength in vacuum.</summary>
+    public static LinearArray Uniform(int n, PhysicalLength spacing, Si<FrequencyKind> frequency) =>
+        Uniform(n, Wavelengths.Count(spacing, Wavelengths.OfFrequency(frequency), positive: true, nameof(spacing)));
 
     /// <summary>Binomial amplitudes $\binom{n-1}{k}$: $|AF| = |2\cos(\psi/2)|^{n-1}$.</summary>
     public static LinearArray Binomial(int n, Expression spacing)
@@ -101,6 +139,21 @@ public sealed partial record LinearArray
 
         return new(grid, weights.ToImmutable(), Zeroes(n), N(0));
     }
+
+    /// <summary><see cref="Binomial(int, Expression)"/> with a spacing given with its unit; a plain wavelength is in metres.</summary>
+    public static LinearArray Binomial(int n, PhysicalLength spacing, Si<LengthKind> wavelength) =>
+        Binomial(n, Wavelengths.Count(spacing, Wavelengths.Of(wavelength), positive: true, nameof(spacing)));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static LinearArray Binomial(int n, PhysicalLength spacing, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Binomial(n, spacing, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Binomial(n, spacing, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary><see cref="Binomial(int, Expression)"/> with a spacing given with its unit; a plain frequency is in hertz, wavelength in vacuum.</summary>
+    public static LinearArray Binomial(int n, PhysicalLength spacing, Si<FrequencyKind> frequency) =>
+        Binomial(n, Wavelengths.Count(spacing, Wavelengths.OfFrequency(frequency), positive: true, nameof(spacing)));
 
     /// <summary>
     /// Dolph-Chebyshev amplitudes with main lobe to side lobe amplitude ratio $R \gt 1$, a rational or algebraic number.
@@ -121,6 +174,21 @@ public sealed partial record LinearArray
         var x0 = (N(1, 2) * (Expression.Pow(ratio + root, exponent) + Expression.Pow(ratio - root, exponent))).Tidy();
         return ChebyshevAt(n, spacing, x0);
     }
+
+    /// <summary><see cref="Chebyshev(int, Expression, Expression)"/> with a spacing given with its unit; a plain wavelength is in metres.</summary>
+    public static LinearArray Chebyshev(int n, PhysicalLength spacing, Si<LengthKind> wavelength, Expression ratio) =>
+        Chebyshev(n, Wavelengths.Count(spacing, Wavelengths.Of(wavelength), positive: true, nameof(spacing)), ratio);
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static LinearArray Chebyshev(int n, PhysicalLength spacing, Quantity wavelengthOrFrequency, Expression ratio) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Chebyshev(n, spacing, (Si<FrequencyKind>)wavelengthOrFrequency, ratio)
+            : Chebyshev(n, spacing, (Si<LengthKind>)wavelengthOrFrequency, ratio);
+
+    /// <summary><see cref="Chebyshev(int, Expression, Expression)"/> with a spacing given with its unit; a plain frequency is in hertz, wavelength in vacuum.</summary>
+    public static LinearArray Chebyshev(int n, PhysicalLength spacing, Si<FrequencyKind> frequency, Expression ratio) =>
+        Chebyshev(n, Wavelengths.Count(spacing, Wavelengths.OfFrequency(frequency), positive: true, nameof(spacing)), ratio);
 
     /// <summary>
     /// Dolph-Chebyshev amplitudes from the parameter $x_0 \gt 1$: rational amplitudes for rational $x_0$, side lobe ratio
@@ -197,6 +265,21 @@ public sealed partial record LinearArray
         return c;
     }
 
+    /// <summary><see cref="ChebyshevAt(int, Expression, Expression)"/> with a spacing given with its unit; a plain wavelength is in metres.</summary>
+    public static LinearArray ChebyshevAt(int n, PhysicalLength spacing, Si<LengthKind> wavelength, Expression x0) =>
+        ChebyshevAt(n, Wavelengths.Count(spacing, Wavelengths.Of(wavelength), positive: true, nameof(spacing)), x0);
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static LinearArray ChebyshevAt(int n, PhysicalLength spacing, Quantity wavelengthOrFrequency, Expression x0) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? ChebyshevAt(n, spacing, (Si<FrequencyKind>)wavelengthOrFrequency, x0)
+            : ChebyshevAt(n, spacing, (Si<LengthKind>)wavelengthOrFrequency, x0);
+
+    /// <summary><see cref="ChebyshevAt(int, Expression, Expression)"/> with a spacing given with its unit; a plain frequency is in hertz, wavelength in vacuum.</summary>
+    public static LinearArray ChebyshevAt(int n, PhysicalLength spacing, Si<FrequencyKind> frequency, Expression x0) =>
+        ChebyshevAt(n, Wavelengths.Count(spacing, Wavelengths.OfFrequency(frequency), positive: true, nameof(spacing)), x0);
+
     /// <summary>The main to side lobe amplitude ratio $T_{n-1}(x_0)$ of a Chebyshev array, otherwise null.</summary>
     public Expression? SideLobeRatio
     {
@@ -237,6 +320,14 @@ public sealed partial record LinearArray
         return new(Positions, Weights, [.. turns], null, _law, _x0);
     }
 
+    /// <summary>Phases given as angles (a full turn is $360^\circ$), converted exactly to turns.</summary>
+    public LinearArray WithPhases<TNumber>(params Angle<TNumber>[] angles)
+        where TNumber : System.Numerics.INumber<TNumber>, IComparable<TNumber>
+    {
+        ArgumentNullException.ThrowIfNull(angles);
+        return WithPhases([.. angles.Select(a => (((Si<AngleKind>)a).Value * Expression.Pow(Expression.Pi, -1) / 2).Tidy())]);
+    }
+
     /// <summary>Steers the main beam to $\cos\theta_0 = c$, $|c| \le 1$: phases $p_n = -z_n c$.</summary>
     public LinearArray SteeredTo(Expression cosTheta0)
     {
@@ -264,18 +355,18 @@ public sealed partial record LinearArray
         return new(re.Tidy(), im.Tidy());
     }
 
-    /// <summary>The array factor at the angle $\theta$ from the axis.</summary>
-    public ComplexExpression Factor(Expression theta) => FactorAt(Fn.Cos(theta));
+    /// <summary>The array factor at the angle $\theta$ from the axis (a plain number is in radians).</summary>
+    public ComplexExpression Factor(Si<AngleKind> theta) => FactorAt(Fn.Cos(Wavelengths.Angle(theta, nameof(theta))));
 
     /// <summary>$|AF(\theta)|^2$.</summary>
-    public Expression Power(Expression theta)
+    public Expression Power(Si<AngleKind> theta)
     {
         var f = Factor(theta);
         return ((f.Real * f.Real) + (f.Imaginary * f.Imaginary)).Tidy();
     }
 
     /// <summary>Pattern multiplication: an element lying along the array axis times the array factor.</summary>
-    public ComplexExpression Pattern(Antenna element, Expression theta)
+    public ComplexExpression Pattern(Antenna element, Si<AngleKind> theta)
     {
         CheckElement(element);
         return element.Pattern(theta) * Factor(theta);

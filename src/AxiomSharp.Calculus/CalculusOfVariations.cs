@@ -40,13 +40,43 @@ public static class Variational
         return Build(Names(functions), 1, (x, y) => lagrangian(x, [.. y.Select(f => f[0])], [.. y.Select(f => f[1])]));
     }
 
+    /// <summary>
+    /// A functional of unknown functions given as objects; derivatives are asked for by object and order:
+    /// <c>var theta = Var.New(); var phi = Var.New(); var p = Variational.Functional([theta, phi], (t, u, du) => ...);</c>
+    /// <c>p.Derivative(phi, 1)</c>. The lambda receives the functions and derivatives in the order of the list.
+    /// </summary>
+    /// <exception cref="ArgumentException">A function is given twice, is named like the independent variable $x$ or a derivative,
+    /// or the integrand uses a function object instead of the lambda argument that stands for it.</exception>
+    public static VariationalProblem Functional(IReadOnlyList<VariableExpression> functions, Func<Expression, IReadOnlyList<Expression>, IReadOnlyList<Expression>, Expression> lagrangian)
+    {
+        ArgumentNullException.ThrowIfNull(functions);
+        ArgumentNullException.ThrowIfNull(lagrangian);
+        ArgumentOutOfRangeException.ThrowIfLessThan(functions.Count, 1, nameof(functions));
+        VariableExpression[] given = [.. functions];
+        var problem = Build([.. given.Select(f => f.Name)], 1, (x, y) =>
+        {
+            var l = lagrangian(x, [.. y.Select(f => f[0])], [.. y.Select(f => f[1])]);
+            var letters = l.GetSymbols().ToHashSet();
+            for (int i = 0; i < given.Length; i++)
+            {
+                if (letters.Contains(given[i].Symbol) && !given[i].Symbol.Equals(((VariableExpression)y[i][0]).Symbol))
+                {
+                    throw new ArgumentException($"The integrand uses the function object {given[i].Name}; use the lambda argument that stands for it.", nameof(lagrangian));
+                }
+            }
+
+            return l;
+        });
+        return problem with { Objects = [.. given] };
+    }
+
     /// <summary>A functional of functions with the given names: <c>Variational.Functional(["r", "phi"], (x, y, dy) => ...)</c>.</summary>
     public static VariationalProblem Functional(IReadOnlyList<string> functions, Func<Expression, IReadOnlyList<Expression>, IReadOnlyList<Expression>, Expression> lagrangian)
     {
         ArgumentNullException.ThrowIfNull(functions);
         ArgumentNullException.ThrowIfNull(lagrangian);
         ArgumentOutOfRangeException.ThrowIfLessThan(functions.Count, 1, nameof(functions));
-        return Build([.. functions], 1, (x, y) => lagrangian(x, [.. y.Select(f => f[0])], [.. y.Select(f => f[1])]));
+        return Functional([.. functions.Select(n => Expression.Variable(n))], lagrangian) with { Objects = [] };
     }
 
     /// <summary>A functional of any number of functions and derivatives; <c>y[i][k]</c> is the $k$-th derivative of function $i$.</summary>
@@ -86,9 +116,9 @@ public static class Variational
 
 /// <summary>
 /// The functional $J[y] = \int L\,dx$. Every result is an expression in <see cref="Variable"/>, the functions and their derivatives
-/// (<see cref="Derivative"/>).
+/// (<see cref="Derivative(int, int)"/>).
 /// </summary>
-public sealed record VariationalProblem
+public sealed partial record VariationalProblem
 {
     private static readonly Expression Zero = Expression.Constant(Rational.Zero);
 
@@ -97,6 +127,8 @@ public sealed record VariationalProblem
 
     internal VariableExpression X { get; init; } = null!;
     internal ImmutableArray<ImmutableArray<VariableExpression>> Y { get; init; }
+
+    internal ImmutableArray<VariableExpression> Objects { get; init; } = [];
 
     /// <summary>The independent variable $x$.</summary>
     public VariableExpression Variable => X;
@@ -112,6 +144,35 @@ public sealed record VariationalProblem
 
     /// <summary>The variable for the $k$-th derivative of function <paramref name="function"/> ($k = 0$: the function), $k \le 2n$.</summary>
     public VariableExpression Derivative(int k, int function = 0) => Y[function][k];
+
+    /// <summary>The variable for the $k$-th derivative ($k = 0$: the function itself) of the unknown function object, $k \le 2n$.</summary>
+    /// <exception cref="ArgumentException">The object is not an unknown function of this problem.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="k"/> is negative or above $2n$.</exception>
+    public VariableExpression Derivative(VariableExpression function, int k)
+    {
+        int i = IndexOf(function);
+        ArgumentOutOfRangeException.ThrowIfNegative(k);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(k, 2 * Order);
+        return Y[i][k];
+    }
+
+    /// <summary>The generalised momentum $p_k$ of the unknown function object, see <see cref="Momentum(int, int)"/>.</summary>
+    /// <exception cref="ArgumentException">The object is not an unknown function of this problem.</exception>
+    public Expression Momentum(VariableExpression function, int k = 1) => Momentum(IndexOf(function), k);
+
+    private int IndexOf(VariableExpression function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        for (int i = 0; i < Objects.Length; i++)
+        {
+            if (Objects[i].Symbol.Equals(function.Symbol))
+            {
+                return i;
+            }
+        }
+
+        throw new ArgumentException($"{function.Name} is not an unknown function object of this problem.", nameof(function));
+    }
 
     private static Expression Simple(Expression e) => OrdinaryDifferentialEquations.Normal(e);
 
@@ -264,14 +325,32 @@ public sealed record VariationalProblem
         return Subject(integrand(X, Y[0][0], Y[0][1]), multiplier);
     }
 
-    /// <summary>The problem with the side condition $\int G\,dx = \text{const}$, $G$ written with <see cref="Derivative"/>.</summary>
-    public VariationalProblem Subject(Expression integrand, string multiplier = "lambda")
+    /// <summary>The problem with the side condition $\int G\,dx = \text{const}$, $G$ written with <see cref="Derivative(int, int)"/>.</summary>
+    public VariationalProblem Subject(Expression integrand, string multiplier = "lambda") => Subject(integrand, Expression.Variable(multiplier));
+
+    /// <summary>Like <see cref="Subject(Func{Expression,Expression,Expression,Expression}, string)"/> with the multiplier as an object.</summary>
+    public VariationalProblem Subject(Func<Expression, Expression, Expression, Expression> integrand, VariableExpression multiplier)
+    {
+        ArgumentNullException.ThrowIfNull(multiplier);
+        ArgumentNullException.ThrowIfNull(integrand);
+        if (Functions != 1 || Order != 1)
+        {
+            throw new InvalidOperationException("Use Subject(Expression, multiplier) with the variables of Derivative(k, function).");
+        }
+
+        return Subject(integrand(X, Y[0][0], Y[0][1]), multiplier);
+    }
+
+    /// <summary>The side condition with the multiplier as an object: <c>var mu = Var.New(); problem.Subject(G, mu)</c>.</summary>
+    /// <exception cref="ArgumentException">The multiplier's name already occurs in $L$ or $G$.</exception>
+    public VariationalProblem Subject(Expression integrand, VariableExpression multiplier)
     {
         ArgumentNullException.ThrowIfNull(integrand);
-        var lambda = Expression.Variable(multiplier);
-        if (Lagrangian.DependsOn(multiplier) || integrand.DependsOn(multiplier))
+        ArgumentNullException.ThrowIfNull(multiplier);
+        var lambda = multiplier;
+        if (Lagrangian.DependsOn(multiplier.Name) || integrand.DependsOn(multiplier.Name))
         {
-            throw new ArgumentException($"The name {multiplier} is already used; give another name for the multiplier.", nameof(multiplier));
+            throw new ArgumentException($"The name {multiplier.Name} is already used; give another name for the multiplier.", nameof(multiplier));
         }
 
         if (Y.Any(f => f.Skip(Order + 1).Any(d => integrand.DependsOn(d.Name))))

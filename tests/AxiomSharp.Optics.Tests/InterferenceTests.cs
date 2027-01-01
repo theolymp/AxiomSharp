@@ -41,7 +41,7 @@ public class InterferenceTests
         Close(8, etalon.CoefficientOfFinesse);
         Close(1, etalon.Transmission(0));
         Close(1.0 / 9, etalon.Transmission(Fn.Pi));
-        Close(0.5, etalon.Transmission((etalon.HalfWidth() / 2).Tidy()));
+        Close(0.5, etalon.Transmission((etalon.HalfWidth() / 2).Value.Tidy()));
         Close(Math.PI * Math.Sqrt(2), etalon.Finesse);
         Close(2 * Math.PI * Math.Sqrt(2), etalon.ResolvingPower(2));
         Assert.Throws<InvalidOperationException>(() => new FabryPerot(E(1, 100)).HalfWidth());

@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Compilation;
 using AxiomSharp.Physics;
+using AxiomSharp.TestSupport;
 
 namespace AxiomSharp.Docs.Tests;
 
@@ -44,7 +45,7 @@ public class MechanicsTests
 
         // constant force: y = 100 + 5 t - 10 t^2 / 2 and v = 5 - 10 t hold exactly; t = 2
         var run = fall.Simulate(0.5m, M.Is(2), G.Is(10)).Start([100m], [5m]).Run(4);
-        Assert.Equal("Störmer-Verlet", run.Method);
+        Assert.Equal(SymplecticMethod.StoermerVerlet, run.Method);
         Assert.Equal(90m, run.Position[0]);
         Assert.Equal(-15m, run.Velocity[0]);
         Assert.Equal(0m, run.EnergyDrift);
@@ -66,7 +67,7 @@ public class MechanicsTests
         Assert.True(pendulum.IsConserved(pendulum.Energy));
 
         var run = pendulum.Simulate(0.001).Start([2.0], [0.0]).Run(20_000);
-        Assert.Equal("Störmer-Verlet", run.Method);
+        Assert.Equal(SymplecticMethod.StoermerVerlet, run.Method);
         Assert.InRange(run.EnergyDrift, 0, 1e-4);
         Assert.InRange(pendulum.Simulate(0.01f).Start([2f], [0f]).Run(100).EnergyDrift, 0, 0.01f);
     }
@@ -86,7 +87,7 @@ public class MechanicsTests
         Assert.Equal(c, At(mass[0, 1], ("a", 0.4), ("b", -1.1)), 1e-12);
 
         var run = system.Simulate(0.001).Start([2.0, 2.0], [0.0, 0.0]).Run(5000);
-        Assert.Equal("implicit midpoint", run.Method);
+        Assert.Equal(SymplecticMethod.ImplicitMidpoint, run.Method);
         Assert.InRange(run.EnergyDrift, 0, 1e-2);
     }
 
@@ -212,14 +213,14 @@ public class MechanicsTests
         var general = DoublePendulum().Simulate(0.01).Start([1.0, 0.0], [0.0, 0.0]);
         separable.Run(100);
         general.Run(100);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        Assert.Equal(0, Allocated.Bytes(() =>
         {
-            separable.Step();
-            general.Step();
-        }
-
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (int i = 0; i < 1000; i++)
+            {
+                separable.Step();
+                general.Step();
+            }
+        }));
         Assert.InRange(separable.EnergyDrift, 0, 1e-4);
     }
 

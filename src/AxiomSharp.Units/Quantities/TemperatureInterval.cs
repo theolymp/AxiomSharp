@@ -71,7 +71,9 @@ public readonly struct TemperatureInterval<TNumber> : IQuantityConvertible<Tempe
     /// <summary>Converts a <see cref="Quantity"/> of dimension temperature interval (in any unit) to this type, expressed in the SI unit.</summary>
     /// <exception cref="DimensionalAnalysisException">The quantity has another dimension.</exception>
     public static TemperatureInterval<TNumber> FromQuantity(Quantity quantity)
-        => new(QuantityNumbers.SIValueOf<TNumber>(quantity, Dimensions.TemperatureDimension, "temperature interval"), TemperatureUnit.Kelvin);
+        => quantity.Unit.IsAffine
+            ? throw new ArgumentException($"{quantity} is a point on a temperature scale, not an interval: give kelvin.", nameof(quantity))
+            : new(QuantityNumbers.SIValueOf<TNumber>(quantity, Dimensions.TemperatureDimension, "temperature interval"), TemperatureUnit.Kelvin);
 
     /// <summary>Sum of two differences (in the unit of the left one).</summary>
     public static TemperatureInterval<TNumber> operator +(TemperatureInterval<TNumber> a, TemperatureInterval<TNumber> b)
@@ -98,6 +100,9 @@ public readonly struct TemperatureInterval<TNumber> : IQuantityConvertible<Tempe
     public static bool operator !=(TemperatureInterval<TNumber> a, TemperatureInterval<TNumber> b) => !a.Equals(b);
 
     /// <inheritdoc/>
+    /// <summary>The value in the coherent SI unit, for a parameter of this kind.</summary>
+    public static implicit operator Si<TemperatureInterval>(TemperatureInterval<TNumber> value) => Si<TemperatureInterval>.FromSI(value.Kelvins);
+
     public override string ToString() => ToString("G", null);
 
     /// <summary>Formats the difference as <c>Δ</c>, the value with <paramref name="format"/> and <paramref name="formatProvider"/>, and the unit.</summary>

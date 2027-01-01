@@ -104,6 +104,7 @@ internal sealed class CircuitSystem
     // excited: null solves with the source values (and the initial values); otherwise that source is 1 and every other one 0
     public static CircuitSystem Solve(Circuit circuit, bool dc, string? excited, SystemOptions? options = null)
     {
+        circuit.EnsureConnected();
         options ??= new();
         CircuitGraph.Check(circuit, dc);
         if (excited is null && !options.Phasor)
@@ -117,10 +118,18 @@ internal sealed class CircuitSystem
 
         var expressions = circuit.Elements.SelectMany(e => new[] { Circuit.ValueOf(e), dc || excited is not null ? null : Circuit.InitialOf(e) })
             .Concat(options.Sources?.Values.Cast<Expression?>() ?? []);
+        SymbolIsolation.RequireDistinctNames(expressions);
         var letters = expressions.SelectMany(e => e?.GetVariables() ?? []).Concat(options.Letters)
             .Where(v => v != Circuit.S.Name && (options.Time is null || v != options.Time))
             .Distinct().Order(StringComparer.Ordinal);
-        var ring = options.Ring ?? new MultivariatePolynomialRing(MonomialOrder.Lex, [Circuit.S.Name, .. letters]);
+        var ring = options.Ring;
+        if (ring is null)
+        {
+            ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [Circuit.S.Name, .. letters]);
+            // the results carry the variables that went into the circuit
+            ring.Resolve(expressions.SelectMany(e => e?.GetSymbols() ?? []));
+        }
+
         var system = new CircuitSystem(circuit, ring);
         system.Build(ring, dc, excited, options);
         return system;
@@ -128,6 +137,7 @@ internal sealed class CircuitSystem
 
     public LinearForm VoltageForm(CircuitNode a, CircuitNode b)
     {
+        (a, b) = (Circuit.NodeOf(a), Circuit.NodeOf(b));
         var form = new LinearForm();
         if (Index(a) is { } i)
         {

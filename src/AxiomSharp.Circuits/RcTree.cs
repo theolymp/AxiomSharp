@@ -1,3 +1,5 @@
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Units.Quantities;
 using System.Collections;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -10,7 +12,22 @@ namespace AxiomSharp.Circuits;
 /// <param name="Parent">The node it hangs on.</param>
 /// <param name="Resistance">The series resistance.</param>
 /// <param name="Capacitance">The capacitance from the node to ground.</param>
-public sealed record RcSection(string Node, string Parent, Expression Resistance, Expression Capacitance);
+public sealed record RcSection(string Node, string Parent, Expression Resistance, Expression Capacitance)
+{
+    /// <summary>A section between nodes: <c>new RcSection(a, vin, 1.Kiloohms(), 2.Picofarads())</c>.</summary>
+    /// <param name="node">The new node.</param>
+    /// <param name="parent">The node it hangs on; the ground node is not part of the wire.</param>
+    /// <param name="resistance">A resistance; a plain number means ohms.</param>
+    /// <param name="capacitance">A capacitance; a plain number means farads.</param>
+    public RcSection(CircuitNode node, CircuitNode parent, Si<ElectricResistance> resistance, Si<Capacitance> capacitance)
+        : this(Wire(node), Wire(parent), resistance.Value, capacitance.Value)
+    {
+    }
+
+    private static string Wire(CircuitNode node) => node.IsGround
+        ? throw new ArgumentException("The ground node is not a node of the wire: the capacitances already lead to it.", nameof(node))
+        : node.Name;
+}
 
 /// <summary>
 /// A tree of RC sections driven at its root, the model of an on-chip or board net:
@@ -85,6 +102,15 @@ public sealed class RcTree : IEnumerable<RcSection>
         return path;
     }
 
+    /// <summary>The Elmore delay of a node in seconds (an estimate), see <see cref="ElmoreDelay(string)"/>.</summary>
+    public Expression ElmoreDelay(CircuitNode node) => ElmoreDelay(node.Name);
+
+    /// <summary>The time in seconds at which the node reaches half the step, see <see cref="CrossingTime(string, Rational, int)"/>.</summary>
+    public Rational HalfTime(CircuitNode node, int digits = 20) => HalfTime(node.Name, digits);
+
+    /// <summary>The time in seconds at which the node reaches the fraction, see <see cref="CrossingTime(string, Rational, int)"/>.</summary>
+    public Rational CrossingTime(CircuitNode node, Rational fraction, int digits = 20) => CrossingTime(node.Name, fraction, digits);
+
     /// <summary>
     /// The Elmore delay $T_i = \sum_k R_{ik} C_k$ with the resistance $R_{ik}$ that the paths to $i$ and to $k$ share: the first
     /// moment of the impulse response. It is an <b>estimate</b> of the delay, not the time at which a threshold is reached; for a
@@ -118,7 +144,7 @@ public sealed class RcTree : IEnumerable<RcSection>
 
     /// <summary>The tree as a circuit with the voltage source <c>U</c> between the root and ground, resistors <c>R_node</c> and
     /// capacitors <c>C_node</c>.</summary>
-    public Circuit ToCircuit(Expression source)
+    public Circuit ToCircuit(Si<ElectricPotential> source)
     {
         Circuit circuit = [new VoltageSource("U", Root, "0", source)];
         foreach (var s in _sections)
@@ -130,7 +156,7 @@ public sealed class RcTree : IEnumerable<RcSection>
         return circuit;
     }
 
-    /// <summary>The time at which the step response reaches half the step, see <see cref="CrossingTime"/>.</summary>
+    /// <summary>The time at which the step response reaches half the step, see <see cref="CrossingTime(string, Rational, int)"/>.</summary>
     public Rational HalfTime(string node, int digits = 20) => CrossingTime(node, new Rational(1, 2), digits);
 
     /// <summary>
@@ -263,5 +289,5 @@ public sealed class RcTree : IEnumerable<RcSection>
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <inheritdoc/>
-    public override string ToString() => string.Join("; ", _sections.Select(s => $"{s.Parent} -{s.Resistance}- {s.Node} ({s.Capacitance})"));
+    public override string ToString() => string.Join("; ", _sections.Select(s => $"{s.Parent} -{ExpressionText.Factor(s.Resistance)}- {s.Node} ({s.Capacitance})"));
 }

@@ -73,6 +73,39 @@ internal static class LikeTerms
         }
     }
 
+    // Different variables of one name print alike; their order comes from the symbols, so that a b and b a are the same monomial.
+    private static int BySymbols(Expression a, Expression b)
+    {
+        if (a.Equals(b))
+        {
+            return 0;
+        }
+
+        return Ids(a).SequenceCompareTo(Ids(b));
+
+        static ReadOnlySpan<long> Ids(Expression e)
+        {
+            var ids = new List<long>();
+            var pending = new Stack<Expression>();
+            pending.Push(e);
+            while (pending.TryPop(out var node))
+            {
+                if (node is VariableExpression v)
+                {
+                    ids.Add(v.Symbol.Id);
+                }
+
+                var children = node.GetChildren();
+                for (int i = children.Count - 1; i >= 0; i--)
+                {
+                    pending.Push(children[i]);
+                }
+            }
+
+            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(ids);
+        }
+    }
+
     private static (Rational Coef, Expression? Monomial) Split(Expression e, ref IScalarLeaf? scalar)
     {
         if (TrySplitSingle(e, out var single, out var atom))
@@ -88,16 +121,18 @@ internal static class LikeTerms
         {
             return (coef, null);
         }
-        // Sort by the printed base; each key is formatted once instead of twice per comparison
+        // Sort by the fully bracketed text of the base; each key is formatted once instead of twice per comparison
         // (same comparison results, so the same order as before).
         if (factors.Count > 1)
         {
             foreach (var f in factors)
             {
-                f.Key = f.Base.ToString("G", null);
+                f.Key = ExpressionText.PlainKey(f.Base);
             }
 
-            factors.Sort(static (a, b) => string.CompareOrdinal(a.Key, b.Key));
+            factors.Sort(static (a, b) => string.CompareOrdinal(a.Key, b.Key) is var byText && byText != 0 || !Symbol.HasHomonyms
+                ? byText
+                : BySymbols(a.Base, b.Base));
         }
         Expression? product = null;
         foreach (var f in factors)
@@ -265,6 +300,11 @@ internal static class LikeTerms
         IScalarLeaf? scalar = null;
         CollectTerms(e, 1, terms, ref constant, ref scalar);
         Pythagoras(terms, ref constant);
+        if (scalar is null)
+        {
+            Quotients(terms);
+            LogarithmSums.Reduce(terms, ref constant);
+        }
 
         Expression? result = null;
         void Append(Rational coef, Expression? mono)
@@ -291,6 +331,46 @@ internal static class LikeTerms
         // with constants of another domain R the rational coefficients above are only multiplicities of opaque terms:
         // the terms are collected again with R's arithmetic
         return scalar?.CollectTerms(sum) ?? sum;
+    }
+
+    // ---- quotients with numeric factors ----------------------------------------------------------
+
+    // (a·N)/(b·D) = (a/b)·N/D: quotients that differ only in such numbers are like terms, 1/ln 2 and -1/(2 ln 2).
+    // A quotient without a partner stays as it was written.
+    private static void Quotients(List<(Rational Coef, Expression Mono)> terms)
+    {
+        List<(int Index, Rational Factor, Expression? Numerator, Expression Denominator)>? quotients = null;
+        IScalarLeaf? scalar = null;
+        for (int i = 0; i < terms.Count; i++)
+        {
+            if (terms[i].Mono is DivideExpression d && !terms[i].Coef.IsZero)
+            {
+                var (a, numerator) = Split(d.Left, ref scalar);
+                var (b, denominator) = Split(d.Right, ref scalar);
+                if (scalar is null && !b.IsZero && denominator is not null)
+                {
+                    (quotients ??= []).Add((i, a / b, numerator, denominator));
+                }
+            }
+        }
+
+        if (quotients is null || quotients.Count < 2)
+        {
+            return;
+        }
+
+        foreach (var group in quotients.GroupBy(q => (q.Numerator, q.Denominator)).Where(g => g.Count() > 1))
+        {
+            var total = Rational.Zero;
+            foreach (var q in group)
+            {
+                total += terms[q.Index].Coef * q.Factor;
+                terms[q.Index] = (Rational.Zero, terms[q.Index].Mono);
+            }
+
+            var (numerator, denominator) = group.Key;
+            terms[group.First().Index] = (total, new DivideExpression(numerator ?? new ConstantExpression(Rational.One), denominator));
+        }
     }
 
     // ---- sin² + cos² = 1 -------------------------------------------------------------------------

@@ -242,10 +242,10 @@ internal static class ExponentialOverRoot
         // the radicand must be q = alpha x + beta with alpha != 0; the first root fixes q, others must have the same radicand
         private void Linear(Expression q0)
         {
-            var key = q0.ToString();
+            var key = ExpressionText.Key(q0);
             if (QExpression is not null)
             {
-                if (QExpression.ToString() != key)
+                if (ExpressionText.Key(QExpression) != key)
                 {
                     throw new RischUndecidedException("Several different radicals.");
                 }

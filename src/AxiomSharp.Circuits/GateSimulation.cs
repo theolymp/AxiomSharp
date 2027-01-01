@@ -1,4 +1,5 @@
 using System.Text;
+using AxiomSharp.Logic;
 
 namespace AxiomSharp.Circuits;
 
@@ -8,6 +9,11 @@ public sealed class Waveform : IEquatable<Waveform>
     private readonly ImmutableArray<(LinearTime Time, bool Value)> _changes;
 
     internal Waveform(bool initial, IEnumerable<(LinearTime, bool)> changes) => (Initial, _changes) = (initial, [.. changes]);
+
+    internal TimeSource Source { get; private init; }
+
+    internal Waveform Scale(Rational factor) => Toggle(Initial, [.. _changes.Select(c =>
+        (c.Time.ToExpression() * Expression.Constant(factor)).Simplify())]);
 
     /// <summary>A net that keeps its value.</summary>
     public static Waveform Constant(bool value) => new(value, []);
@@ -31,8 +37,29 @@ public sealed class Waveform : IEquatable<Waveform>
             last = time;
         }
 
-        return new(initial, changes);
+        return new(initial, changes) { Source = times.Aggregate(TimeSource.None, (s, t) => s | TimeValue.SourceOfPlain(t)) };
     }
+
+    /// <summary>
+    /// <see cref="Toggle(bool, Expression[])"/> with durations: <c>Waveform.Toggle(false, 1.Nanoseconds(), 3.Nanoseconds())</c>.
+    /// </summary>
+    public static Waveform Toggle(bool initial, TimeValue first, params TimeValue[] more)
+    {
+        ArgumentNullException.ThrowIfNull(more);
+        TimeValue[] times = [first, .. more];
+        var wave = Toggle(initial, [.. times.Select(t => t.Seconds)]);
+        return new(wave.Initial, wave._changes) { Source = times.Aggregate(TimeSource.None, (s, t) => s | t.Source) };
+    }
+
+    /// <summary>Low, high from <paramref name="start"/> for <paramref name="width"/>, low again.</summary>
+    public static Waveform Pulse(TimeValue start, TimeValue width)
+    {
+        var wave = Pulse(start.Seconds, width.Seconds);
+        return new(wave.Initial, wave._changes) { Source = start.Source | width.Source };
+    }
+
+    /// <summary>The value at the time: <c>run[y].At(10.Nanoseconds())</c>.</summary>
+    public bool At(TimeValue time) => At(time.Seconds);
 
     /// <summary>Low, high from <paramref name="start"/> for <paramref name="width"/>, low again.</summary>
     public static Waveform Pulse(Expression start, Expression width) => Toggle(false, start, (start + width).Simplify());
@@ -100,7 +127,7 @@ public enum DelayModel
 }
 
 /// <summary>Settings of <see cref="GateNetwork.Simulate(SimulationOptions, ReadOnlySpan{ValueTuple{string, Waveform}})"/>.</summary>
-public sealed record SimulationOptions
+public sealed partial record SimulationOptions
 {
     /// <summary>Inertial (default) or transport delay.</summary>
     public DelayModel Model { get; init; }
@@ -110,6 +137,24 @@ public sealed record SimulationOptions
 
     /// <summary>The last time that is simulated; <see langword="null"/> runs until nothing changes or the run repeats itself.</summary>
     public Expression? Until { get; init; }
+
+    internal TimeSource Source { get; init; }
+
+    internal ImmutableList<BooleanVariable> InitialNets { get; init; } = [];
+
+    /// <summary>The options with a last simulated time: <c>new SimulationOptions().StopAt(50.Nanoseconds())</c>.</summary>
+    public SimulationOptions StopAt(TimeValue time) => this with { Until = time.Seconds, Source = time.Source };
+
+    /// <summary>The options with values of driven nets before time 0.</summary>
+    public SimulationOptions WithInitial(params (BooleanVariable Net, bool Value)[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values.Aggregate(this, (o, v) =>
+        {
+            ArgumentNullException.ThrowIfNull(v.Net);
+            return o with { Initial = o.Initial.SetItem(v.Net.Name, v.Value), InitialNets = o.InitialNets.Add(v.Net) };
+        });
+    }
 
     /// <summary>The largest number of net changes of the run.</summary>
     public int MaxEvents { get; init; } = 10_000;
@@ -124,20 +169,33 @@ public sealed record SimulationOptions
 /// <summary>The waveforms of all nets of an event simulation.</summary>
 public sealed class GateSimulation
 {
+    private readonly GateNetwork _network;
+
     private readonly ImmutableDictionary<string, Waveform> _waves;
     private readonly ImmutableArray<string> _nets;
     private readonly LinearTime _end;
 
-    internal GateSimulation(ImmutableArray<string> nets, ImmutableDictionary<string, Waveform> waves, LinearTime end,
+    internal GateSimulation(GateNetwork network, ImmutableArray<string> nets, ImmutableDictionary<string, Waveform> waves, LinearTime end,
         bool isSettled, LinearTime? periodStart, LinearTime? period)
     {
-        (_nets, _waves, _end, IsSettled) = (nets, waves, end, isSettled);
+        (_network, _nets, _waves, _end, IsSettled) = (network, nets, waves, end, isSettled);
         (PeriodStart, Period) = (periodStart?.ToExpression(), period?.ToExpression());
     }
 
     /// <summary>The waveform of a net.</summary>
     /// <exception cref="ArgumentException">There is no such net.</exception>
     public Waveform this[string net] => _waves.GetValueOrDefault(net) ?? throw new ArgumentException($"There is no net {net}.", nameof(net));
+
+    /// <summary>The waveform of a net: <c>run[y]</c>.</summary>
+    /// <exception cref="ArgumentException">The network has no such net, or another net of this name.</exception>
+    public Waveform this[BooleanVariable net] => this[_network.NameOf(net)];
+
+    /// <summary>The timing diagram of these nets from top to bottom, see <see cref="ToSvg(string[])"/>.</summary>
+    public string ToSvg(BooleanVariable first, params BooleanVariable[] more)
+    {
+        ArgumentNullException.ThrowIfNull(more);
+        return ToSvg([_network.NameOf(first), .. more.Select(_network.NameOf)]);
+    }
 
     /// <summary>The nets: inputs first, then the gate outputs.</summary>
     public ImmutableArray<string> Nets => _nets;
@@ -175,6 +233,27 @@ public sealed partial class GateNetwork
     /// <summary>Simulates with inertial, largest delays, see <see cref="Simulate(SimulationOptions, ReadOnlySpan{ValueTuple{string, Waveform}})"/>.</summary>
     public GateSimulation Simulate(params ReadOnlySpan<(string Net, Waveform Wave)> stimuli) => Simulate(new SimulationOptions(), stimuli);
 
+    /// <summary>Simulates with one waveform per input net: <c>mux.Simulate((s, pulse), (a, high))</c>.</summary>
+    public GateSimulation Simulate((BooleanVariable Net, Waveform Wave) first,
+        params ReadOnlySpan<(BooleanVariable Net, Waveform Wave)> more) => Simulate(new SimulationOptions(), first, more);
+
+    /// <summary><see cref="Simulate(SimulationOptions, ReadOnlySpan{ValueTuple{string, Waveform}})"/> with the inputs as objects.</summary>
+    public GateSimulation Simulate(SimulationOptions options, (BooleanVariable Net, Waveform Wave) first,
+        params ReadOnlySpan<(BooleanVariable Net, Waveform Wave)> more) => Simulate(options, ByName(first, more));
+
+    private (string Net, Waveform Wave)[] ByName((BooleanVariable Net, Waveform Wave) first,
+        ReadOnlySpan<(BooleanVariable Net, Waveform Wave)> more)
+    {
+        var named = new (string, Waveform)[more.Length + 1];
+        named[0] = (NameOf(first.Net), first.Wave);
+        for (int i = 0; i < more.Length; i++)
+        {
+            named[i + 1] = (NameOf(more[i].Net), more[i].Wave);
+        }
+
+        return named;
+    }
+
     /// <summary>
     /// Event simulation with exact times. Before time 0 every gate output has the value of its function, computed once in an order
     /// where drivers come first (undriven values start at 0); where feedback leaves a gate inconsistent it switches after its delay.
@@ -192,6 +271,11 @@ public sealed partial class GateNetwork
     public GateSimulation Simulate(SimulationOptions options, params ReadOnlySpan<(string Net, Waveform Wave)> stimuli)
     {
         ArgumentNullException.ThrowIfNull(options);
+        foreach (var net in options.InitialNets)
+        {
+            _ = NameOf(net);
+        }
+
         var waves = new Dictionary<string, Waveform>(StringComparer.Ordinal);
         foreach (var (net, wave) in stimuli)
         {
@@ -377,7 +461,7 @@ public sealed partial class GateNetwork
         }
 
         var nets = Inputs.AddRange(Gates.Select(g => g.Output));
-        return new GateSimulation(nets, nets.ToImmutableDictionary(n => n, n => new Waveform(initial[n], history[n]), StringComparer.Ordinal),
+        return new GateSimulation(this, nets, nets.ToImmutableDictionary(n => n, n => new Waveform(initial[n], history[n]), StringComparer.Ordinal),
             until ?? now, settled, periodStart, period);
     }
 }

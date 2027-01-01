@@ -48,7 +48,7 @@ public class SymbolTests
         var f = x + other * other;
 
         // the first symbol keeps its name, the second gets (2)
-        Assert.Equal("(x + (x_(2) * x_(2)))", f.ToString());
+        Assert.Equal("x + x_(2) * x_(2)", f.ToString());
         Assert.Equal("x + x_{(2)} \\cdot x_{(2)}", f.ToLatex());
         Assert.Equal("x", x.ToString());      // alone it is plain
     }

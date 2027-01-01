@@ -15,7 +15,7 @@ graph TD
     Core[AxiomSharp.Core]
     Core --> Logic & Sets & NumberTheory & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
     LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics
-    Units --> Physics & Calculus
+    Units --> Physics & Calculus & Control & Audio & Realtime
     AlgebraicStructures --> Calculus & Combinatorics
     AdvancedFunctions --> Calculus & Visualization
     Optimization --> Statistics
@@ -28,6 +28,12 @@ graph TD
     Calculus & LinearAlgebra & Units & AdvancedFunctions --> Optics
     Calculus & LinearAlgebra & Units & Physics --> Chemistry
     Core --> Color
+    Core --> Finance
+    Core & LinearAlgebra & Calculus --> Dynamics
+    Core & LinearAlgebra & Statistics --> Biology
+    Core --> Languages
+    Core & Units & Physics & LinearAlgebra --> Astronomy
+    Core & Calculus & Units & Physics --> Earth
     Core --> Streaming
     Streaming --> SignalProcessing
     Streaming --> Realtime

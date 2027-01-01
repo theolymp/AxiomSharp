@@ -23,7 +23,7 @@ public class LinearProgrammingTests
         var r = LinearProgramming.SolveInequalityForm(V(3, 5), M(Textbook), V(4, 12, 18));
 
         Assert.True(r.Optimal);
-        Assert.Equal("Optimal", r.Status);
+        Assert.Equal(ProgramStatus.Optimal, r.Status);
         Assert.Equal(new Rational[] { 2, 6 }, r.Point);
         Assert.Equal(new Rational(36), r.ObjectiveValue);
         Assert.Equal(new Rational[] { 0, new(3, 2), 1 }, Dual(r));
@@ -62,7 +62,7 @@ public class LinearProgrammingTests
         var r = LinearProgramming.SimplexMethod(V(1, 1), M([[1, 1], [1, 1]]), V(1, 3));
 
         Assert.False(r.Optimal);
-        Assert.Equal("Infeasible", r.Status);
+        Assert.Equal(ProgramStatus.Infeasible, r.Status);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class LinearProgrammingTests
         var r = LinearProgramming.SimplexMethod(V(-1, 0), M([[1, -1]]), V(0));
 
         Assert.False(r.Optimal);
-        Assert.Equal("Unbounded", r.Status);
+        Assert.Equal(ProgramStatus.Unbounded, r.Status);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class LinearProgrammingTests
         var r = LinearProgramming.DualSimplex(V(1, 1), M([[-1, 1], [1, 1]]), V(-4, 2));
 
         Assert.False(r.Optimal);
-        Assert.Equal("Infeasible", r.Status);
+        Assert.Equal(ProgramStatus.Infeasible, r.Status);
     }
 
     [Fact]
@@ -160,8 +160,8 @@ public class LinearProgrammingTests
         var beale = LinearProgramming.RevisedSimplex(V(0, 0, 0, new(-3, 4), 20, new(-1, 2), 6), A, V(0, 0, 1));
         Assert.Equal(new Rational(-5, 4), beale.ObjectiveValue);
 
-        Assert.Equal("Infeasible", LinearProgramming.RevisedSimplex(V(1, 1), M([[1, 1], [1, 1]]), V(1, 3)).Status);
-        Assert.Equal("Unbounded", LinearProgramming.RevisedSimplex(V(-1, 0), M([[1, -1]]), V(0)).Status);
+        Assert.Equal(ProgramStatus.Infeasible, LinearProgramming.RevisedSimplex(V(1, 1), M([[1, 1], [1, 1]]), V(1, 3)).Status);
+        Assert.Equal(ProgramStatus.Unbounded, LinearProgramming.RevisedSimplex(V(-1, 0), M([[1, -1]]), V(0)).Status);
     }
 
     [Fact]
@@ -181,13 +181,13 @@ public class LinearProgrammingTests
     {
         // x1 + x2 = 1 and x1 + x2 = 3 contradict each other (A also lacks full row rank): Phase I of the simplex proves infeasibility
         var infeasible = LinearProgramming.InteriorPointMethod(V(1, 1), M([[1, 1], [1, 1]]), V(1, 3), maxIterations: 30);
-        Assert.Equal("Infeasible", infeasible.Status);
+        Assert.Equal(ProgramStatus.Infeasible, infeasible.Status);
         Assert.False(infeasible.Optimal);
         // x1 + x2 = -1 with x ≥ 0 has no solution (full row rank)
-        Assert.Equal("Infeasible", LinearProgramming.InteriorPointMethod(V(1, 1), M([[1, 1]]), V(-1), maxIterations: 30).Status);
+        Assert.Equal(ProgramStatus.Infeasible, LinearProgramming.InteriorPointMethod(V(1, 1), M([[1, 1]]), V(-1), maxIterations: 30).Status);
         // min -x1 subject to x1 - x2 = 0: the ray x1 = x2 = t, t -> ∞ decreases the objective without bound
         var unbounded = LinearProgramming.InteriorPointMethod(V(-1, 0), M([[1, -1]]), V(0), maxIterations: 30);
-        Assert.Equal("Unbounded", unbounded.Status);
+        Assert.Equal(ProgramStatus.Unbounded, unbounded.Status);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ namespace AxiomSharp.FunctionalAnalysis;
 /// <param name="Eigenvectors">An orthogonal basis of the eigenspace: exact over $\mathbb{Q}(\sqrt d, i)$ if <paramref name="Exact"/> is set,
 /// otherwise rounded to <c>context.Digits</c> decimals.</param>
 /// <param name="Projection">The orthogonal projection $P_\lambda$ onto the eigenspace (exact or rounded like <paramref name="Eigenvectors"/>).</param>
-public sealed record NormalEigenvalue(
+public sealed partial record NormalEigenvalue(
     Expression Value, AlgebraicNumber? Exact, ComplexOf<Rational> Approximation, Rational ErrorBound, int Multiplicity,
     ImmutableArray<Rational> MinimalPolynomial, NumberField Field,
     ImmutableArray<ImmutableArray<ComplexFieldElement>> FieldProjection,
@@ -36,7 +36,7 @@ public sealed record NormalEigenvalue(
 /// <param name="CharacteristicPolynomial">$\chi_A(\lambda) = \det(\lambda I - A)$ over $\mathbb{Q}(i)$, ascending.</param>
 /// <param name="AnnihilatingPolynomial">$M \in \mathbb{Q}[x]$, the product of the distinct irreducible factors of $\chi_A\overline{\chi_A}$; $M(A) = 0$.</param>
 /// <param name="Eigenvalues">The distinct eigenvalues, sorted by real and then imaginary part.</param>
-public sealed record NormalSpectralDecomposition(
+public sealed partial record NormalSpectralDecomposition(
     ImmutableArray<ComplexOf<Rational>> CharacteristicPolynomial, ImmutableArray<Rational> AnnihilatingPolynomial, ImmutableArray<NormalEigenvalue> Eigenvalues)
 {
     /// <summary><c>true</c> if all eigenvalues are exact.</summary>

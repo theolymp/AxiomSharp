@@ -17,7 +17,7 @@ namespace AxiomSharp.Control;
 /// <param name="LeftHalfPlaneRoots">Roots with negative real part, counted with multiplicity.</param>
 /// <param name="AuxiliaryPolynomial">The auxiliary polynomial of the first all-zero row (its roots are symmetric about the origin), or <c>null</c>.</param>
 /// <param name="UsedEpsilon">Whether a zero pivot had to be replaced by the symbol $\varepsilon$.</param>
-public sealed record RouthResult(
+public sealed partial record RouthResult(
     int Degree,
     IReadOnlyList<IReadOnlyList<Expression>> Rows,
     ImmutableArray<Expression> FirstColumn,
@@ -100,6 +100,11 @@ public static partial class Routh
         ArgumentNullException.ThrowIfNull(characteristic);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(k);
+        return SymbolIsolation.Distinct([characteristic], [s, k], (e, v) => StabilityRangeDistinct(e[0], v[0], v[1]));
+    }
+
+    private static IntervalSet StabilityRangeDistinct(Expression characteristic, VariableExpression s, VariableExpression k)
+    {
         // Anything but a polynomial in s would never differentiate to zero, so reject it before the loop.
         if (!IsPolynomialIn(characteristic, s.Name))
         {

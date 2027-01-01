@@ -3,6 +3,7 @@ using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Optics;
 using AxiomSharp.Units.Core;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Docs.Tests;
 
@@ -25,11 +26,35 @@ public class OpticsExamples
         var points = lens.CardinalPoints();                   // f = 200/19, principal planes
         #endregion
 
-        Assert.Equal("15", image.Distance.ToString());
+        Assert.Equal("15 m", image.Distance.ToString());
         Assert.Equal("-1/2", image.Magnification.ToString());
         Assert.Equal(150.0, mm.Distance.In("mm").ToDouble(), 1e-12);
         Assert.Single(letters.Conditions);
-        Assert.Equal("200/19", points.BackFocalLength.ToString());
+        Assert.Equal("200/19 m", points.BackFocalLength.ToString());
+    }
+
+    [Fact]
+    public void Quantities()
+    {
+        #region Quantities
+        var grating = new Grating(2.Micrometers());
+        var sine = grating.Sine(1, 500.Nanometers());                  // m λ / d = 1/4
+        var angle = grating.Angle(1, 500.Nanometers());                // asin(1/4) rad
+
+        var lens = Lens.Image(100.Millimeters(), 300.Millimeters());   // 3/20 m, magnification -1/2
+        var next = Lens.Image(lens.Distance, 450.Millimeters());       // a result is a parameter again
+
+        var beam = GaussianBeam.FromWaist(1.Millimeters(), 500.Nanometers());   // z_R = 2π m
+        var waves = JonesMatrix.QuarterWave(45.Degrees());             // pi/4, exactly
+        #endregion
+
+        Assert.Equal("1/4", sine.ToString());
+        Assert.EndsWith(" rad", angle.ToString(), StringComparison.Ordinal);
+        Assert.Equal(Math.Asin(0.25), angle.EvaluateDouble(), 1e-12);
+        Assert.Equal("3/20 m", lens.Distance.ToString());
+        Assert.Equal(new Rational(9, 40), next.Distance.ToQuantity().Value);   // 1/(1/0.15 - 1/0.45) = 0.225 m
+        Assert.Equal(2 * Math.PI, beam.RayleighRange.EvaluateDouble(), 1e-12);
+        Assert.Equal(JonesMatrix.QuarterWave((Expression)(Fn.Pi / 4)).ToString(), waves.ToString());
     }
 
     [Fact]

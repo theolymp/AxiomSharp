@@ -12,16 +12,20 @@ using CQ = AxiomSharp.Core.NumberSystems.ComplexOf<AxiomSharp.Core.NumberSystems
 namespace AxiomSharp.Control;
 
 /// <summary>Bode samples with rational numbers: frequencies, gain in dB and unwrapped phase in degrees.</summary>
-public sealed record ExactBodeData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> MagnitudeDb, ImmutableArray<Rational> PhaseDegrees);
+public sealed partial record ExactBodeData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> MagnitudeDb, ImmutableArray<Rational> PhaseDegrees);
 
 /// <summary>Nyquist samples: the response $G(j\omega)$ at each frequency is an exact rational complex number.</summary>
-public sealed record ExactNyquistData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> Real, ImmutableArray<Rational> Imaginary);
+public sealed partial record ExactNyquistData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> Real, ImmutableArray<Rational> Imaginary);
 
 /// <summary>Largest and smallest singular value of $G(j\omega)$ at each frequency.</summary>
-public sealed record ExactSingularValueData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> Maximum, ImmutableArray<Rational> Minimum);
+public sealed partial record ExactSingularValueData(ImmutableArray<Rational> Omega, ImmutableArray<Rational> Maximum, ImmutableArray<Rational> Minimum);
 
 public sealed partial class TransferFunction
 {
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public CQ FrequencyResponseAt(AngularValue omega) =>
+        FrequencyResponseAt(omega.RadiansPerSecond);
+
     /// <summary>The exact response $G(j\omega)$ at a rational frequency $\omega \ge 0$ (a rational complex number).</summary>
     /// <exception cref="NotSupportedException">A pole lies at $j\omega$.</exception>
     public CQ FrequencyResponseAt(Rational omega)
@@ -34,6 +38,10 @@ public sealed partial class TransferFunction
             : new CQ(p.ReNum.Evaluate(omega) / den, p.ImNum.Evaluate(omega) / den);
     }
 
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public Rational MagnitudeAt(AngularValue omega, int digits) =>
+        MagnitudeAt(omega.RadiansPerSecond, digits);
+
     /// <summary>$|G(j\omega)|$ to <paramref name="digits"/> decimal places.</summary>
     public Rational MagnitudeAt(Rational omega, int digits)
     {
@@ -41,12 +49,20 @@ public sealed partial class TransferFunction
         return RationalMath.Sqrt(g.Re * g.Re + g.Im * g.Im, digits);
     }
 
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public Rational MagnitudeDbAt(AngularValue omega, int digits) =>
+        MagnitudeDbAt(omega.RadiansPerSecond, digits);
+
     /// <summary>$20\log_{10}|G(j\omega)|$ to about <paramref name="digits"/> decimal places.</summary>
     public Rational MagnitudeDbAt(Rational omega, int digits)
     {
         var g = FrequencyResponseAt(omega);
         return Decibels(g.Re * g.Re + g.Im * g.Im, 10, digits);
     }
+
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public Rational PhaseRadiansAt(AngularValue omega, int digits) =>
+        PhaseRadiansAt(omega.RadiansPerSecond, digits);
 
     /// <summary>
     /// The continuous phase of $G(j\omega)$ in radians to <paramref name="digits"/> decimal places: the argument of the exact

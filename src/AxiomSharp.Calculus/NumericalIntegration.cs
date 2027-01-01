@@ -15,12 +15,19 @@ public class CalculusIntegrationResult
 {
     /// <summary>Approximate value of the integral.</summary>
     public Rational Value { get; set; }
+    /// <summary>Always true: a quadrature rule approximates the integral, <see cref="Value"/> is not a proved value.</summary>
+    public bool IsApproximate => true;
     /// <summary>Estimated error, if available.</summary>
     public Rational? ErrorEstimate { get; set; }
     /// <summary>Number of integrand evaluations.</summary>
     public int Evaluations { get; set; }
     /// <summary>Name of the quadrature rule used.</summary>
-    public string Method { get; set; } = string.Empty;
+    public QuadratureMethod Method { get; set; }
+
+    /// <summary>The rule with its parameters as readable text.</summary>
+    public string Description { get => _description ?? Method.ToString(); set => _description = value; }
+
+    private string? _description;
     /// <summary><c>true</c> if the requested accuracy was reached.</summary>
     public bool Converged { get; set; } = true;
 }
@@ -105,7 +112,8 @@ public static class NumericalIntegration
         {
             Value = result,
             Evaluations = n + 1,
-            Method = "Trapezoidal Rule (Async)",
+            Method = QuadratureMethod.Trapezoidal,
+            Description = "Trapezoidal Rule (Async)",
             ErrorEstimate = await EstimateTrapezoidalErrorAsync(f, variable, a, b, h, cancellationToken).ConfigureAwait(false)
         };
     }
@@ -147,7 +155,8 @@ public static class NumericalIntegration
         {
             Value = previousResult.Value,
             Evaluations = previousResult.Evaluations,
-            Method = "Adaptive Trapezoidal",
+            Method = QuadratureMethod.AdaptiveTrapezoidal,
+            Description = "Adaptive Trapezoidal",
             Converged = false,
             ErrorEstimate = new Rational(1, 10) // Large error indicating non-convergence
         };
@@ -250,7 +259,8 @@ public static class NumericalIntegration
         {
             Value = result,
             Evaluations = n + 1,
-            Method = "Simpson's Rule (Async)",
+            Method = QuadratureMethod.Simpson,
+            Description = "Simpson's Rule (Async)",
             ErrorEstimate = await EstimateSimpsonsErrorAsync(f, variable, a, b, h, cancellationToken).ConfigureAwait(false)
         };
     }
@@ -292,7 +302,8 @@ public static class NumericalIntegration
         {
             Value = previousResult.Value,
             Evaluations = previousResult.Evaluations,
-            Method = "Adaptive Simpson's",
+            Method = QuadratureMethod.AdaptiveSimpson,
+            Description = "Adaptive Simpson's",
             Converged = false,
             ErrorEstimate = new Rational(1, 10)
         };
@@ -343,7 +354,8 @@ public static class NumericalIntegration
         {
             Value = value,
             Evaluations = 2 * n + 1,
-            Method = $"Gaussian Quadrature (n={n})",
+            Method = QuadratureMethod.GaussianQuadrature,
+            Description = $"Gaussian Quadrature (n={n})",
             ErrorEstimate = Rational.Abs(refined - value),
             Converged = true,
         };
@@ -445,7 +457,8 @@ public static class NumericalIntegration
         {
             Value = result,
             Evaluations = sampleCount,
-            Method = "Monte Carlo",
+            Method = QuadratureMethod.MonteCarlo,
+            Description = "Monte Carlo",
             ErrorEstimate = errorEstimate
         };
     }
@@ -504,7 +517,8 @@ public static class NumericalIntegration
                 {
                     Value = R[i, i],
                     Evaluations = evaluations,
-                    Method = $"Romberg (rows={i + 1})",
+                    Method = QuadratureMethod.Romberg,
+                    Description = $"Romberg (rows={i + 1})",
                     ErrorEstimate = Rational.Abs(R[i, i] - R[i - 1, i - 1])
                 };
             }
@@ -514,7 +528,8 @@ public static class NumericalIntegration
         {
             Value = R[maxRows - 1, maxRows - 1],
             Evaluations = evaluations,
-            Method = $"Romberg (max rows={maxRows})",
+            Method = QuadratureMethod.Romberg,
+            Description = $"Romberg (max rows={maxRows})",
             Converged = false,
             ErrorEstimate = new Rational(1, 10)
         };
@@ -592,14 +607,14 @@ public static partial class ImproperIntegrals
         => SymbolIsolation.Distinct(f, variable, (e, name) => IntegrateToInfinity(e, name, a, tolerance, maxIterations));
 
     // the integral between the bound and infinity (direction 1) or minus infinity (direction -1)
-    private static CalculusIntegrationResult Tail(Expression f, string variable, Rational bound, int direction, string method, Rational tolerance, int maxIterations)
+    private static CalculusIntegrationResult Tail(Expression f, string variable, Rational bound, int direction, (QuadratureMethod Kind, string Text) method, Rational tolerance, int maxIterations)
     {
         if (tolerance == default)
         {
             tolerance = new Rational(1, 1000000);
         }
 
-        CalculusIntegrationResult NotConvergent(Rational value) => new() { Value = value, Method = method + " (non-convergent)", Converged = false, ErrorEstimate = new Rational(1, 10) };
+        CalculusIntegrationResult NotConvergent(Rational value) => new() { Value = value, Method = method.Kind, Description = method.Text + " (non-convergent)", Converged = false, ErrorEstimate = new Rational(1, 10) };
         // a divergent integral is recognised first: the numbers of an integrand such as x e^(2x) would grow without end
         try
         {
@@ -621,7 +636,7 @@ public static partial class ImproperIntegrals
             var change = Rational.Abs(result.Value - previous);
             if (i > 0 && change < tolerance)
             {
-                return new CalculusIntegrationResult { Value = result.Value, Evaluations = result.Evaluations, Method = method, ErrorEstimate = change };
+                return new CalculusIntegrationResult { Value = result.Value, Evaluations = result.Evaluations, Method = method.Kind, Description = method.Text, ErrorEstimate = change };
             }
 
             previous = result.Value;
@@ -635,7 +650,7 @@ public static partial class ImproperIntegrals
     /// </summary>
     public static CalculusIntegrationResult IntegrateToInfinity(Expression f, string variable, Rational a,
         Rational tolerance = default, int maxIterations = 50)
-        => Tail(f, variable, a, 1, "Improper integral to ∞", tolerance, maxIterations);
+        => Tail(f, variable, a, 1, (QuadratureMethod.ImproperToInfinity, "Improper integral to ∞"), tolerance, maxIterations);
 
     /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
     public static CalculusIntegrationResult IntegrateFromNegativeInfinity(Expression f, VariableExpression variable, Rational b, Rational tolerance = default, int maxIterations = 50)
@@ -647,7 +662,7 @@ public static partial class ImproperIntegrals
     /// </summary>
     public static CalculusIntegrationResult IntegrateFromNegativeInfinity(Expression f, string variable, Rational b,
         Rational tolerance = default, int maxIterations = 50)
-        => Tail(f, variable, b, -1, "Improper integral from -∞", tolerance, maxIterations);
+        => Tail(f, variable, b, -1, (QuadratureMethod.ImproperFromMinusInfinity, "Improper integral from -∞"), tolerance, maxIterations);
 
     /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
     public static CalculusIntegrationResult IntegrateWithSingularity(Expression f, VariableExpression variable, Rational a, Rational b, Rational singularity, Rational tolerance = default)
@@ -696,7 +711,8 @@ public static partial class ImproperIntegrals
                 return new CalculusIntegrationResult
                 {
                     Value = Rational.Zero,
-                    Method = "Improper integral with singularity (divergent)",
+                    Method = QuadratureMethod.ImproperSingularity,
+                    Description = "Improper integral with singularity (divergent)",
                     Converged = false,
                     ErrorEstimate = new Rational(1)
                 };
@@ -706,7 +722,8 @@ public static partial class ImproperIntegrals
         return new CalculusIntegrationResult
         {
             Value = leftResult + rightResult,
-            Method = "Improper integral with singularity",
+            Method = QuadratureMethod.ImproperSingularity,
+            Description = "Improper integral with singularity",
             ErrorEstimate = tolerance
         };
     }

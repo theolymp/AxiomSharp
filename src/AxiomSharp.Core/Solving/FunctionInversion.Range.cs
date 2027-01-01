@@ -94,11 +94,33 @@ internal static partial class FunctionInversion
         return result;
     }
 
+    // g = r / x^2 with a number r != 0
+    private static Rational? ReciprocalSquare(Expression g, string variable)
+    {
+        if (EquationSolver.AsFraction(g, variable) is not ({ } numerator, { } below)
+            || PolynomialSolver.Coefficients(numerator.Simplify(), variable) is not { } n
+            || PolynomialSolver.Coefficients(below.Expand().Simplify(), variable) is not { } d
+            || n.Any(c => c.Key != 0 && !c.Value.Simplify().IsZero)
+            || d.Any(c => c.Key != 2 && !c.Value.Simplify().IsZero)
+            || n.GetValueOrDefault(0)?.Simplify() is not ConstantExpression { Value: { IsZero: false } top, IsApproximate: false }
+            || d.GetValueOrDefault(2)?.Simplify() is not ConstantExpression { Value: { IsZero: false } lead, IsApproximate: false })
+        {
+            return null;
+        }
+
+        return top / lead;
+    }
+
     private static Range? RangeOf(Expression g, string variable)
     {
         if (!g.GetVariables().Contains(variable))
         {
             return null;
+        }
+
+        if (ReciprocalSquare(g, variable) is { } quotient)
+        {
+            return quotient.IsNegative ? new(null, Rational.Zero, Strict: true) : new(Rational.Zero, null, Strict: true);
         }
 
         if (PolynomialSolver.Coefficients(g.Simplify(), variable) is { } symbolic
@@ -142,7 +164,7 @@ internal static partial class FunctionInversion
             case PowerExpression { Base: var a, Exponent: var h } when !a.GetVariables().Contains(variable)
                     && TryNumber(a) is { } positive && positive > Rational.Zero && positive != Rational.One && IsLinear(h):
                 return new(Rational.Zero, null, Strict: true);
-            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var h } when IsLinear(h):
+            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log" or KnownFunctions.Log10 or KnownFunctions.Log2, Argument: var h } when IsLinear(h):
                 return new(null, null);
             case PowerExpression { Base: var h, Exponent: ConstantExpression { Value: var e } } when IsLinear(h) && e > Rational.Zero && !e.IsInteger:
                 return e.Denominator.IsEven ? new(Rational.Zero, null) : null;

@@ -17,7 +17,7 @@ public readonly record struct PlotRect(double XMin, double XMax, double YMin, do
 }
 
 /// <summary>An open or closed polygonal line (closed when the first and the last point coincide).</summary>
-public sealed record Polyline(ImmutableArray<PlotPoint> Points)
+public sealed partial record Polyline(ImmutableArray<PlotPoint> Points)
 {
     /// <summary>Number of points.</summary>
     public int Count => Points.Length;

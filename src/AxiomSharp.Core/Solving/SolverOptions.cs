@@ -16,4 +16,12 @@ public sealed record SolverOptions
     /// unchanged. Use it in production code that does not show the derivation.
     /// </summary>
     public bool RecordSteps { get; init; } = true;
+
+    /// <summary>
+    /// A deterministic limit on the work of the search, or <c>null</c> (the default) for none. The units count operations of
+    /// elimination, factorisation and root isolation, weighted by the size of the numbers; they are not a time, and the same
+    /// problem spends the same number on every run of one version, however fast the machine is. When the limit is reached,
+    /// <see cref="ProblemSolution.Limit"/> says where, and the status is not <see cref="SolutionStatus.Complete"/>.
+    /// </summary>
+    public long? WorkLimit { get; init; }
 }

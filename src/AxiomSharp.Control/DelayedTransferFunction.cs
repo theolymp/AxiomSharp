@@ -37,6 +37,10 @@ public sealed partial class DelayedTransferFunction
     /// <summary>The series connection of this system with the rational Padé approximation of its delay, $G(s)\,R_{n,n}(sT)$.</summary>
     public TransferFunction Pade(int order) => Rational * TransferFunction.PadeDelay(Delay, order);
 
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public CQ FrequencyResponseAt(AngularValue omega, int digits) =>
+        FrequencyResponseAt(omega.RadiansPerSecond, digits);
+
     /// <summary>$G(j\omega)\,e^{-j\omega T}$ with real and imaginary part to <paramref name="digits"/> decimal places.</summary>
     /// <exception cref="NotSupportedException">A pole lies at $j\omega$.</exception>
     public CQ FrequencyResponseAt(Rational omega, int digits)
@@ -49,8 +53,16 @@ public sealed partial class DelayedTransferFunction
         return new CQ(RationalMath.Round(g.Re * cos + g.Im * sin, digits), RationalMath.Round(g.Im * cos - g.Re * sin, digits));
     }
 
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public Rational MagnitudeAt(AngularValue omega, int digits) =>
+        MagnitudeAt(omega.RadiansPerSecond, digits);
+
     /// <summary>$|L(j\omega)| = |G(j\omega)|$ to <paramref name="digits"/> decimal places (the delay does not change the gain).</summary>
     public Rational MagnitudeAt(Rational omega, int digits) => Rational.MagnitudeAt(omega, digits);
+
+    /// <summary>The same with $\omega$ given with its unit (rad/s); a frequency in Hz does not fit, since $2\pi f$ is not rational.</summary>
+    public Rational PhaseRadiansAt(AngularValue omega, int digits) =>
+        PhaseRadiansAt(omega.RadiansPerSecond, digits);
 
     /// <summary>The continuous phase $\arg G(j\omega) - \omega T$ in radians to <paramref name="digits"/> decimal places.</summary>
     public Rational PhaseRadiansAt(Rational omega, int digits)

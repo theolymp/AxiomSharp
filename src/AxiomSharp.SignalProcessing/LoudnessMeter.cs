@@ -8,7 +8,7 @@ namespace AxiomSharp.SignalProcessing;
 /// <param name="ShortTerm">The loudness of every 3 s window, 100 ms apart (empty if the signal is shorter).</param>
 /// <param name="Range">The loudness range in LU, <c>null</c> without a gated 3 s window.</param>
 /// <param name="TruePeak">The true peak in dBTP.</param>
-public sealed record LoudnessReport(double Integrated, double[] Momentary, double[] ShortTerm, double? Range, double TruePeak)
+public sealed partial record LoudnessReport(double Integrated, double[] Momentary, double[] ShortTerm, double? Range, double TruePeak)
 {
     /// <summary>The largest momentary loudness, <c>null</c> if the signal is shorter than 400 ms.</summary>
     public double? MaxMomentary => Momentary.Length == 0 ? null : Momentary.Max();

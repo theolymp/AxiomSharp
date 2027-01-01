@@ -325,9 +325,9 @@ public static class SetRewriter
     public static string ToLatex(Expression e) => e switch
     {
         EmptySetExpression => @"\emptyset",
-        FiniteSetExpression f => @"\left\{" + string.Join(", ", f.Elements.Select(x => x.ToString("G", null)).Order(StringComparer.Ordinal)) + @"\right\}",
+        FiniteSetExpression f => @"\left\{" + string.Join(", ", f.Elements.OrderBy(ExpressionText.PlainKey, StringComparer.Ordinal).Select(ExpressionText.PlainKey)) + @"\right\}",
         UniversalSetExpression => "U",
-        SymbolicSetExpression s => @"\left\{" + s.VariableExpr.ToString("G", null) + @" \mid " + s.Predicate.ToString("G", null) + @"\right\}",
+        SymbolicSetExpression s => @"\left\{" + ExpressionText.PlainKey(s.VariableExpr) + @" \mid " + ExpressionText.PlainKey(s.Predicate) + @"\right\}",
         SetUnionExpression u => Wrap(u.Left) + @" \cup " + Wrap(u.Right),
         SetIntersectionExpression i => Wrap(i.Left) + @" \cap " + Wrap(i.Right),
         SetDifferenceExpression d => Wrap(d.Left) + @" \setminus " + Wrap(d.Right),
@@ -336,9 +336,9 @@ public static class SetRewriter
         CartesianProductExpression x => Wrap(x.Left) + @" \times " + Wrap(x.Right),
         SetSubsetExpression s => ToLatex(s.Left) + @" \subseteq " + ToLatex(s.Right),
         SetProperSubsetExpression s => ToLatex(s.Left) + @" \subset " + ToLatex(s.Right),
-        SetMembershipExpression m => m.Element.ToString("G", null) + @" \in " + ToLatex(m.Set),
+        SetMembershipExpression m => ExpressionText.PlainKey(m.Element) + @" \in " + ToLatex(m.Set),
         SetCardinalityExpression c => @"\left|" + ToLatex(c.Set) + @"\right|",
-        _ => e.ToString("G", null),
+        _ => ExpressionText.PlainKey(e),
     };
 
     private static string Wrap(SetExpression e) => e is SetUnionExpression or SetIntersectionExpression or SetDifferenceExpression or CartesianProductExpression

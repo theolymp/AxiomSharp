@@ -30,15 +30,15 @@ public sealed class AqueousSolution
     public static AqueousSolution Water(Expression kw) => new(ChemistryMath.NotNegative(kw, nameof(kw)), 0, []);
 
     /// <summary>Adds a fully dissociated acid ($c$ counts the protons given off: $2c$ for a strong diprotic acid).</summary>
-    public AqueousSolution StrongAcid(Expression concentration) =>
-        new(Kw, (Strong - ChemistryMath.NotNegative(concentration, nameof(concentration))).Tidy(), Weak);
+    public AqueousSolution StrongAcid(Si<Concentration> concentration) =>
+        new(Kw, (Strong - StandardState.Relative(concentration, nameof(concentration))).Tidy(), Weak);
 
     /// <summary>Adds a fully dissociated base ($c$ counts the hydroxide ions).</summary>
-    public AqueousSolution StrongBase(Expression concentration) =>
-        new(Kw, (Strong + ChemistryMath.NotNegative(concentration, nameof(concentration))).Tidy(), Weak);
+    public AqueousSolution StrongBase(Si<Concentration> concentration) =>
+        new(Kw, (Strong + StandardState.Relative(concentration, nameof(concentration))).Tidy(), Weak);
 
     /// <summary>Adds a weak acid $H_nA$ with its constants $K_{a1}, \dots, K_{an}$.</summary>
-    public AqueousSolution Acid(Expression concentration, params Expression[] ka)
+    public AqueousSolution Acid(Si<Concentration> concentration, params Expression[] ka)
     {
         ArgumentNullException.ThrowIfNull(ka);
         ArgumentOutOfRangeException.ThrowIfZero(ka.Length);
@@ -48,37 +48,40 @@ public sealed class AqueousSolution
             ChemistryMath.Positive(k, nameof(ka));
         }
 
-        ChemistryMath.NotNegative(concentration, nameof(concentration));
-        return new(Kw, Strong, Weak.Add(new(concentration, 0, [.. ka])));
+        var relative = StandardState.Relative(concentration, nameof(concentration));
+        return new(Kw, Strong, Weak.Add(new(relative, 0, [.. ka])));
     }
 
     /// <summary>Adds a weak base B with $K_b$; its conjugate acid has $K_a = K_w/K_b$.</summary>
-    public AqueousSolution Base(Expression concentration, Expression kb)
+    public AqueousSolution Base(Si<Concentration> concentration, Expression kb)
     {
-        ChemistryMath.NotNegative(concentration, nameof(concentration));
+        var relative = StandardState.Relative(concentration, nameof(concentration));
         ChemistryMath.Positive(kb, nameof(kb));
         return ChemistryMath.Sign(Kw) == 0
             ? throw new InvalidOperationException("A weak base needs the ion product of water.")
-            : new(Kw, Strong, Weak.Add(new(concentration, 1, [(Kw / kb).Tidy()])));
+            : new(Kw, Strong, Weak.Add(new(relative, 1, [(Kw / kb).Tidy()])));
     }
 
     /// <summary>The solution after adding water: every concentration times $V/V_\text{end}$.</summary>
-    public AqueousSolution Diluted(Expression volume, Expression finalVolume)
+    public AqueousSolution Diluted(Si<Volume> volume, Si<Volume> finalVolume)
     {
-        ChemistryMath.Positive(volume, nameof(volume));
-        ChemistryMath.Positive(finalVolume, nameof(finalVolume));
-        if (ChemistryMath.Sign(finalVolume - volume) is -1)
+        ChemistryMath.Positive(volume.Value, nameof(volume));
+        ChemistryMath.Positive(finalVolume.Value, nameof(finalVolume));
+        if (ChemistryMath.Sign(finalVolume.Value - volume.Value) is -1)
         {
             throw new ArgumentOutOfRangeException(nameof(finalVolume), "Adding water does not reduce the volume.");
         }
 
-        var factor = volume / finalVolume;
+        var factor = volume.Value / finalVolume.Value;
         return new(Kw, (Strong * factor).Tidy(),
             [.. Weak.Select(s => s with { Concentration = (s.Concentration * factor).Tidy() })]);
     }
 
     /// <summary>The exact concentration $[H^+]$. With letters only if the equation has degree 1 or 2.</summary>
-    public Expression HydrogenIons()
+    public SiResult<Concentration> HydrogenIons() => StandardState.Concentration(RelativeHydrogenIons());
+
+    // [H+] relative to 1 mol/L, the value the pH is the logarithm of
+    private Expression RelativeHydrogenIons()
     {
         Expression[] product = [1];
         var denominators = Weak.Select(Terms).ToList();
@@ -140,7 +143,7 @@ public sealed class AqueousSolution
     }
 
     /// <summary>$\mathrm{pH} = -\log_{10} h$.</summary>
-    public Expression Ph() => -Fn.Log10(HydrogenIons());
+    public Expression Ph() => -Fn.Log10(RelativeHydrogenIons());
 
     /// <summary>The pH as a number with the given number of digits.</summary>
     public Rational Ph(int digits)
@@ -153,7 +156,10 @@ public sealed class AqueousSolution
     /// The fractions $\alpha_0, \dots, \alpha_n$ of the forms of a weak solute (in the order added) from fully protonated to
     /// fully deprotonated, at the hydrogen ion concentration $h$.
     /// </summary>
-    public ImmutableArray<Expression> Fractions(int solute, Expression h)
+    public ImmutableArray<Expression> Fractions(int solute, Si<Concentration> h) =>
+        RelativeFractions(solute, StandardState.Relative(h, nameof(h), positive: true));
+
+    private ImmutableArray<Expression> RelativeFractions(int solute, Expression h)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(solute);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(solute, Weak.Length);
@@ -176,7 +182,7 @@ public sealed class AqueousSolution
 
     // the charge the solutes add to the balance, as a function of h
     internal Expression SoluteCharge(Expression h) => Weak.Select((s, i) =>
-        s.Concentration * (s.Top - Fractions(i, h).Select((a, j) => j * a).Aggregate((a, b) => a + b)))
+        s.Concentration * (s.Top - RelativeFractions(i, h).Select((a, j) => j * a).Aggregate((a, b) => a + b)))
         .Aggregate(Strong, (a, b) => a + b);
 
     // denominator and charge (times the denominator) as polynomials in h
@@ -204,32 +210,33 @@ public sealed class AqueousSolution
 /// The titration of a sample with a strong acid or base. The added volume is an explicit expression of $h$,
 /// $V = -V_0 (h - K_w/h + S_a(h))/(h - K_w/h \pm c_t)$, and the pH at a volume is the root of the mixture.
 /// </summary>
-public sealed record Titration(AqueousSolution Sample, Expression SampleVolume, Expression Titrant, bool WithBase)
+public sealed record Titration(AqueousSolution Sample, Si<Volume> SampleVolume, Si<Concentration> Titrant, bool WithBase)
 {
     /// <summary>The solution after adding the volume $V$ of titrant.</summary>
-    public AqueousSolution At(Expression volume)
+    public AqueousSolution At(Si<Volume> volume)
     {
-        ChemistryMath.NotNegative(volume, nameof(volume));
-        var total = SampleVolume + volume;
-        var diluted = Sample.Diluted(SampleVolume, total);
-        var added = (ChemistryMath.Positive(Titrant, nameof(Titrant)) * volume / total).Tidy();
+        ChemistryMath.NotNegative(volume.Value, nameof(volume));
+        var total = SampleVolume.Value + volume.Value;
+        var diluted = Sample.Diluted(SampleVolume.Value, total);
+        var added = StandardState.Concentration(StandardState.Relative(Titrant, nameof(Titrant), positive: true) * volume.Value / total);
         return WithBase ? diluted.StrongBase(added) : diluted.StrongAcid(added);
     }
 
     /// <summary>The pH after adding the volume $V$.</summary>
-    public Expression PhAt(Expression volume) => At(volume).Ph();
+    public Expression PhAt(Si<Volume> volume) => At(volume).Ph();
 
     /// <summary>
     /// The volume of titrant that gives the hydrogen ion concentration $h$, for example as a curve over the pH with
     /// $h = 10^{-\mathrm{pH}}$. Values outside the range of the titration come out negative.
     /// </summary>
-    public Expression VolumeAt(Expression h)
+    public SiResult<Volume> VolumeAt(Si<Concentration> h)
     {
-        ChemistryMath.Positive(h, nameof(h));
+        var x = StandardState.Relative(h, nameof(h), positive: true);
         Check();
-        var water = h - Sample.Kw / h;
-        var titrant = WithBase ? Titrant : -Titrant;
-        return (-SampleVolume * (water + Sample.SoluteCharge(h)) / (water + titrant)).Tidy();
+        var water = x - Sample.Kw / x;
+        var added = StandardState.Relative(Titrant, nameof(Titrant));
+        var titrant = WithBase ? added : -added;
+        return new((-SampleVolume.Value * (water + Sample.SoluteCharge(x)) / (water + titrant)).Tidy());
     }
 
     /// <summary>
@@ -238,7 +245,7 @@ public sealed record Titration(AqueousSolution Sample, Expression SampleVolume, 
     /// charge $\Delta$ of the strong ions and the top charge $z$ of at most one weak solute. Only positive volumes are
     /// listed; with letters the sign of each must be decidable.
     /// </summary>
-    public ImmutableArray<Expression> EquivalenceVolumes()
+    public ImmutableArray<SiResult<Volume>> EquivalenceVolumes()
     {
         if (Sample.Weak.Length > 1)
         {
@@ -251,7 +258,7 @@ public sealed record Titration(AqueousSolution Sample, Expression SampleVolume, 
         for (var j = 0; j <= (weak?.Constants.Length ?? 0); j++)
         {
             var protons = weak is null ? -Sample.Strong : -Sample.Strong + weak.Concentration * (j - weak.Top);
-            var volume = (SampleVolume * (WithBase ? protons : -protons) / Titrant).Tidy();
+            var volume = (SampleVolume.Value * (WithBase ? protons : -protons) / StandardState.Relative(Titrant, nameof(Titrant))).Tidy();
             var sign = ChemistryMath.Sign(volume)
                 ?? throw new NotSupportedException($"Whether the volume {volume} is positive cannot be decided.");
             if (sign == 1)
@@ -265,19 +272,19 @@ public sealed record Titration(AqueousSolution Sample, Expression SampleVolume, 
             found.Reverse();
         }
 
-        return [.. found];
+        return [.. found.Select(v => new SiResult<Volume>(v))];
     }
 
     private void Check()
     {
-        ChemistryMath.Positive(SampleVolume, nameof(SampleVolume));
-        ChemistryMath.Positive(Titrant, nameof(Titrant));
+        ChemistryMath.Positive(SampleVolume.Value, nameof(SampleVolume));
+        ChemistryMath.Positive(Titrant.Value, nameof(Titrant));
     }
 
     /// <summary>The Henderson-Hasselbalch approximation $pK_a + \log_{10}(c_b/c_a)$ of a buffer.</summary>
-    public static Expression HendersonHasselbalch(Expression ka, Expression acid, Expression conjugateBase) =>
+    public static Expression HendersonHasselbalch(Expression ka, Si<Concentration> acid, Si<Concentration> conjugateBase) =>
         -Fn.Log10(ChemistryMath.Positive(ka, nameof(ka)))
-        + Fn.Log10(ChemistryMath.Positive(conjugateBase, nameof(conjugateBase)) / ChemistryMath.Positive(acid, nameof(acid)));
+        + Fn.Log10(ChemistryMath.Positive(conjugateBase.Value, nameof(conjugateBase)) / ChemistryMath.Positive(acid.Value, nameof(acid)));
 }
 
 /// <summary>The solubility of a salt $M_mA_n$ with $K_{sp} = [M]^m [A]^n$, ideal and without side reactions.</summary>
@@ -292,28 +299,28 @@ public static class Solubility
     }
 
     /// <summary>The molar solubility in pure water: $s = (K_{sp}/(m^m n^n))^{1/(m+n)}$.</summary>
-    public static Expression Molar(Expression ksp, int cations, int anions)
+    public static SiResult<Concentration> Molar(Expression ksp, int cations, int anions)
     {
         Check(cations, anions);
         ChemistryMath.NotNegative(ksp, nameof(ksp));
         var factor = Rational.Pow(cations, cations) * Rational.Pow(anions, anions);
-        return Expression.Pow(ksp / ChemistryMath.N(factor), ChemistryMath.N(new Rational(1, cations + anions))).Tidy();
+        return StandardState.Concentration(Expression.Pow(ksp / ChemistryMath.N(factor), ChemistryMath.N(new Rational(1, cations + anions))).Tidy());
     }
 
     /// <summary>
     /// The molar solubility with ions already present: the root of $(ms + c_M)^m (ns + c_A)^n = K_{sp}$. With letters it
     /// holds if $c_M^m c_A^n \le K_{sp}$.
     /// </summary>
-    public static Expression Molar(Expression ksp, int cations, int anions, Expression cationPresent, Expression anionPresent)
+    public static SiResult<Concentration> Molar(Expression ksp, int cations, int anions, Si<Concentration> cationPresent, Si<Concentration> anionPresent)
     {
         Check(cations, anions);
         ChemistryMath.Positive(ksp, nameof(ksp));
-        ChemistryMath.NotNegative(cationPresent, nameof(cationPresent));
-        ChemistryMath.NotNegative(anionPresent, nameof(anionPresent));
+        var presentCations = StandardState.Relative(cationPresent, nameof(cationPresent));
+        var presentAnions = StandardState.Relative(anionPresent, nameof(anionPresent));
         Expression[] p = [1];
         for (var i = 0; i < cations + anions; i++)
         {
-            p = Polynomials.Product(p, i < cations ? [cationPresent, cations] : [anionPresent, anions]);
+            p = Polynomials.Product(p, i < cations ? [presentCations, cations] : [presentAnions, anions]);
         }
 
         p[0] -= ksp;
@@ -331,21 +338,21 @@ public static class Solubility
 
         if (!Polynomials.IsNumeric(p))
         {
-            return Polynomials.IncreasingRoot(p);
+            return StandardState.Concentration(Polynomials.IncreasingRoot(p));
         }
 
         var lead = ((ConstantExpression)p[^1]).Value;
         var bound = (Rational)1 + p.Aggregate(Rational.Zero, (s, c) => s + Rational.Abs(((ConstantExpression)c).Value / lead));
-        return Polynomials.Root(p, Rational.Zero, bound).Tidy();
+        return StandardState.Concentration(Polynomials.Root(p, Rational.Zero, bound).Tidy());
     }
 
     /// <summary>Whether the ion product $[M]^m [A]^n$ exceeds $K_{sp}$; null if it cannot be decided.</summary>
-    public static bool? Precipitates(Expression ksp, int cations, int anions, Expression cation, Expression anion)
+    public static bool? Precipitates(Expression ksp, int cations, int anions, Si<Concentration> cation, Si<Concentration> anion)
     {
         Check(cations, anions);
         ChemistryMath.NotNegative(ksp, nameof(ksp));
-        ChemistryMath.NotNegative(cation, nameof(cation));
-        ChemistryMath.NotNegative(anion, nameof(anion));
-        return ChemistryMath.Sign(Expression.Pow(cation, cations) * Expression.Pow(anion, anions) - ksp) is { } s ? s > 0 : null;
+        var x = StandardState.Relative(cation, nameof(cation));
+        var y = StandardState.Relative(anion, nameof(anion));
+        return ChemistryMath.Sign(Expression.Pow(x, cations) * Expression.Pow(y, anions) - ksp) is { } s ? s > 0 : null;
     }
 }

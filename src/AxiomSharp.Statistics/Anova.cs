@@ -10,7 +10,7 @@ namespace AxiomSharp.Statistics;
 public sealed record AnovaRow(string Source, Rational SumOfSquares, int DegreesOfFreedom, Rational? MeanSquare, Rational? F, Rational? PValue);
 
 /// <summary>An analysis-of-variance table: the effects, then "Residual" and "Total".</summary>
-public sealed record AnovaTable(IReadOnlyList<AnovaRow> Rows)
+public sealed partial record AnovaTable(IReadOnlyList<AnovaRow> Rows)
 {
     /// <summary>The row with the given source name.</summary>
     public AnovaRow this[string source] => Rows.First(r => r.Source == source);

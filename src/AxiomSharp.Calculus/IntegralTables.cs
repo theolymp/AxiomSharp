@@ -6,18 +6,28 @@ namespace AxiomSharp.Calculus;
 /// <summary>
 /// Comprehensive integral tables and symbolic integration lookup system
 /// </summary>
-public static class IntegralTables
+public static partial class IntegralTables
 {
     /// <summary>
     /// Result of integral table lookup
     /// </summary>
-    public record IntegralResult(
+    public partial record IntegralResult(
         Expression? Integral,
         string IntegralForm,
-        string Method,
+        IntegrationRule Method,
         bool IsExact,
         IReadOnlyList<Expression>? Conditions = null
-    );
+    )
+    {
+        internal IntegralResult(Expression? integral, string integralForm, (IntegrationRule Rule, string Text) method, bool isExact,
+            IReadOnlyList<Expression>? conditions = null)
+            : this(integral, integralForm, method.Rule, isExact, conditions) => Description = method.Text;
+
+        /// <summary>The rule with its parameters as readable text.</summary>
+        public string Description { get => _description ?? Method.ToString(); init => _description = value; }
+
+        private readonly string? _description;
+    }
 
     /// <summary>
     /// Integration pattern for table lookup
@@ -39,7 +49,7 @@ public static class IntegralTables
     {
         Integral = r.Integral is null ? null : restore(r.Integral),
         IntegralForm = text(r.IntegralForm),
-        Method = text(r.Method),
+        Description = text(r.Description),
         Conditions = r.Conditions is null ? null : [.. r.Conditions.Select(restore)],
     };
 
@@ -83,14 +93,14 @@ public static class IntegralTables
         var combined = Antiderivatives.TryIntegrate(integrand, variable);
         if (combined is not null)
         {
-            return new IntegralResult(combined, $"∫{integrand} d{variable} = {combined}",
-                "Combination of integration rules (linearity, substitution, partial fractions, by parts)", true);
+            return new IntegralResult(combined, $"∫{ExpressionText.Factor(integrand)} d{variable} = {combined}",
+                (IntegrationRule.Combination, "Combination of integration rules (linearity, substitution, partial fractions, by parts)"), true);
         }
 
         return new IntegralResult(
             null,
-            $"∫{integrand} d{variable}",
-            "No pattern matched",
+            $"∫{ExpressionText.Factor(integrand)} d{variable}",
+            (IntegrationRule.None, "No pattern matched"),
             false
         );
     }
@@ -137,8 +147,8 @@ public static class IntegralTables
             var constantIntegral = expr * Expression.Variable(variable);
             return new IntegralResult(
                 constantIntegral,
-                $"∫{expr} d{variable} = {constantIntegral}",
-                "Constant integration",
+                $"∫{ExpressionText.Factor(expr)} d{variable} = {constantIntegral}",
+                (IntegrationRule.Constant, "Constant integration"),
                 true
             );
         }
@@ -151,7 +161,7 @@ public static class IntegralTables
             return new IntegralResult(
                 result,
                 $"∫{variable} d{variable} = {variable}²/2",
-                "Power rule (n=1)",
+                (IntegrationRule.PowerRule, "Power rule (n=1)"),
                 true
             );
         }
@@ -169,7 +179,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     logResult,
                     $"∫x⁻¹ dx = ln|x|",
-                    "Logarithmic integration",
+                    (IntegrationRule.Logarithmic, "Logarithmic integration"),
                     true
                 );
             }
@@ -181,7 +191,7 @@ public static class IntegralTables
             return new IntegralResult(
                 result,
                 $"∫x^{n} dx = x^{newExponent}/{newExponent}",
-                $"Power rule (n={n})",
+                (IntegrationRule.PowerRule, $"Power rule (n={n})"),
                 true
             );
         }
@@ -205,7 +215,7 @@ public static class IntegralTables
             return new IntegralResult(
                 Expression.Function("exp", Expression.Variable(variable)),
                 $"∫e^{variable} d{variable} = e^{variable}",
-                "Basic exponential integration",
+                (IntegrationRule.Exponential, "Basic exponential integration"),
                 true
             );
         }
@@ -220,8 +230,8 @@ public static class IntegralTables
                 var result = Expression.Function("exp", mult) / Expression.Constant(constant.Value);
                 return new IntegralResult(
                     result,
-                    $"∫e^({mult}) d{variable} = e^({mult})/{constant}",
-                    "Exponential with linear argument",
+                    $"∫e^({mult}) d{variable} = e^({mult})/{ExpressionText.Divisor(constant)}",
+                    (IntegrationRule.Exponential, "Exponential with linear argument"),
                     true
                 );
             }
@@ -238,8 +248,8 @@ public static class IntegralTables
 
             return new IntegralResult(
                 result,
-                $"∫{a}^{variable} d{variable} = {a}^{variable}/ln({a})",
-                "General exponential base",
+                $"∫{ExpressionText.Base(a)}^{variable} d{variable} = {ExpressionText.Base(a)}^{variable}/ln({a})",
+                (IntegrationRule.Exponential, "General exponential base"),
                 true,
                 new[] { Expression.Function("ne", a, Expression.Constant(Rational.One)) }
             );
@@ -267,7 +277,7 @@ public static class IntegralTables
             return new IntegralResult(
                 result,
                 $"∫ln({variable}) d{variable} = {variable}·ln({variable}) - {variable}",
-                "Integration by parts (ln integration)",
+                (IntegrationRule.ByParts, "Integration by parts (ln integration)"),
                 true,
                 new[] { Expression.Function("gt", Expression.Variable(variable), Expression.Constant(Rational.Zero)) }
             );
@@ -289,7 +299,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     result,
                     $"∫{variable}·ln({variable}) d{variable} = ({variable}²/2)·ln({variable}) - {variable}²/4",
-                    "Integration by parts (x·ln(x))",
+                    (IntegrationRule.ByParts, "Integration by parts (x·ln(x))"),
                     true
                 );
             }
@@ -318,7 +328,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         -Expression.Function("cos", Expression.Variable(variable)),
                         $"∫sin({variable}) d{variable} = -cos({variable})",
-                        "Basic sine integration",
+                        (IntegrationRule.Trigonometric, "Basic sine integration"),
                         true
                     );
 
@@ -326,7 +336,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("sin", Expression.Variable(variable)),
                         $"∫cos({variable}) d{variable} = sin({variable})",
-                        "Basic cosine integration",
+                        (IntegrationRule.Trigonometric, "Basic cosine integration"),
                         true
                     );
 
@@ -334,7 +344,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         -Expression.Function("ln", Expression.Function("abs", Expression.Function("cos", Expression.Variable(variable)))),
                         $"∫tan({variable}) d{variable} = -ln|cos({variable})|",
-                        "Basic tangent integration",
+                        (IntegrationRule.Trigonometric, "Basic tangent integration"),
                         true
                     );
 
@@ -345,7 +355,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         secResult,
                         $"∫sec({variable}) d{variable} = ln|sec({variable}) + tan({variable})|",
-                        "Basic secant integration",
+                        (IntegrationRule.Trigonometric, "Basic secant integration"),
                         true
                     );
 
@@ -356,7 +366,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         cscResult,
                         $"∫csc({variable}) d{variable} = -ln|csc({variable}) + cot({variable})|",
-                        "Basic cosecant integration",
+                        (IntegrationRule.Trigonometric, "Basic cosecant integration"),
                         true
                     );
 
@@ -364,7 +374,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("ln", Expression.Function("abs", Expression.Function("sin", Expression.Variable(variable)))),
                         $"∫cot({variable}) d{variable} = ln|sin({variable})|",
-                        "Basic cotangent integration",
+                        (IntegrationRule.Trigonometric, "Basic cotangent integration"),
                         true
                     );
             }
@@ -381,8 +391,8 @@ public static class IntegralTables
                             var sinResult = -Expression.Function("cos", arg) / Expression.Constant(coefficient.Value);
                             return new IntegralResult(
                                 sinResult,
-                                $"∫sin({arg}) d{variable} = -cos({arg})/{coefficient}",
-                                "Linear argument sine integration",
+                                $"∫sin({arg}) d{variable} = -cos({arg})/{ExpressionText.Divisor(coefficient)}",
+                                (IntegrationRule.Trigonometric, "Linear argument sine integration"),
                                 true
                             );
 
@@ -390,8 +400,8 @@ public static class IntegralTables
                             var cosResult = Expression.Function("sin", arg) / Expression.Constant(coefficient.Value);
                             return new IntegralResult(
                                 cosResult,
-                                $"∫cos({arg}) d{variable} = sin({arg})/{coefficient}",
-                                "Linear argument cosine integration",
+                                $"∫cos({arg}) d{variable} = sin({arg})/{ExpressionText.Divisor(coefficient)}",
+                                (IntegrationRule.Trigonometric, "Linear argument cosine integration"),
                                 true
                             );
                     }
@@ -418,7 +428,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             sin2Result,
                             $"∫sin²({variable}) d{variable} = {variable}/2 - sin(2{variable})/4",
-                            "Sin squared integration",
+                            (IntegrationRule.Trigonometric, "Sin squared integration"),
                             true
                         );
 
@@ -429,7 +439,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             cos2Result,
                             $"∫cos²({variable}) d{variable} = {variable}/2 + sin(2{variable})/4",
-                            "Cos squared integration",
+                            (IntegrationRule.Trigonometric, "Cos squared integration"),
                             true
                         );
 
@@ -437,7 +447,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             Expression.Function("tan", Expression.Variable(variable)),
                             $"∫sec²({variable}) d{variable} = tan({variable})",
-                            "Sec squared integration",
+                            (IntegrationRule.Trigonometric, "Sec squared integration"),
                             true
                         );
                 }
@@ -467,7 +477,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("cosh", Expression.Variable(variable)),
                         $"∫sinh({variable}) d{variable} = cosh({variable})",
-                        "Basic sinh integration",
+                        (IntegrationRule.Hyperbolic, "Basic sinh integration"),
                         true
                     );
 
@@ -475,7 +485,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("sinh", Expression.Variable(variable)),
                         $"∫cosh({variable}) d{variable} = sinh({variable})",
-                        "Basic cosh integration",
+                        (IntegrationRule.Hyperbolic, "Basic cosh integration"),
                         true
                     );
 
@@ -483,7 +493,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("ln", Expression.Function("cosh", Expression.Variable(variable))),
                         $"∫tanh({variable}) d{variable} = ln(cosh({variable}))",
-                        "Basic tanh integration",
+                        (IntegrationRule.Hyperbolic, "Basic tanh integration"),
                         true
                     );
 
@@ -491,7 +501,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("arctan", Expression.Function("sinh", Expression.Variable(variable))),
                         $"∫sech({variable}) d{variable} = arctan(sinh({variable}))",
-                        "Basic sech integration",
+                        (IntegrationRule.Hyperbolic, "Basic sech integration"),
                         true
                     );
 
@@ -499,7 +509,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("ln", Expression.Function("abs", Expression.Function("sinh", Expression.Variable(variable)))),
                         $"∫coth({variable}) d{variable} = ln|sinh({variable})|",
-                        "Basic coth integration",
+                        (IntegrationRule.Hyperbolic, "Basic coth integration"),
                         true
                     );
 
@@ -509,7 +519,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         cschResult,
                         $"∫csch({variable}) d{variable} = ln|tanh({variable}/2)|",
-                        "Basic csch integration",
+                        (IntegrationRule.Hyperbolic, "Basic csch integration"),
                         true
                     );
             }
@@ -573,8 +583,8 @@ public static class IntegralTables
 
                             return new IntegralResult(
                                 result,
-                                $"∫sin({a}x)cos({b}x) dx = [sin({aPlusB}x)/{aPlusB} - sin({aMinusB}x)/{aMinusB}]/2",
-                                "Product-to-sum formula",
+                                $"∫sin({ExpressionText.Factor(a)}x)cos({ExpressionText.Factor(b)}x) dx = [sin({ExpressionText.Factor(aPlusB)}x)/{ExpressionText.Divisor(aPlusB)} - sin({ExpressionText.Factor(aMinusB)}x)/{ExpressionText.Divisor(aMinusB)}]/2",
+                                (IntegrationRule.ProductToSum, "Product-to-sum formula"),
                                 true
                             );
                         }
@@ -590,7 +600,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             result,
                             $"∫sin({variable})cos({variable}) d{variable} = -cos(2{variable})/4",
-                            "sin(x)cos(x) product",
+                            (IntegrationRule.ProductToSum, "sin(x)cos(x) product"),
                             true
                         );
                     }
@@ -615,8 +625,8 @@ public static class IntegralTables
 
                         return new IntegralResult(
                             result,
-                            $"∫sin({a}x)sin({b}x) dx = [sin({aMinusB}x)/{aMinusB} - sin({aPlusB}x)/{aPlusB}]/2",
-                            "sin·sin product-to-sum",
+                            $"∫sin({ExpressionText.Factor(a)}x)sin({ExpressionText.Factor(b)}x) dx = [sin({ExpressionText.Factor(aMinusB)}x)/{ExpressionText.Divisor(aMinusB)} - sin({ExpressionText.Factor(aPlusB)}x)/{ExpressionText.Divisor(aPlusB)}]/2",
+                            (IntegrationRule.ProductToSum, "sin·sin product-to-sum"),
                             true
                         );
                     }
@@ -641,8 +651,8 @@ public static class IntegralTables
 
                         return new IntegralResult(
                             result,
-                            $"∫cos({a}x)cos({b}x) dx = [sin({aMinusB}x)/{aMinusB} + sin({aPlusB}x)/{aPlusB}]/2",
-                            "cos·cos product-to-sum",
+                            $"∫cos({ExpressionText.Factor(a)}x)cos({ExpressionText.Factor(b)}x) dx = [sin({ExpressionText.Factor(aMinusB)}x)/{ExpressionText.Divisor(aMinusB)} + sin({ExpressionText.Factor(aPlusB)}x)/{ExpressionText.Divisor(aPlusB)}]/2",
+                            (IntegrationRule.ProductToSum, "cos·cos product-to-sum"),
                             true
                         );
                     }
@@ -693,7 +703,7 @@ public static class IntegralTables
                                  Expression.Constant(b.Value) * Expression.Function("cos", Expression.Constant(b.Value) * x)) /
                                 denominator;
 
-                        formula = $"∫e^({a}x)sin({b}x) dx = e^({a}x)[{a}·sin({b}x) - {b}·cos({b}x)]/({a}²+{b}²)";
+                        formula = $"∫e^({ExpressionText.Factor(a)}x)sin({ExpressionText.Factor(b)}x) dx = e^({ExpressionText.Factor(a)}x)[{ExpressionText.Factor(a)}·sin({ExpressionText.Factor(b)}x) - {ExpressionText.Factor(b)}·cos({ExpressionText.Factor(b)}x)]/({ExpressionText.Base(a)}²+{ExpressionText.Base(b)}²)";
                     }
                     else // cos
                     {
@@ -703,13 +713,13 @@ public static class IntegralTables
                                  Expression.Constant(b.Value) * Expression.Function("sin", Expression.Constant(b.Value) * x)) /
                                 denominator;
 
-                        formula = $"∫e^({a}x)cos({b}x) dx = e^({a}x)[{a}·cos({b}x) + {b}·sin({b}x)]/({a}²+{b}²)";
+                        formula = $"∫e^({ExpressionText.Factor(a)}x)cos({ExpressionText.Factor(b)}x) dx = e^({ExpressionText.Factor(a)}x)[{ExpressionText.Factor(a)}·cos({ExpressionText.Factor(b)}x) + {ExpressionText.Factor(b)}·sin({ExpressionText.Factor(b)}x)]/({ExpressionText.Base(a)}²+{ExpressionText.Base(b)}²)";
                     }
 
                     return new IntegralResult(
                         result,
                         formula,
-                        "Exponential-trigonometric integration",
+                        (IntegrationRule.ExponentialTrigonometric, "Exponential-trigonometric integration"),
                         true
                     );
                 }
@@ -746,7 +756,7 @@ public static class IntegralTables
                     case "x²+a²":
                         // ∫1/(x²+a²) dx = (1/a)arctan(x/a)
                         result = Expression.Function("arctan", x / Expression.Constant(a)) / Expression.Constant(a);
-                        formula = $"∫1/({variable}²+{a}²) d{variable} = (1/{a})arctan({variable}/{a})";
+                        formula = $"∫1/({variable}²+{ExpressionText.Base(a)}²) d{variable} = (1/{ExpressionText.Divisor(a)})arctan({variable}/{ExpressionText.Divisor(a)})";
                         break;
 
                     case "x²-a²":
@@ -754,7 +764,7 @@ public static class IntegralTables
                         result = Expression.Function("ln", Expression.Function("abs",
                                     (x - Expression.Constant(a)) / (x + Expression.Constant(a)))) /
                                 (Expression.Constant(new Rational(2)) * Expression.Constant(a));
-                        formula = $"∫1/({variable}²-{a}²) d{variable} = (1/2{a})ln|({variable}-{a})/({variable}+{a})|";
+                        formula = $"∫1/({variable}²-{ExpressionText.Base(a)}²) d{variable} = (1/2{ExpressionText.Base(a)})ln|({variable}-{ExpressionText.Factor(a)})/({variable}+{ExpressionText.Factor(a)})|";
                         break;
 
                     case "a²-x²":
@@ -762,7 +772,7 @@ public static class IntegralTables
                         result = Expression.Function("ln", Expression.Function("abs",
                                     (Expression.Constant(a) + x) / (Expression.Constant(a) - x))) /
                                 (Expression.Constant(new Rational(2)) * Expression.Constant(a));
-                        formula = $"∫1/({a}²-{variable}²) d{variable} = (1/2{a})ln|({a}+{variable})/({a}-{variable})|";
+                        formula = $"∫1/({ExpressionText.Base(a)}²-{variable}²) d{variable} = (1/2{ExpressionText.Base(a)})ln|({ExpressionText.Factor(a)}+{variable})/({ExpressionText.Factor(a)}-{variable})|";
                         break;
 
                     default:
@@ -772,7 +782,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     result,
                     formula,
-                    "Rational with quadratic denominator",
+                    (IntegrationRule.RationalFunction, "Rational with quadratic denominator"),
                     true,
                     quadType == "x²+a²" ? null :
                         new[] { Expression.Function("ne", x * x, Expression.Constant(a * a)) }
@@ -794,7 +804,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     Expression.Function("RationalIntegral", expr, Expression.Variable(variable)),
                     $"∫({numerator})/({denominator}) d{variable}",
-                    "General rational function",
+                    (IntegrationRule.RationalFunction, "General rational function"),
                     false
                 );
             }
@@ -832,7 +842,7 @@ public static class IntegralTables
                                     Expression.Constant(a * a) - x * x) +
                                 (Expression.Constant(a * a) / Expression.Constant(new Rational(2))) *
                                 Expression.Function("arcsin", x / Expression.Constant(a));
-                        formula = $"∫√({a}²-{variable}²) d{variable} = ({variable}/2)√({a}²-{variable}²) + ({a}²/2)arcsin({variable}/{a})";
+                        formula = $"∫√({ExpressionText.Base(a)}²-{variable}²) d{variable} = ({variable}/2)√({ExpressionText.Base(a)}²-{variable}²) + ({ExpressionText.Base(a)}²/2)arcsin({variable}/{a})";
                         break;
 
                     case "x²+a²":
@@ -842,7 +852,7 @@ public static class IntegralTables
                                 (Expression.Constant(a * a) / Expression.Constant(new Rational(2))) *
                                 Expression.Function("ln", Expression.Function("abs",
                                     x + Expression.Function("sqrt", x * x + Expression.Constant(a * a))));
-                        formula = $"∫√({variable}²+{a}²) d{variable} = ({variable}/2)√({variable}²+{a}²) + ({a}²/2)ln|{variable}+√({variable}²+{a}²)|";
+                        formula = $"∫√({variable}²+{ExpressionText.Base(a)}²) d{variable} = ({variable}/2)√({variable}²+{ExpressionText.Base(a)}²) + ({ExpressionText.Base(a)}²/2)ln|{variable}+√({variable}²+{ExpressionText.Base(a)}²)|";
                         break;
 
                     case "x²-a²":
@@ -852,7 +862,7 @@ public static class IntegralTables
                                 (Expression.Constant(a * a) / Expression.Constant(new Rational(2))) *
                                 Expression.Function("ln", Expression.Function("abs",
                                     x + Expression.Function("sqrt", x * x - Expression.Constant(a * a))));
-                        formula = $"∫√({variable}²-{a}²) d{variable} = ({variable}/2)√({variable}²-{a}²) - ({a}²/2)ln|{variable}+√({variable}²-{a}²)|";
+                        formula = $"∫√({variable}²-{ExpressionText.Base(a)}²) d{variable} = ({variable}/2)√({variable}²-{ExpressionText.Base(a)}²) - ({ExpressionText.Base(a)}²/2)ln|{variable}+√({variable}²-{ExpressionText.Base(a)}²)|";
                         break;
 
                     default:
@@ -862,7 +872,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     result,
                     formula,
-                    "Square root of quadratic",
+                    (IntegrationRule.SquareRoot, "Square root of quadratic"),
                     true,
                     quadType == "a²-x²" ?
                         new[] { Expression.Function("le", Expression.Function("abs", x), Expression.Constant(a)) } :
@@ -890,21 +900,21 @@ public static class IntegralTables
                     case "a²-x²":
                         // ∫1/√(a²-x²) dx = arcsin(x/a)
                         result = Expression.Function("arcsin", x / Expression.Constant(a));
-                        formula = $"∫1/√({a}²-{variable}²) d{variable} = arcsin({variable}/{a})";
+                        formula = $"∫1/√({ExpressionText.Base(a)}²-{variable}²) d{variable} = arcsin({variable}/{a})";
                         break;
 
                     case "x²+a²":
                         // ∫1/√(x²+a²) dx = ln|x+√(x²+a²)|
                         result = Expression.Function("ln", Expression.Function("abs",
                                     x + Expression.Function("sqrt", x * x + Expression.Constant(a * a))));
-                        formula = $"∫1/√({variable}²+{a}²) d{variable} = ln|{variable}+√({variable}²+{a}²)|";
+                        formula = $"∫1/√({variable}²+{ExpressionText.Base(a)}²) d{variable} = ln|{variable}+√({variable}²+{ExpressionText.Base(a)}²)|";
                         break;
 
                     case "x²-a²":
                         // ∫1/√(x²-a²) dx = ln|x+√(x²-a²)|
                         result = Expression.Function("ln", Expression.Function("abs",
                                     x + Expression.Function("sqrt", x * x - Expression.Constant(a * a))));
-                        formula = $"∫1/√({variable}²-{a}²) d{variable} = ln|{variable}+√({variable}²-{a}²)|";
+                        formula = $"∫1/√({variable}²-{ExpressionText.Base(a)}²) d{variable} = ln|{variable}+√({variable}²-{ExpressionText.Base(a)}²)|";
                         break;
 
                     default:
@@ -914,7 +924,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     result,
                     formula,
-                    "Reciprocal of square root",
+                    (IntegrationRule.SquareRoot, "Reciprocal of square root"),
                     true,
                     quadType == "a²-x²" ?
                         new[] { Expression.Function("lt", Expression.Function("abs", x), Expression.Constant(a)) } :
@@ -959,7 +969,7 @@ public static class IntegralTables
             return new IntegralResult(
                 result,
                 $"∫x^({exponent}) dx = x^({newExponent})/{newExponent}",
-                "Fractional power rule",
+                (IntegrationRule.PowerRule, "Fractional power rule"),
                 true,
                 exponent < Rational.Zero ?
                     new[] { Expression.Function("ne", x, Expression.Constant(Rational.Zero)) } : null
@@ -984,7 +994,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         $"∫{n}√{variable} d{variable} = ({n}/{n + 1}){variable}^({n + 1}/{n})",
-                        $"{n}th root integration",
+                        (IntegrationRule.PowerRule, $"{n}th root integration"),
                         true,
                         n % 2 == 0 ?
                             new[] { Expression.Function("ge", x, Expression.Constant(Rational.Zero)) } : null
@@ -1023,7 +1033,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         $"∫log_{baseValue}({variable}) d{variable} = {variable}·log_{baseValue}({variable}) - {variable}/ln({baseValue})",
-                        $"Logarithm base {baseValue} integration",
+                        (IntegrationRule.Logarithmic, $"Logarithm base {baseValue} integration"),
                         true,
                         new[] { Expression.Function("gt", x, Expression.Constant(Rational.Zero)) }
                     );
@@ -1049,7 +1059,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         $"∫ln²({variable}) d{variable} = {variable}·ln²({variable}) - 2{variable}·ln({variable}) + 2{variable}",
-                        "ln² integration by parts",
+                        (IntegrationRule.ByParts, "ln² integration by parts"),
                         true,
                         new[] { Expression.Function("gt", x, Expression.Constant(Rational.Zero)) }
                     );
@@ -1061,7 +1071,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         Expression.Function("IntegralLnPower", Expression.Constant(n), x),
                         formula,
-                        $"ln^{n} integration (recursive)",
+                        (IntegrationRule.ByParts, $"ln^{n} integration (recursive)"),
                         false
                     );
                 }
@@ -1093,7 +1103,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         $"∫{variable}^{n}·ln({variable}) d{variable} = {variable}^{nPlus1}/{nPlus1}·[ln({variable}) - 1/{nPlus1}]",
-                        "x^n·ln(x) integration by parts",
+                        (IntegrationRule.ByParts, "x^n·ln(x) integration by parts"),
                         true,
                         new[] { Expression.Function("gt", x, Expression.Constant(Rational.Zero)) }
                     );
@@ -1130,7 +1140,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         "∫_{-∞}^{∞} e^(-x²) dx = √π",
-                        "Gaussian integral",
+                        (IntegrationRule.SpecialDefiniteIntegral, "Gaussian integral"),
                         true
                     );
                 }
@@ -1144,7 +1154,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         "∫_0^∞ e^(-x²) dx = √π/2",
-                        "Half-Gaussian integral",
+                        (IntegrationRule.SpecialDefiniteIntegral, "Half-Gaussian integral"),
                         true
                     );
                 }
@@ -1165,7 +1175,7 @@ public static class IntegralTables
                 return new IntegralResult(
                     result,
                     "∫_0^∞ sin(x)/x dx = π/2",
-                    "Dirichlet integral",
+                    (IntegrationRule.SpecialDefiniteIntegral, "Dirichlet integral"),
                     true
                 );
             }
@@ -1190,7 +1200,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         "∫_0^∞ cos(x²) dx = √(π/2)/2",
-                        "Fresnel cosine integral",
+                        (IntegrationRule.SpecialDefiniteIntegral, "Fresnel cosine integral"),
                         true
                     );
                 }
@@ -1212,7 +1222,7 @@ public static class IntegralTables
                     return new IntegralResult(
                         result,
                         "∫_0^∞ sin(x²) dx = √(π/2)/2",
-                        "Fresnel sine integral",
+                        (IntegrationRule.SpecialDefiniteIntegral, "Fresnel sine integral"),
                         true
                     );
                 }
@@ -1261,8 +1271,8 @@ public static class IntegralTables
 
             return new IntegralResult(
                 result,
-                $"∫{u}·d({v}) = {u}·{v} - ∫{v}·d({u})",
-                "Integration by parts",
+                $"∫{ExpressionText.Factor(u)}·d({v}) = {ExpressionText.Factor(u)}·{ExpressionText.Factor(v)} - ∫{ExpressionText.Factor(v)}·d({u})",
+                (IntegrationRule.ByParts, "Integration by parts"),
                 true
             );
         }
@@ -1301,7 +1311,7 @@ public static class IntegralTables
                 Expression.Function("ReductionFormula", firstTerm,
                                   Expression.Constant(coefficient), reducedIntegrand),
                 $"∫sin^{n}(x) dx = -sin^{n - 1}(x)cos(x)/{n} + ({n - 1}/{n})∫sin^{n - 2}(x) dx",
-                "Sine power reduction formula",
+                (IntegrationRule.ReductionFormula, "Sine power reduction formula"),
                 false
             );
         }
@@ -1328,7 +1338,7 @@ public static class IntegralTables
                 Expression.Function("ReductionFormula", firstTerm,
                                   Expression.Constant(coefficient), reducedIntegrand),
                 $"∫cos^{n}(x) dx = cos^{n - 1}(x)sin(x)/{n} + ({n - 1}/{n})∫cos^{n - 2}(x) dx",
-                "Cosine power reduction formula",
+                (IntegrationRule.ReductionFormula, "Cosine power reduction formula"),
                 false
             );
         }
@@ -1359,7 +1369,7 @@ public static class IntegralTables
                     Expression.Function("ReductionFormula", firstTerm,
                                       Expression.Constant(new Rational(-n)), reducedIntegrand),
                     $"∫x^{n} e^x dx = x^{n} e^x - {n}∫x^{n - 1} e^x dx",
-                    "x^n·e^x reduction formula",
+                    (IntegrationRule.ReductionFormula, "x^n·e^x reduction formula"),
                     false
                 );
             }
@@ -1584,7 +1594,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arcsinResult,
                             $"∫arcsin({variable}) d{variable} = {variable}·arcsin({variable}) + √(1-{variable}²)",
-                            "Arcsin integration by parts",
+                            (IntegrationRule.InverseFunction, "Arcsin integration by parts"),
                             true,
                             new[] { Expression.Function("and",
                                 Expression.Function("ge", x, Expression.Constant(new Rational(-1))),
@@ -1597,7 +1607,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccosResult,
                             $"∫arccos({variable}) d{variable} = {variable}·arccos({variable}) - √(1-{variable}²)",
-                            "Arccos integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccos integration by parts"),
                             true,
                             new[] { Expression.Function("and",
                                 Expression.Function("ge", x, Expression.Constant(new Rational(-1))),
@@ -1611,7 +1621,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arctanResult,
                             $"∫arctan({variable}) d{variable} = {variable}·arctan({variable}) - ½ln(1+{variable}²)",
-                            "Arctan integration by parts",
+                            (IntegrationRule.InverseFunction, "Arctan integration by parts"),
                             true
                         );
 
@@ -1622,7 +1632,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccotResult,
                             $"∫arccot({variable}) d{variable} = {variable}·arccot({variable}) + ½ln(1+{variable}²)",
-                            "Arccot integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccot integration by parts"),
                             true
                         );
 
@@ -1633,7 +1643,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arcsecResult,
                             $"∫arcsec({variable}) d{variable} = {variable}·arcsec({variable}) - ln|{variable}+√({variable}²-1)|",
-                            "Arcsec integration by parts",
+                            (IntegrationRule.InverseFunction, "Arcsec integration by parts"),
                             true,
                             new[] { Expression.Function("or",
                                 Expression.Function("le", x, Expression.Constant(new Rational(-1))),
@@ -1647,7 +1657,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccscResult,
                             $"∫arccsc({variable}) d{variable} = {variable}·arccsc({variable}) + ln|{variable}+√({variable}²-1)|",
-                            "Arccsc integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccsc integration by parts"),
                             true,
                             new[] { Expression.Function("or",
                                 Expression.Function("le", x, Expression.Constant(new Rational(-1))),
@@ -1662,7 +1672,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arcsinhResult,
                             $"∫arcsinh({variable}) d{variable} = {variable}·arcsinh({variable}) - √({variable}²+1)",
-                            "Arcsinh integration by parts",
+                            (IntegrationRule.InverseFunction, "Arcsinh integration by parts"),
                             true
                         );
 
@@ -1673,7 +1683,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccoshResult,
                             $"∫arccosh({variable}) d{variable} = {variable}·arccosh({variable}) - √({variable}²-1)",
-                            "Arccosh integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccosh integration by parts"),
                             true,
                             new[] { Expression.Function("ge", x, Expression.Constant(Rational.One)) }
                         );
@@ -1686,7 +1696,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arctanhResult,
                             $"∫arctanh({variable}) d{variable} = {variable}·arctanh({variable}) + ½ln(1-{variable}²)",
-                            "Arctanh integration by parts",
+                            (IntegrationRule.InverseFunction, "Arctanh integration by parts"),
                             true,
                             new[] { Expression.Function("and",
                                 Expression.Function("gt", x, Expression.Constant(new Rational(-1))),
@@ -1701,7 +1711,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccothResult,
                             $"∫arccoth({variable}) d{variable} = {variable}·arccoth({variable}) + ½ln({variable}²-1)",
-                            "Arccoth integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccoth integration by parts"),
                             true,
                             new[] { Expression.Function("or",
                                 Expression.Function("lt", x, Expression.Constant(new Rational(-1))),
@@ -1716,7 +1726,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arcsechResult,
                             $"∫arcsech({variable}) d{variable} = {variable}·arcsech({variable}) + arctan(√((1-{variable}²)/{variable}²))",
-                            "Arcsech integration by parts",
+                            (IntegrationRule.InverseFunction, "Arcsech integration by parts"),
                             true,
                             new[] { Expression.Function("and",
                                 Expression.Function("gt", x, Expression.Constant(Rational.Zero)),
@@ -1732,7 +1742,7 @@ public static class IntegralTables
                         return new IntegralResult(
                             arccschResult,
                             $"∫arccsch({variable}) d{variable} = {variable}·arccsch({variable}) + ln|{variable}+√(1+{variable}²)/|{variable}||",
-                            "Arccsch integration by parts",
+                            (IntegrationRule.InverseFunction, "Arccsch integration by parts"),
                             true,
                             new[] { Expression.Function("ne", x, Expression.Constant(Rational.Zero)) }
                         );

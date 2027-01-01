@@ -86,7 +86,12 @@ public static class InfiniteSeries
         /// <summary>The sum (or its numerical estimate) when the series converges.</summary>
         public Rational? Sum { get; set; }
         /// <summary>Name of the convergence test that produced the verdict.</summary>
-        public string TestMethod { get; set; } = string.Empty;
+        public ConvergenceTest TestMethod { get; set; }
+
+        /// <summary>The test and its outcome as readable text.</summary>
+        public string Description { get => _description ?? TestMethod.ToString(); set => _description = value; }
+
+        private string? _description;
         /// <summary>Characteristic value of the test, for example the limit of $|a_{n+1}/a_n|$.</summary>
         public Rational? TestValue { get; set; }
         /// <summary>Number of terms that were evaluated.</summary>
@@ -103,7 +108,7 @@ public static class InfiniteSeries
                             Converges switch { true => "Converges", false => "Diverges", null => "Undecided" };
 
             var sumStr = Sum.HasValue ? $", sum ≈ {Sum}" : "";
-            return $"{convergence} ({TestMethod}){sumStr}";
+            return $"{convergence} ({Description}){sumStr}";
         }
     }
 
@@ -254,7 +259,7 @@ public static class InfiniteSeries
             var r2 = R(2 * n);
             if (r1 is null || r2 is null)
             {
-                return new ConvergenceResult { Converges = null, TestMethod = "Ratio test", Details = "Insufficient non-zero terms" };
+                return new ConvergenceResult { Converges = null, TestMethod = ConvergenceTest.RatioTest, Description = "Ratio test", Details = "Insufficient non-zero terms" };
             }
             var limit = r1.Value == r2.Value ? r1.Value : 2 * r2.Value - r1.Value;
             bool inconclusive = Rational.Abs(limit - 1) < new Rational(1, 1000);
@@ -263,7 +268,8 @@ public static class InfiniteSeries
             {
                 Converges = inconclusive ? null : limit < Rational.One,
                 AbsolutelyConverges = inconclusive ? null : limit < Rational.One,
-                TestMethod = "Ratio test",
+                TestMethod = ConvergenceTest.RatioTest,
+                Description = "Ratio test",
                 TestValue = limit,
                 TermsComputed = 2 * n + 1,
                 Details = inconclusive ? "Test inconclusive (limit = 1)" :
@@ -291,7 +297,7 @@ public static class InfiniteSeries
             var r2 = Raabe(2 * n);
             if (r1 is null || r2 is null)
             {
-                return new ConvergenceResult { Converges = null, TestMethod = "Gauss test", Details = "Insufficient non-zero terms" };
+                return new ConvergenceResult { Converges = null, TestMethod = ConvergenceTest.GaussTest, Description = "Gauss test", Details = "Insufficient non-zero terms" };
             }
 
             var R = r1.Value == r2.Value ? r1.Value : 2 * r2.Value - r1.Value;
@@ -301,7 +307,8 @@ public static class InfiniteSeries
             {
                 Converges = converges,
                 AbsolutelyConverges = converges,
-                TestMethod = "Gauss test",
+                TestMethod = ConvergenceTest.GaussTest,
+                Description = "Gauss test",
                 TestValue = R,
                 TermsComputed = 2 * n + 1,
                 Details = converges ? "R > 1: series converges absolutely" : "R <= 1: series of absolute values diverges"
@@ -319,7 +326,7 @@ public static class InfiniteSeries
             var (a1, a2, a4) = (Rational.Abs(series.GetTerm(n)), Rational.Abs(series.GetTerm(2 * n)), Rational.Abs(series.GetTerm(4 * n)));
             if (a1.IsZero || a2.IsZero || a4.IsZero)
             {
-                return new ConvergenceResult { Converges = null, TestMethod = "Root test", Details = "Insufficient non-zero terms" };
+                return new ConvergenceResult { Converges = null, TestMethod = ConvergenceTest.RootTest, Description = "Root test", Details = "Insufficient non-zero terms" };
             }
 
             var q = RationalMath.Root(a4 / a2, n, 30) * RationalMath.Root(a1 / a2, n, 30);    // r(2N)^2 = (a4/a2)^(1/N)
@@ -328,7 +335,8 @@ public static class InfiniteSeries
             {
                 Converges = converges,
                 AbsolutelyConverges = converges,
-                TestMethod = "Root test",
+                TestMethod = ConvergenceTest.RootTest,
+                Description = "Root test",
                 TestValue = q,
                 TermsComputed = 3,
                 Details = converges switch { true => "Series converges absolutely", false => "Series diverges", null => "Test inconclusive (limit = 1)" }
@@ -366,7 +374,8 @@ public static class InfiniteSeries
             {
                 Converges = majorant ? true : null,
                 AbsolutelyConverges = majorant ? true : null,
-                TestMethod = "Comparison test",
+                TestMethod = ConvergenceTest.ComparisonTest,
+                Description = "Comparison test",
                 Details = !allTermsValid ? "Terms not consistently smaller than comparison series"
                     : majorant ? "Terms bounded by an absolutely convergent series" : "The comparison series is not known to converge absolutely"
             };
@@ -395,7 +404,8 @@ public static class InfiniteSeries
                 return new ConvergenceResult
                 {
                     Converges = null,
-                    TestMethod = "Limit comparison test",
+                    TestMethod = ConvergenceTest.LimitComparisonTest,
+                    Description = "Limit comparison test",
                     Details = "Comparison series has zero terms"
                 };
             }
@@ -408,7 +418,8 @@ public static class InfiniteSeries
             {
                 Converges = verdict == true ? true : null,
                 AbsolutelyConverges = verdict,
-                TestMethod = "Limit comparison test",
+                TestMethod = ConvergenceTest.LimitComparisonTest,
+                Description = "Limit comparison test",
                 TestValue = last,
                 Details = !settled ? "The ratio of the terms does not settle at a positive value"
                     : verdict switch { true => "Both series converge absolutely", false => "Neither series converges absolutely", null => "The comparison series is undecided" }
@@ -443,7 +454,7 @@ public static class InfiniteSeries
             }
             if (!isAlternating)
             {
-                return new ConvergenceResult { Converges = null, TestMethod = "Alternating series test", Details = "Series is not alternating" };
+                return new ConvergenceResult { Converges = null, TestMethod = ConvergenceTest.LeibnizTest, Description = "Alternating series test", Details = "Series is not alternating" };
             }
 
             bool approachesZero = TermsApproachZero(series, testTerms);
@@ -460,7 +471,8 @@ public static class InfiniteSeries
             {
                 Converges = converges,
                 AbsolutelyConverges = absolute,
-                TestMethod = "Alternating series test",
+                TestMethod = ConvergenceTest.LeibnizTest,
+                Description = "Alternating series test",
                 TermsComputed = testTerms,
                 Details = converges
                     ? (absolute == true ? "Series converges absolutely" : "Series converges conditionally (alternating, terms decreasing to zero)")
@@ -498,7 +510,8 @@ public static class InfiniteSeries
                 {
                     Converges = false,
                     AbsolutelyConverges = false,
-                    TestMethod = "Term test",
+                    TestMethod = ConvergenceTest.TermTest,
+                    Description = "Term test",
                     Details = "Terms do not tend to zero"
                 };
             }
@@ -560,7 +573,8 @@ public static class InfiniteSeries
                         {
                             Converges = true,
                             Sum = sum,
-                            TestMethod = "Direct summation",
+                            TestMethod = ConvergenceTest.DirectSummation,
+                            Description = "Direct summation",
                             TermsComputed = n - series.StartIndex + 1,
                             ErrorEstimate = maxChange
                         };
@@ -572,7 +586,8 @@ public static class InfiniteSeries
             {
                 Converges = false,
                 Sum = sum,
-                TestMethod = "Direct summation (did not converge)",
+                TestMethod = ConvergenceTest.DirectSummation,
+                Description = "Direct summation (did not converge)",
                 TermsComputed = maxTerms - series.StartIndex + 1
             };
         }
@@ -587,7 +602,8 @@ public static class InfiniteSeries
                 return new ConvergenceResult
                 {
                     Converges = false,
-                    TestMethod = "Geometric series formula",
+                    TestMethod = ConvergenceTest.GeometricSeries,
+                    Description = "Geometric series formula",
                     Details = $"|r| = {Rational.Abs(commonRatio)} ≥ 1"
                 };
             }
@@ -599,7 +615,8 @@ public static class InfiniteSeries
                 Converges = true,
                 AbsolutelyConverges = true,
                 Sum = sum,
-                TestMethod = "Geometric series formula",
+                TestMethod = ConvergenceTest.GeometricSeries,
+                Description = "Geometric series formula",
                 Details = $"Sum = a/(1-r) = {firstTerm}/(1-{commonRatio}) = {sum}"
             };
         }
@@ -644,7 +661,8 @@ public static class InfiniteSeries
                                 {
                                     Converges = true,
                                     Sum = accelerated.Last(),
-                                    TestMethod = "Aitken acceleration",
+                                    TestMethod = ConvergenceTest.AitkenAcceleration,
+                                    Description = "Aitken acceleration",
                                     TermsComputed = n + 1,
                                     ErrorEstimate = change
                                 };
@@ -656,7 +674,8 @@ public static class InfiniteSeries
                 return new ConvergenceResult
                 {
                     Converges = false,
-                    TestMethod = "Aitken acceleration (no convergence)",
+                    TestMethod = ConvergenceTest.AitkenAcceleration,
+                    Description = "Aitken acceleration (no convergence)",
                     TermsComputed = partialSums.Length
                 };
             }
@@ -716,7 +735,8 @@ public static class InfiniteSeries
                     {
                         Converges = error < tolerance,
                         Sum = finalSum,
-                        TestMethod = "Euler transformation",
+                        TestMethod = ConvergenceTest.EulerTransformation,
+                        Description = "Euler transformation",
                         ErrorEstimate = error
                     };
                 }
@@ -724,7 +744,8 @@ public static class InfiniteSeries
                 return new ConvergenceResult
                 {
                     Converges = false,
-                    TestMethod = "Euler transformation (insufficient data)"
+                    TestMethod = ConvergenceTest.EulerTransformation,
+                    Description = "Euler transformation (insufficient data)"
                 };
             }
 

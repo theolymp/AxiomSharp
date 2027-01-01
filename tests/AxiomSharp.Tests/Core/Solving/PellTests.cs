@@ -50,7 +50,7 @@ public class PellTests
     {
         var (x, y) = Unknowns();
         var s = Solver.Solve([(x * x - 2 * y * y, 1)], [x, y], x > 0, y > 0);
-        Assert.Equal(("Pell equation", SolutionStatus.Complete), (s.Method, s.Status));
+        Assert.Equal((SolutionMethod.PellEquation, SolutionStatus.Complete), (s.Method, s.Status));
         Assert.Equal(["x = 3, y = 2", "x = 17, y = 12", "x = 99, y = 70"], Enumerable.Range(0, 3).Select(k => s.Point.At(k).ToString()));
         Assert.Throws<ArgumentException>(() => s.Point.At(-1));
         Assert.Throws<ArgumentException>(() => s.Point.At());

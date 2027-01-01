@@ -19,7 +19,7 @@ public class HypothesisTestingTests
         var sample = new[] { new Rational(10), new Rational(12), new Rational(14), new Rational(11), new Rational(13) };
         var result = StatisticalTests.OneSampleTTest(sample, new Rational(10));
 
-        Assert.Equal("One-Sample t-Test", result.TestName);
+        Assert.Equal(StatisticalTest.OneSampleT, result.TestName);
         AssertValidPValue(result.PValue);
         Assert.True(result.TestStatistic > Rational.Zero); // mean 12 > mu0 10
     }
@@ -37,7 +37,7 @@ public class HypothesisTestingTests
     {
         var result = StatisticalTests.TwoSampleTTest(new[] { new Rational(10), new Rational(12), new Rational(14) }, new[] { new Rational(8), new Rational(9), new Rational(11) }, equalVariances: true);
 
-        Assert.Equal("Two-Sample t-Test", result.TestName);
+        Assert.Equal(StatisticalTest.TwoSampleT, result.TestName);
         AssertValidPValue(result.PValue);
         Assert.True(result.TestStatistic > Rational.Zero); // mean1 12 > mean2 28/3
     }
@@ -55,7 +55,7 @@ public class HypothesisTestingTests
     {
         var result = StatisticalTests.TwoSampleTTest(new[] { new Rational(10), new Rational(15), new Rational(20) }, new[] { new Rational(5), new Rational(6), new Rational(7), new Rational(8) }, equalVariances: false);
 
-        Assert.Equal("Welch's t-Test", result.TestName);
+        Assert.Equal(StatisticalTest.WelchT, result.TestName);
         AssertValidPValue(result.PValue);
         Assert.True(result.TestStatistic > Rational.Zero);
     }
@@ -73,7 +73,7 @@ public class HypothesisTestingTests
     {
         var result = StatisticalTests.PairedTTest(new[] { new Rational(10), new Rational(12), new Rational(14) }, new[] { new Rational(12), new Rational(14), new Rational(17) });
 
-        Assert.Equal("One-Sample t-Test", result.TestName); // paired test delegates to one-sample test on differences
+        Assert.Equal(StatisticalTest.OneSampleT, result.TestName); // paired test delegates to one-sample test on differences
         AssertValidPValue(result.PValue);
         Assert.True(result.TestStatistic < Rational.Zero); // before < after
     }
@@ -178,7 +178,7 @@ public class HypothesisTestingTests
         // R1 = 2+4+6 = 12, U1 = 12 - 3*4/2 = 6; R2 = 16, U2 = 16 - 4*5/2 = 6; U = min = 6
         var result = StatisticalTests.MannWhitneyUTest(new[] { new Rational(10), new Rational(15), new Rational(20) }, new[] { new Rational(5), new Rational(12), new Rational(18), new Rational(25) });
 
-        Assert.Equal("Mann-Whitney U Test", result.TestName);
+        Assert.Equal(StatisticalTest.MannWhitneyU, result.TestName);
         Assert.Equal(new Rational(6), result.TestStatistic);
         AssertValidPValue(result.PValue);
     }
@@ -223,7 +223,7 @@ public class HypothesisTestingTests
         var data = new Rational[] { 148, 154, 158, 160, 161, 162, 166, 170, 182, 195 };
         var result = AdvancedHypothesisTesting.ShapiroWilkTest(data);
 
-        Assert.Equal("Shapiro-Wilk Normality Test", result.TestName);
+        Assert.Equal(StatisticalTest.ShapiroWilk, result.TestName);
         AssertClose(0.9080491141243593, result.TestStatistic, 1e-5);
         AssertClose(0.26785755768238645, result.PValue, 1e-4);
         Assert.True(result.CriticalValue < result.TestStatistic); // p > 0.05: not rejected

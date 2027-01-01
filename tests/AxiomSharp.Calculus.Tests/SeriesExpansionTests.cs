@@ -12,7 +12,7 @@ public class SeriesExpansionTests
     private static void Is(Convergence expected, E term, bool? absolute = null)
     {
         var r = SeriesAnalysis.Test(term, n);
-        Assert.True(r.Convergence == expected, $"{term}: {r.Convergence} ({r.Test})");
+        Assert.True(r.Convergence == expected, $"{term}: {r.Convergence} ({r.Description})");
         if (absolute is { } a)
         {
             Assert.Equal(a, r.Absolute);
@@ -63,6 +63,6 @@ public class SeriesExpansionTests
         // sqrt(2n+1) - sqrt(2n) has the coefficient sqrt 2
         var r = SeriesAnalysis.Test(E.Sqrt(2 * n + 1) - E.Sqrt(2 * n) - E.Sqrt(2) / (4 * E.Sqrt(n)), n);
         Assert.Equal(Convergence.Undecided, r.Convergence);
-        Assert.Contains("irrational coefficient", r.Test);
+        Assert.Contains("irrational coefficient", r.Description);
     }
 }

@@ -19,7 +19,7 @@ public enum Convergence
 /// <param name="Exact">The exact value (limits of an antiderivative), if known.</param>
 /// <param name="Value">The value: exact (40 digits) if <see cref="Exact"/> is set, otherwise a numerical approximation; <c>null</c> if divergent or undecided.</param>
 /// <param name="Reason">The test that decided, in words.</param>
-public sealed record ImproperIntegralResult(Convergence Convergence, Expression? Exact, Rational? Value, string Reason)
+public sealed partial record ImproperIntegralResult(Convergence Convergence, Expression? Exact, Rational? Value, string Reason)
 {
     /// <summary>True if the integral converges.</summary>
     public bool Converges => Convergence == Convergence.Convergent;

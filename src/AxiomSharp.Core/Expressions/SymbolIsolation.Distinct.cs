@@ -34,6 +34,17 @@ public static partial class SymbolIsolation
     public static T Distinct<T>(Expression expression, VariableExpression variable, Func<Expression, string, T> operation)
         => Distinct([expression], [variable], (e, v) => operation(e[0], v[0].Name));
 
+    /// <summary>For analyses that keep their letters as names: rejects two different variables of one name.</summary>
+    internal static void RequireDistinctNames(IEnumerable<Expression?> expressions)
+    {
+        if (Symbol.HasHomonyms && expressions.SelectMany(e => e?.GetSymbols() ?? []).Distinct().GroupBy(s => s.ToString())
+                .FirstOrDefault(g => g.Count() > 1) is { } twice)
+        {
+            throw new ArgumentException(
+                $"Two different variables are named '{twice.Key}', and this analysis knows its letters by name only; rename one of them.");
+        }
+    }
+
     /// <summary>
     /// The variable that the name means among the symbols of the expressions: the only symbol of that name, otherwise the shared one.
     /// </summary>

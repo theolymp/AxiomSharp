@@ -1,12 +1,13 @@
 # Every check tools/prove.sh must report, as "pass name status". A vanished, new or weakened check fails the run.
+# software-path: proved for the code without the processor instruction (IsSupported = false); the instruction itself is trusted.
 plain FalseEnsures refuted-as-expected
 plain Fits31Range proved
 plain Fits62Range proved
 plain Fits62IsSymmetric refuted-as-expected
 plain GcdOfZero proved
 plain HalfToEvenIsNearest proved
-plain ReduceIsBelowThePrime proved
-plain FoldSubtractsAMultipleOfThePrime proved
+plain ReduceIsBelowThePrime software-path
+plain FoldSubtractsAMultipleOfThePrime software-path
 plain NegateIsTheAdditiveInverse proved
 plain PrimesCoverTheBound proved
 plain ModAddSmall proved
@@ -17,8 +18,8 @@ plain PlaneGcdIsEuclid proved
 plain GrayNeighboursDifferInOneBit proved
 plain GrayWrapsAround proved
 plain NegationFlipsTheLowBit proved
-plain NextSameBitCountSmall proved
-plain PowerOfTwoHasOneBit proved
+plain NextSameBitCountSmall software-path
+plain PowerOfTwoHasOneBit software-path
 plain GroebnerAddModIsTheSum proved
 plain GroebnerSubModIsTheDifference proved
 plain GroebnerNegModIsTheInverse proved

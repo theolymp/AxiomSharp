@@ -304,6 +304,10 @@ public sealed partial class StateSpace
         { throw new InvalidOperationException("The system is not observable, so the observer poles cannot be placed.", e); }
     }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteStateSpace ZeroOrderHold(DurationValue sampleTime) =>
+        ZeroOrderHold(sampleTime.Seconds);
+
     /// <summary>
     /// The zero-order-hold discretisation with sample time $T_s$: $A_d = e^{A T_s}$, $B_d = \int_0^{T_s} e^{A\tau}\,d\tau\,B$
     /// ($= A^{-1}(A_d - I)B$ for invertible $A$), $C_d = C$, $D_d = D$. Both blocks come from one exponential,
@@ -404,6 +408,10 @@ public sealed partial class StateSpace
         return new DiscreteStateSpace(RMat.ToMatrix(ad), RMat.ToMatrix(bd), C, D, sampleTime, nilpotent);
     }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteStateSpace ZeroOrderHold(DurationValue sampleTime, int digits) =>
+        ZeroOrderHold(sampleTime.Seconds, digits);
+
     /// <summary>
     /// The zero-order-hold discretisation with every entry of $A_d$ and $B_d$ correct to <paramref name="digits"/> decimal places. Both blocks
     /// come from $\exp\!\left(\begin{bmatrix} A &amp; B \\ 0 &amp; 0 \end{bmatrix} T_s\right)$, so $A$ need not be invertible. The exponential is
@@ -481,6 +489,10 @@ public sealed partial class StateSpace
 
         return true;
     }
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteStateSpace Tustin(DurationValue sampleTime) =>
+        Tustin(sampleTime.Seconds);
 
     /// <summary>
     /// The Tustin (bilinear) discretisation $s = \frac{2}{T_s}\frac{z-1}{z+1}$, exact over $\mathbb{Q}$. With $h = T_s/2$ and $Q = (I - hA)^{-1}$:

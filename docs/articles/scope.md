@@ -206,7 +206,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
-| Physical units and dimensional analysis | ✅ | [Units](../modules/units.md): unit parsing, dimension-checked `Quantity` arithmetic, Buckingham $\pi$, rational dimension exponents, exact angle units and affine °C/°F, `IDimensional` on all quantity types, [units in the solver](solving.md#solving-with-units) |
+| Physical units and dimensional analysis | ✅ | [Units](../modules/units.md): unit parsing, dimension-checked `Quantity` arithmetic, Buckingham $\pi$, rational dimension exponents, exact angle units and affine °C/°F, parameters as quantities or plain SI numbers (`Si<TKind>`), `IDimensional` on all quantity types, [units in the solver](solving.md#solving-with-units) |
 
 ## Physics
 
@@ -214,6 +214,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Physics formulas | ✅ | [Physics](../modules/physics.md): 70 exact formulas (mechanics, rotation, waves, electromagnetism, thermodynamics, optics) with units and steps; solving for any variable (isolation, radical elimination with check of spurious roots); vector laws |
 | Analytical mechanics | ✅ | [Physics](../modules/physics.md#analytical-mechanics): Lagrange and Hamilton equations, constraints, conserved quantities, normal modes, symplectic simulation |
+| Collisions, statics and contacts | ✅ | [Physics](../modules/physics.md#collisions-and-impulse): impact laws with friction and spin, lever statics, contacts as simulation events |
 
 ## Control
 
@@ -244,7 +245,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Colour spaces: sRGB, linear RGB, HSL, HSV, HWB, CMYK, YCbCr, XYZ, CIE Lab and LCh, Oklab and OkLCh | ✅ | [Colour](../modules/color.md#colour-spaces): `Srgb<T>` and the other types; textbook CMYK without ink profiles |
-| ICC profiles: reading and writing versions 2 and 4, matrix and gray profiles, rendering intents, black point compensation, pixel buffers | ✅ | [Colour](../modules/color.md#icc-profiles): `IccProfile`, `IccDevice`, `IccTransform` |
+| ICC profiles: reading and writing versions 2 and 4, matrix, gray, RGB and CMYK table profiles, soft proof and gamut check, rendering intents, black point compensation, pixel buffers | ✅ | [Colour](../modules/color.md#icc-profiles): `IccProfile`, `IccDevice`, `IccTransform` |
 | ICC profiles with lookup tables (printers, CMYK) | ⬜ | read and listed, conversion refused |
 | Colour notations: hex, `rgb()`, `hsl()`, `hwb()`, `lab()`, `oklch()`, names | ✅ | [Colour](../modules/color.md#notations): `CssColor`; no `none`, `calc()` or `color()` |
 | Pixel values: 8 to 16 bits, full and limited range, packing, premultiplied alpha | ✅ | [Colour](../modules/color.md#pixel-values): `Quantization`, `PixelPacking`; no planar or subsampled frames |
@@ -271,6 +272,67 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Dispersion and prisms | ✅ | [Optics](../modules/optics.md#dispersion-and-prisms): `Dispersion`, `Prism`; no material catalogue |
 | Diffraction: slits, gratings, circular opening, straight edge | ✅ | [Optics](../modules/optics.md#diffraction-and-gratings): `Diffraction`, `Grating`; scalar, Fresnel case for the edge only |
 | Interference, Fabry-Perot, Jones and Mueller calculus | ✅ | [Optics](../modules/optics.md#interference-and-polarisation): `Interference`, `FabryPerot`, `JonesMatrix`, `MuellerMatrix` |
+
+## Financial mathematics
+
+| Topic | Status | Where |
+|---|---|---|
+| Financing with down payment, commission and residual value, solved for any one quantity; two unknowns as a relation | ✅ | [Finance](../modules/finance.md): `Financing`; one rate, equal payments at equal intervals |
+| Repayment schedules, explicit rounding, comparison of offers | ✅ | [Finance](../modules/finance.md#schedule-and-totals): `RepaymentSchedule`, `FinancingComparison`; totals not discounted |
+
+## Astronomy
+
+| Topic | State | Where |
+|---|:---:|---|
+| Nominal solar and planetary constants (IAU 2015) | ✅ | [Astronomy](../modules/astronomy.md#nominal-constants): `NominalConstants` |
+| Orbits in their plane: ellipse, parabola, hyperbola, anomalies, Kepler's and Barker's equations, position after a time | ✅ | [Astronomy](../modules/astronomy.md#orbits-in-their-plane): `Orbit`, `OrbitFormulas`; no orientation in space, transfers or three bodies yet |
+| Orbits in space: state vectors and orbital elements, degenerate cases by type, radial motion | ✅ | [Astronomy](../modules/astronomy.md#orbits-in-space): `OrbitState`, `OrbitalElements`; no perturbations |
+| Transfers: Hohmann, bi-elliptic with their comparison, plane change, rocket equation | ✅ | [Astronomy](../modules/astronomy.md#transfers-and-the-rocket-equation): `OrbitTransfer`, `OrbitFormulas.Rocket`; coplanar circles, impulsive burns |
+| Restricted three-body problem: Lagrange points, zero-velocity function, Jacobi constant, linear stability | ✅ | [Astronomy](../modules/astronomy.md#restricted-three-body-problem): `RestrictedThreeBody`, `ThreeBodySystem`; circular orbits of the two bodies, L1 to L3 for rational mass ratios |
+
+## Earth
+
+| Topic | State | Where |
+|---|:---:|---|
+| Ellipsoids, geodetic and earth-centred coordinates, radii of curvature, meridian arc | ✅ | [Earth](../modules/earth.md#ellipsoids-and-points): `Ellipsoid`, `GeodeticPoint` |
+| Shortest paths on the ellipsoid, great circles, rhumb lines | ✅ | [Earth](../modules/earth.md#geodesics): `Geodesic`, `GreatCircle`, `Rhumb`; no polygon areas |
+| Map projections with distortion and inverse: Mercator, transverse Mercator and UTM, Lambert conic, Albers, azimuthal, sinusoidal | ✅ | [Earth](../modules/earth.md#map-projections): `MapProjection`, `UtmZone`; azimuthal and sinusoidal on the sphere only |
+| Hydrostatic atmosphere layers, potential temperature, dew point, geostrophic wind | ✅ | [Earth](../modules/earth.md#atmosphere): `AtmosphereLayer`, `Atmosphere`; dry air, constant gravity |
+| Linear water waves: dispersion relation in every direction, deep and shallow limits with their error | ✅ | [Earth](../modules/earth.md#water-waves): `WaterWave`; small amplitudes, flat bottom |
+| Zero-dimensional energy balance with ice-albedo feedback: equilibria, stability, hysteresis | ✅ | [Earth](../modules/earth.md#energy-balance): `EnergyBalance`, `Albedo`; no space or time |
+
+## Biology
+
+| Feature | Status | Where, limitations |
+| --- | --- | --- |
+| DNA, RNA, protein: complement, transcription, translation, reading frames | ✅ | [Biology](../modules/biology.md#sequences-and-alignment): `Dna`, `Rna`, `Protein`; standard code only |
+| Pairwise alignment: global, local, semi-global, affine gaps, edit distance | ✅ | [Biology](../modules/biology.md#sequences-and-alignment): `Alignment`; no multiple alignment, no shipped matrices |
+| Crosses with linkage, Hardy-Weinberg with exact test, kinship and inbreeding | ✅ | [Biology](../modules/biology.md#heredity): `Cross`, `HardyWeinberg`, `Pedigree`; autosomal genes, two linked genes |
+| Moran and Wright-Fisher: fixation probability, expected time, heterozygosity | ✅ | [Biology](../modules/biology.md#small-populations): `Moran`, `WrightFisher`; two alleles, constant size |
+
+## Languages
+
+| Feature | Status | Where, limitations |
+| --- | --- | --- |
+| Finite automata: determinise, minimise, set operations, equivalence with a shortest counterexample | ✅ | [Languages](../modules/languages.md#automata): `FiniteAutomaton`; no transducers, no automata on infinite words |
+| Regular expressions: operators, to and from automata, laws | ✅ | [Languages](../modules/languages.md#regular-expressions): `RegularExpression`; no shortest form, no back references |
+| Counting words: recurrence, generating function, growth rate, random words | ✅ | [Languages](../modules/languages.md#counting-words): up to 400 states for the recurrence; closed form in one quadratic extension |
+| State diagrams | ✅ | [Languages](../modules/languages.md#state-diagrams): circle layout up to 40 states, DOT beyond |
+| Context-free grammars: cleaning, Chomsky normal form, parsing, tree counts | ✅ | [Languages](../modules/languages.md#grammars): `Grammar<T>`; unambiguity only proved for LL(1); no LR, nothing beyond context-free |
+| Pushdown automata with traces | ✅ | [Languages](../modules/languages.md#pushdown-automata): `PushdownAutomaton`; no conversion back into a grammar |
+| Turing machines with traces and loop proofs | ✅ | [Languages](../modules/languages.md#turing-machines): `TuringMachine<T>`; one tape, deterministic |
+
+## Dynamical systems
+
+| Topic | Status | Where |
+|---|---|---|
+| Fixed points of autonomous systems with families and sets, type by linearisation, undecided cases reported | ✅ | [Dynamical systems](../modules/dynamics.md): `DynamicalSystem`, `FixedPoint` |
+| First integral check, stability of centres by a first integral, Hamiltonian test in the plane | ✅ | [Dynamical systems](../modules/dynamics.md#first-integrals-and-hamiltonian-systems); no search for first integrals |
+| Iterated maps: periodic orbits, multiplier, period doublings, exact and compiled orbits | ✅ | [Dynamical systems](../modules/dynamics.md#iterated-maps): `IteratedMap`; limits on the module page |
+| Type of a fixed point by regions of the parameters | ✅ | [Dynamical systems](../modules/dynamics.md#type-by-the-values-of-the-parameters): `Regions` |
+| Fold, transcritical, pitchfork and Hopf bifurcations in one parameter | ✅ | [Dynamical systems](../modules/dynamics.md#bifurcations): `Bifurcations`; Hopf for two states |
+| Numerical trajectories, Poincaré sections, largest Lyapunov exponent, bifurcation diagrams of maps | ✅ | [Dynamical systems](../modules/dynamics.md#numerical-trajectories): `Compile<T>`; approximations and estimates, not proofs |
+| Global bifurcations, codimension two | ❌ | |
 
 ## Chemistry
 

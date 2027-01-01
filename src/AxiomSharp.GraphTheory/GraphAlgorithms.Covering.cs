@@ -4,7 +4,7 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.GraphTheory;
 
 /// <summary>A Steiner tree: its edges and their total weight.</summary>
-public sealed record SteinerTreeResult<TVertex>(List<Graph<TVertex>.Edge<TVertex>> Edges, Rational Weight) where TVertex : IEquatable<TVertex>;
+public sealed partial record SteinerTreeResult<TVertex>(List<Graph<TVertex>.Edge<TVertex>> Edges, Rational Weight) where TVertex : IEquatable<TVertex>;
 
 public static partial class GraphAlgorithms
 {

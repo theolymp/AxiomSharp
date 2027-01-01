@@ -90,7 +90,7 @@ public sealed record MathText(string Text) : MathNode;
 public sealed record MathSpace(double Em) : MathNode;
 
 /// <summary>Nodes typeset in sequence.</summary>
-public sealed record MathRow(ImmutableArray<MathNode> Children) : MathNode
+public sealed partial record MathRow(ImmutableArray<MathNode> Children) : MathNode
 {
     /// <inheritdoc/>
     public bool Equals(MathRow? other) => other is not null && Children.SequenceEqual(other.Children);
@@ -139,7 +139,7 @@ public enum MathTableKind
 }
 
 /// <summary>A grid of cells: matrix, case distinction or aligned equations.</summary>
-public sealed record MathTable(ImmutableArray<ImmutableArray<MathNode>> Rows, MathTableKind Kind = MathTableKind.Matrix,
+public sealed partial record MathTable(ImmutableArray<ImmutableArray<MathNode>> Rows, MathTableKind Kind = MathTableKind.Matrix,
     string Open = "(", string Close = ")") : MathNode
 {
     /// <inheritdoc/>

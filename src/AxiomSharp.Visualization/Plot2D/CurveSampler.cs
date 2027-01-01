@@ -60,7 +60,7 @@ public sealed record SamplingOptions
 /// <param name="View">The view rectangle.</param>
 /// <param name="SampleCount">Number of equidistant samples.</param>
 /// <param name="DefinedCount">Number of samples where the curve is defined.</param>
-public sealed record SampledCurve(ImmutableArray<Polyline> Branches, ImmutableArray<Polyline> Unclipped,
+public sealed partial record SampledCurve(ImmutableArray<Polyline> Branches, ImmutableArray<Polyline> Unclipped,
     ImmutableArray<Discontinuity> Discontinuities, PlotRect View, int SampleCount, int DefinedCount)
 {
     /// <summary>The $x$ range of the view.</summary>

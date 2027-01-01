@@ -15,7 +15,9 @@ namespace AxiomSharp.Core.Solving;
 /// </summary>
 internal sealed class InvariantOptimizer : IProblemOptimizer
 {
-    public string Name => "Reduction by symmetry";
+    public string Name => Method.Describe();
+
+    public SolutionMethod Method => SolutionMethod.ReductionBySymmetry;
 
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)

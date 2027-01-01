@@ -12,7 +12,7 @@ public class PolynomialOptimumTests
     private static void Best(ProblemSolution s, string value, params string[] points)
     {
         Assert.Equal((OptimumKind.Attained, SolutionStatus.Complete), (s.Optimum, s.Status));
-        Assert.Equal("Critical points and boundary", s.Method);
+        Assert.Equal(SolutionMethod.CriticalPointsAndBoundary, s.Method);
         Assert.Equal(value, s.Value!.ToString());
         Assert.Equal(points.Order(StringComparer.Ordinal), s.Points.Select(p => string.Join(",", p.Values)).Order(StringComparer.Ordinal));
     }

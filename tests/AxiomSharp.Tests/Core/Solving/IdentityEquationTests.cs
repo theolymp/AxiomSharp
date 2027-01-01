@@ -133,7 +133,7 @@ public class IdentityEquationTests
         // |3 sin x + 4 cos x| <= 5 < 6
         var result = new EquationSolver().Solve(3 * Fn.Sin(X) + 4 * Fn.Cos(X) - 6, "x");
         Assert.Empty(result.Solutions);
-        Assert.NotEqual("No solution found", result.Method);
+        Assert.NotEqual(SolutionMethod.None, result.Method);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class IdentityEquationTests
     {
         var result = new EquationSolver().Solve(f, "x");
         Assert.True(result.IsExact, $"{f}: {result.Method}");
-        Assert.NotEqual("No solution found", result.Method);
+        Assert.NotEqual(SolutionMethod.None, result.Method);
         var values = result.Solutions.Select(s => s.Evaluate(Ctx)).Order().ToList();
         Assert.True(values.Count == expected.Length, $"{f}: {string.Join(" | ", result.Solutions)}");
         foreach (var (value, want) in values.Zip(expected.Order()))

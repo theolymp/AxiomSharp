@@ -1,6 +1,6 @@
 name: Pack
 
-# Builds, tests and packs all NuGet packages. Only a pushed version tag (v*) publishes them to nuget.org
+# Builds, tests (not on tags) and packs all NuGet packages. Only a pushed version tag (v*) publishes them to nuget.org
 # and then creates the GitHub release from the CHANGELOG.md section of that version.
 on:
   push:
@@ -40,7 +40,9 @@ jobs:
     - name: Build
       run: dotnet build AxiomSharp.slnx -c Release --no-restore
 
+    # A tag is set only after all pipelines of that commit are green (only the changelog follows): no second test run.
     - name: Test
+      if: ${{ !startsWith(github.ref, 'refs/tags/') }}
       run: dotnet test AxiomSharp.slnx -c Release --no-build
 
     - name: Pack

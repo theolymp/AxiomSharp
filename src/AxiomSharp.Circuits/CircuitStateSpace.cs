@@ -11,7 +11,32 @@ namespace AxiomSharp.Circuits;
 /// The physical values named by <paramref name="States"/> are $x + Su$. $S$ is zero unless a loop of capacitors and voltage sources or a
 /// cut set of inductors and current sources makes a state follow an input directly.
 /// </param>
-public sealed record CircuitStateSpace(StateSpace Model, ImmutableArray<string> States, ImmutableArray<string> Inputs, Matrix InputShift);
+public sealed partial record CircuitStateSpace(StateSpace Model, ImmutableArray<string> States, ImmutableArray<string> Inputs, Matrix InputShift)
+{
+    internal Circuit? Circuit { get; init; }
+
+    /// <summary>The index in $x$ of the voltage of a capacitor or the current of an inductor.</summary>
+    /// <exception cref="ArgumentException">The part is no state: not in the circuit, or dependent on other states.</exception>
+    public int State(Part part)
+    {
+        var name = NameOf(part);
+        int i = States.IndexOf($"v({name})");
+        i = i < 0 ? States.IndexOf($"i({name})") : i;
+        return i >= 0 ? i : throw new ArgumentException($"{part} has no state of its own.", nameof(part));
+    }
+
+    /// <summary>The index in $u$ of an independent source.</summary>
+    /// <exception cref="ArgumentException">The part is no input.</exception>
+    public int Input(Part source)
+    {
+        var name = NameOf(source);
+        int i = Inputs.IndexOf(name);
+        return i >= 0 ? i : throw new ArgumentException($"{source} is not an input.", nameof(source));
+    }
+
+    private string NameOf(Part part) =>
+        Circuit?.NameOf(part) ?? throw new InvalidOperationException("The model was not built from a circuit.");
+}
 
 public sealed partial record Circuit
 {
@@ -41,7 +66,7 @@ public sealed partial record Circuit
             throw new NotSupportedException("The state space model needs numbers as element values: insert values for the letters first.");
         }
 
-        return StateSpaceBuilder.Build(this, voltages, currents);
+        return StateSpaceBuilder.Build(this, voltages, currents) with { Circuit = this };
     }
 }
 

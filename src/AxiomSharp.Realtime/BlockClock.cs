@@ -9,6 +9,12 @@ internal readonly struct BlockClock
     private readonly long _perSecond;
     private readonly long _frequency;     // timestamps per second
 
+    /// <summary>The same with the sample rate given with its unit, such as <c>48.Kilohertz()</c>.</summary>
+    public BlockClock(HertzValue sampleRate, TimeProvider time)
+        : this(sampleRate.Hertz, time)
+    {
+    }
+
     public BlockClock(Rational sampleRate, TimeProvider time)
     {
         if (sampleRate <= Rational.Zero || sampleRate.Numerator > int.MaxValue || sampleRate.Denominator > int.MaxValue)

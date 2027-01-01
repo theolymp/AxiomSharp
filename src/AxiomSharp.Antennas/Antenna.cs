@@ -48,6 +48,7 @@ public sealed partial record Antenna
     private Antenna(AntennaKind kind, Expression size)
     {
         ArgumentNullException.ThrowIfNull(size);
+        _impedance = VacuumImpedance;
         if (size is ConstantExpression { Value: var v } && v <= Rational.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(size), v, "A size is positive.");
@@ -55,11 +56,21 @@ public sealed partial record Antenna
 
         Kind = kind;
         Size = size;
-        Impedance = VacuumImpedance;
     }
 
+    private Antenna(AntennaKind kind, PhysicalLength length, (Expression Metres, bool Vacuum) wave)
+        : this(kind, Wavelengths.Count(length, wave.Metres, positive: true, nameof(length)))
+    {
+        _fromFrequency = wave.Vacuum;
+        _wavelength = wave.Metres;
+    }
+
+    private readonly Expression _impedance;
+    private readonly bool _fromFrequency;
+    private readonly Expression? _wavelength;
+
     /// <summary>The measured impedance of free space, $376.730313412\,\Omega$.</summary>
-    public static Expression VacuumImpedance { get; } = Expression.Constant(new Rational(376_730_313_412, 1_000_000_000));
+    public static SiResult<ResistanceKind> VacuumImpedance { get; } = new(Expression.Constant(new Rational(376_730_313_412, 1_000_000_000)));
 
     /// <summary>The kind of element.</summary>
     public AntennaKind Kind { get; }
@@ -68,34 +79,160 @@ public sealed partial record Antenna
     public Expression Size { get; }
 
     /// <summary>The wave impedance $\eta$ of the medium in ohms.</summary>
-    public Expression Impedance { get; private init; }
+    public SiResult<ResistanceKind> Impedance => new(_impedance);
 
-    /// <summary>The same element in a medium with the wave impedance <paramref name="impedance"/> (size stays in wavelengths there).</summary>
-    public Antenna InMedium(Expression impedance)
+    /// <summary>
+    /// The same element in a medium with the wave impedance <paramref name="impedance"/> in ohms (size stays in wavelengths there).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The element was built from a length and a frequency, so its size rests on the speed of light in vacuum.
+    /// </exception>
+    public Antenna InMedium(Si<ResistanceKind> impedance)
     {
-        ArgumentNullException.ThrowIfNull(impedance);
-        return impedance is ConstantExpression { Value: var v } && v <= Rational.Zero
-            ? throw new ArgumentOutOfRangeException(nameof(impedance), v, "An impedance is positive.")
-            : this with { Impedance = impedance };
+        var value = impedance.ValueOrNull ?? throw new ArgumentNullException(nameof(impedance));
+        if (_fromFrequency)
+        {
+            throw new InvalidOperationException(
+                "The size of this antenna was computed from a frequency with the speed of light in vacuum; give the wavelength in the medium instead.");
+        }
+
+        if (value is ConstantExpression { Value: var v } && v <= Rational.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(impedance), v, "An impedance is positive.");
+        }
+
+        return new Antenna(this, value);
     }
 
-    /// <summary>A short element of the given length with a uniform current.</summary>
+    private Antenna(Antenna other, Expression impedance)
+    {
+        (Kind, Size, _impedance, _fromFrequency, _wavelength) = (other.Kind, other.Size, impedance, other._fromFrequency, other._wavelength);
+    }
+
+    /// <summary>True for the same kind, size and wave impedance, however the size was given.</summary>
+    public bool Equals(Antenna? other) =>
+        other is not null && Kind == other.Kind && Size.Equals(other.Size) && _impedance.Equals(other._impedance);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Kind, Size, _impedance);
+
+    /// <summary>A short element with a uniform current. A plain number or expression is the length in wavelengths, not in metres.</summary>
     public static Antenna Hertzian(Expression length) => new(AntennaKind.Hertzian, length);
 
-    /// <summary>A short centre-fed dipole (triangular current); accurate for lengths far below a wavelength.</summary>
+    /// <summary>A short element with a uniform current. The length is given with its unit, together with the wavelength in the medium (a plain number: metres).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the wavelength is not positive.</exception>
+    public static Antenna Hertzian(PhysicalLength length, Si<LengthKind> wavelength) =>
+        new(AntennaKind.Hertzian, length, (Wavelengths.Of(wavelength), false));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static Antenna Hertzian(PhysicalLength length, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Hertzian(length, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Hertzian(length, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>
+    /// A short element with a uniform current. The length is given with its unit, together with the frequency (a plain number: hertz); the wavelength is
+    /// $c/f$ in vacuum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the frequency is not positive.</exception>
+    public static Antenna Hertzian(PhysicalLength length, Si<FrequencyKind> frequency) =>
+        new(AntennaKind.Hertzian, length, (Wavelengths.OfFrequency(frequency), true));
+
+    /// <summary>A short centre-fed dipole (triangular current); accurate for lengths far below a wavelength. A plain number or expression is the length in wavelengths, not in metres.</summary>
     public static Antenna ShortDipole(Expression length) => new(AntennaKind.ShortDipole, length);
 
-    /// <summary>A thin dipole of the given length in wavelengths.</summary>
+    /// <summary>A short centre-fed dipole (triangular current); accurate for lengths far below a wavelength. The length is given with its unit, together with the wavelength in the medium (a plain number: metres).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the wavelength is not positive.</exception>
+    public static Antenna ShortDipole(PhysicalLength length, Si<LengthKind> wavelength) =>
+        new(AntennaKind.ShortDipole, length, (Wavelengths.Of(wavelength), false));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static Antenna ShortDipole(PhysicalLength length, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? ShortDipole(length, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : ShortDipole(length, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>
+    /// A short centre-fed dipole (triangular current); accurate for lengths far below a wavelength. The length is given with its unit, together with the frequency (a plain number: hertz); the wavelength is
+    /// $c/f$ in vacuum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the frequency is not positive.</exception>
+    public static Antenna ShortDipole(PhysicalLength length, Si<FrequencyKind> frequency) =>
+        new(AntennaKind.ShortDipole, length, (Wavelengths.OfFrequency(frequency), true));
+
+    /// <summary>A thin centre-fed dipole. A plain number or expression is the length in wavelengths, not in metres.</summary>
     public static Antenna Dipole(Expression length) => new(AntennaKind.Dipole, length);
+
+    /// <summary>A thin centre-fed dipole. The length is given with its unit, together with the wavelength in the medium (a plain number: metres).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the wavelength is not positive.</exception>
+    public static Antenna Dipole(PhysicalLength length, Si<LengthKind> wavelength) =>
+        new(AntennaKind.Dipole, length, (Wavelengths.Of(wavelength), false));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static Antenna Dipole(PhysicalLength length, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Dipole(length, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Dipole(length, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>
+    /// A thin centre-fed dipole. The length is given with its unit, together with the frequency (a plain number: hertz); the wavelength is
+    /// $c/f$ in vacuum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The length or the frequency is not positive.</exception>
+    public static Antenna Dipole(PhysicalLength length, Si<FrequencyKind> frequency) =>
+        new(AntennaKind.Dipole, length, (Wavelengths.OfFrequency(frequency), true));
 
     /// <summary>The dipole of half a wavelength.</summary>
     public static Antenna HalfWaveDipole { get; } = Dipole(Expression.Constant(new Rational(1, 2)));
 
-    /// <summary>A small loop of the given circumference; accurate for circumferences far below a wavelength.</summary>
+    /// <summary>A small loop; accurate for circumferences far below a wavelength. A plain number or expression is the circumference in wavelengths, not in metres.</summary>
     public static Antenna SmallLoop(Expression circumference) => new(AntennaKind.SmallLoop, circumference);
 
-    /// <summary>A thin monopole of the given height over a perfectly conducting infinite ground.</summary>
+    /// <summary>A small loop; accurate for circumferences far below a wavelength. The circumference is given with its unit, together with the wavelength in the medium (a plain number: metres).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The circumference or the wavelength is not positive.</exception>
+    public static Antenna SmallLoop(PhysicalLength circumference, Si<LengthKind> wavelength) =>
+        new(AntennaKind.SmallLoop, circumference, (Wavelengths.Of(wavelength), false));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static Antenna SmallLoop(PhysicalLength circumference, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? SmallLoop(circumference, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : SmallLoop(circumference, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>
+    /// A small loop; accurate for circumferences far below a wavelength. The circumference is given with its unit, together with the frequency (a plain number: hertz); the wavelength is
+    /// $c/f$ in vacuum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The circumference or the frequency is not positive.</exception>
+    public static Antenna SmallLoop(PhysicalLength circumference, Si<FrequencyKind> frequency) =>
+        new(AntennaKind.SmallLoop, circumference, (Wavelengths.OfFrequency(frequency), true));
+
+    /// <summary>A thin monopole over a perfectly conducting infinite ground. A plain number or expression is the height in wavelengths, not in metres.</summary>
     public static Antenna Monopole(Expression height) => new(AntennaKind.Monopole, height);
+
+    /// <summary>A thin monopole over a perfectly conducting infinite ground. The height is given with its unit, together with the wavelength in the medium (a plain number: metres).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The height or the wavelength is not positive.</exception>
+    public static Antenna Monopole(PhysicalLength height, Si<LengthKind> wavelength) =>
+        new(AntennaKind.Monopole, height, (Wavelengths.Of(wavelength), false));
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static Antenna Monopole(PhysicalLength height, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Monopole(height, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Monopole(height, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>
+    /// A thin monopole over a perfectly conducting infinite ground. The height is given with its unit, together with the frequency (a plain number: hertz); the wavelength is
+    /// $c/f$ in vacuum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The height or the frequency is not positive.</exception>
+    public static Antenna Monopole(PhysicalLength height, Si<FrequencyKind> frequency) =>
+        new(AntennaKind.Monopole, height, (Wavelengths.OfFrequency(frequency), true));
 
     /// <summary>The monopole of a quarter wavelength.</summary>
     public static Antenna QuarterWaveMonopole { get; } = Monopole(Expression.Constant(new Rational(1, 4)));
@@ -111,25 +248,32 @@ public sealed partial record Antenna
     /// The conditions under which the closed forms with letters hold: positive size; for a dipole or monopole in
     /// addition $\ell \le 1$ for <see cref="Directivity()"/> (the maximum is then broadside).
     /// </summary>
-    public ImmutableArray<Condition> Conditions => Size is ConstantExpression
-        ? []
-        : IsSinusoidal ? [Size > 0, DipoleLength <= 1] : [Size > 0];
+    public ImmutableArray<Condition> Conditions
+    {
+        get
+        {
+            ImmutableArray<Condition> wave = _wavelength is { } w && w.GetVariables().Count > 0 ? [w > 0] : [];
+            return Size is ConstantExpression
+                ? wave
+                : IsSinusoidal ? [.. wave, Size > 0, DipoleLength <= 1] : [.. wave, Size > 0];
+        }
+    }
 
     /// <summary>
     /// The shape of the far field $F(\theta)$, not normalised: $\sin\theta$ for the short elements, for a dipole the
     /// expression in the remarks (at $\theta = 0, \pi$ its limit is 0). A monopole has it for $\theta \le \pi/2$ only,
     /// there is no field below the ground.
     /// </summary>
-    public Expression Pattern(Expression theta)
+    public Expression Pattern(Si<AngleKind> theta)
     {
-        ArgumentNullException.ThrowIfNull(theta);
+        var angle = theta.ValueOrNull ?? throw new ArgumentNullException(nameof(theta));
         if (!IsSinusoidal)
         {
-            return Fn.Sin(theta);
+            return Fn.Sin(angle);
         }
 
         var a = Fn.Pi * DipoleLength;
-        return ((Fn.Cos(a * Fn.Cos(theta)) - Fn.Cos(a)) / Fn.Sin(theta)).Tidy();
+        return ((Fn.Cos(a * Fn.Cos(angle)) - Fn.Cos(a)) / Fn.Sin(angle)).Tidy();
     }
 
     // Q of the remarks
@@ -148,9 +292,9 @@ public sealed partial record Antenna
     /// (short elements): $\eta 2\pi\ell^2/3$, $\eta\pi\ell^2/6$, $\eta\pi c^4/6$ for the circumference $c$, and
     /// $\eta Q/(2\pi)$; half of it for the monopole over ground.
     /// </summary>
-    public Expression RadiationResistance()
+    public SiResult<ResistanceKind> RadiationResistance()
     {
-        var eta = Impedance;
+        var eta = _impedance;
         var value = Kind switch
         {
             AntennaKind.Hertzian => N(2, 3) * Fn.Pi * eta * Expression.Pow(Size, N(2)),
@@ -160,7 +304,7 @@ public sealed partial record Antenna
             _ => eta * PowerIntegral() / (4 * Fn.Pi),
         };
         Steps.Add("Radiation resistance", value, rule: "radiated power");
-        return value.Tidy();
+        return new(value.Tidy());
     }
 
     /// <summary>
@@ -168,7 +312,7 @@ public sealed partial record Antenna
     /// because the feed current is $I_m \sin \pi\ell$.
     /// </summary>
     /// <exception cref="InvalidOperationException">$\ell$ is an integer: the sinusoidal model has no feed current.</exception>
-    public Expression InputResistance()
+    public SiResult<ResistanceKind> InputResistance()
     {
         if (!IsSinusoidal)
         {
@@ -177,7 +321,7 @@ public sealed partial record Antenna
 
         CheckFed();
         var s = Fn.Sin(Fn.Pi * DipoleLength);
-        return (RadiationResistance() / (s * s)).Tidy();
+        return new((RadiationResistance().Value / (s * s)).Tidy());
     }
 
     private void CheckFed()

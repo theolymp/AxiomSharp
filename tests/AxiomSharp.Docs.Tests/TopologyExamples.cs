@@ -93,6 +93,20 @@ public class TopologyExamples
     }
 
     [Fact]
+    public void PolarCurvatureExample()
+    {
+        #region PolarCurvature
+        var (r, theta) = (Var.New(), Var.New());
+        var polar = new RiemannianMetric([r, theta], new Expression[,] { { 1, 0 }, { 0, r * r } });
+        var curvature = polar.ScalarCurvature();   // 0: the plane in polar coordinates is flat
+        var gamma = polar.Christoffel()[0, 1, 1];  // -r
+        #endregion
+
+        Assert.Equal((Expression)0, curvature);
+        Assert.Equal((-(Expression)r).ToString(), gamma.ToString());
+    }
+
+    [Fact]
     public void SphereCurvature()
     {
         #region SphereCurvature
@@ -159,10 +173,10 @@ public class TopologyExamples
     public void GeodesicsExample()
     {
         #region Geodesics
-        var r = Expression.Variable("r");
-        var t = Expression.Variable("t");
+        var r = Var.New();
+        var t = Var.New();
         // chart transition x1 = r cos t, x2 = r sin t: the Euclidean metric becomes dr^2 + r^2 dt^2
-        var polar = RiemannianMetric.Euclidean(2).ChangeCoordinates(["r", "t"], [r * Expression.Cos(t), r * Expression.Sin(t)]);
+        var polar = RiemannianMetric.Euclidean(2).ChangeCoordinates([r, t], [r * Expression.Cos(t), r * Expression.Sin(t)]);
 
         // geodesic from (r, t) = (1, 0) with velocity (0, 1): the straight line x1 = 1, reaching (1, 1) at time 1
         var path = polar.IntegrateGeodesic([1, 0], [0, 1], 1, steps: 100);

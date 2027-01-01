@@ -144,6 +144,40 @@ public class PredicateLogicExamples
 
         Assert.Equal(ResolutionStatus.Proved, abelian.Status);
         Assert.True(abelian.Proof[^1].IsEmpty);
-        Assert.Contains(abelian.Proof, c => c.Rule == "paramodulation");
+        Assert.Contains(abelian.Proof, c => c.Rule == ClauseRule.Paramodulation);
+    }
+
+    [Fact]
+    public void SymbolsAsObjects()
+    {
+        #region SymbolsAsObjects
+        var x = Var.New();
+        var y = Var.New();
+        var Less = Predicate.New(2);
+        var s = FunctionSymbol.New();
+        var zero = ConstantSymbol.New();
+
+        var m = new Interpretation<int>(Enumerable.Range(0, 5))
+            .With(Less, (a, b) => a < b)
+            .With(s, a => (a + 1) % 5)
+            .With(zero, 0);
+
+        bool least = m.IsModelOf(x.ForAll(!Less[x, zero]));                  // true: nothing is below 0
+        bool unbounded = m.IsModelOf(x.ForAll(y.Exists(Less[x, y])));        // false: x = 4
+        bool step = m.Evaluate(Less[x, s[x]], (x, 4));                      // false: 4 < 0
+
+        // socrates is a man, all men are mortal
+        var Man = Predicate.New();
+        var Mortal = Predicate.New();
+        var socrates = ConstantSymbol.New();
+        ResolutionResult proof = Resolution.Prove(Mortal[socrates],
+            x.ForAll(Man[x].Implies(Mortal[x])), Man[socrates]);             // Proved
+        #endregion
+
+        Assert.True(least);
+        Assert.False(unbounded);
+        Assert.False(step);
+        Assert.Equal("Less", Less.Name);
+        Assert.Equal(ResolutionStatus.Proved, proof.Status);
     }
 }

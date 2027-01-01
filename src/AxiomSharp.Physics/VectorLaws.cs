@@ -175,6 +175,7 @@ public static class VectorLaws
     }
 
     /// <summary>Superposition of the fields of several point charges $(q_k, \vec r_k)$ at the point $\vec x$: $\vec E = \sum_k k\,q_k\,\dfrac{\vec x - \vec r_k}{|\vec x - \vec r_k|^3}$.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
     public static VectorQuantity FieldOfCharges(VectorQuantity point, Quantity coulombConstant, EvaluationContext? context, params (Quantity Charge, VectorQuantity Position)[] charges)
     {
         if (charges.Length == 0)
@@ -194,4 +195,49 @@ public static class VectorLaws
 
         return Report("Superposition of electric fields", @"\vec E = \sum_k \vec E_k", sum!);
     }
+
+    // Parameters with their unit: a typed quantity such as 2.Kilograms(), or a plain number in the coherent SI unit.
+
+    private static Quantity Exact<TKind>(Si<TKind> value, string name)
+        where TKind : ISiKind
+    {
+        var e = (value.ValueOrNull ?? throw new ArgumentNullException(name, $"No {TKind.Name} was given for {name}.")).Simplify();
+        return e is ConstantExpression { Value: var number }
+            ? Quantity.FromSI(number, TKind.Dimensions)
+            : throw new ArgumentException($"{name} must be a rational number, got {e}: the vector laws compute with exact numbers.", name);
+    }
+
+    /// <summary>Newton's second law $\vec F = m\,\vec a$; a plain number is in kg.</summary>
+    public static VectorQuantity Force(Si<Mass> mass, VectorQuantity acceleration) => Force(Exact(mass, nameof(mass)), acceleration);
+
+    /// <summary>Momentum $\vec p = m\,\vec v$; a plain number is in kg.</summary>
+    public static VectorQuantity Momentum(Si<Mass> mass, VectorQuantity velocity) => Momentum(Exact(mass, nameof(mass)), velocity);
+
+    /// <summary>Velocity after a perfectly inelastic collision; plain numbers are in kg.</summary>
+    public static VectorQuantity InelasticCollision(Si<Mass> m1, VectorQuantity v1, Si<Mass> m2, VectorQuantity v2)
+        => InelasticCollision(Exact(m1, nameof(m1)), v1, Exact(m2, nameof(m2)), v2);
+
+    /// <summary>Lorentz force $\vec F = q\,(\vec E + \vec v\times\vec B)$; a plain number is in C.</summary>
+    public static VectorQuantity LorentzForce(Si<ElectricCharge> charge, VectorQuantity electricField, VectorQuantity velocity, VectorQuantity magneticField)
+        => LorentzForce(Exact(charge, nameof(charge)), electricField, velocity, magneticField);
+
+    /// <summary>Force on a conductor $\vec F = I\,\vec l\times\vec B$; a plain number is in A.</summary>
+    public static VectorQuantity ForceOnConductor(Si<ElectricCurrent> current, VectorQuantity length, VectorQuantity magneticField)
+        => ForceOnConductor(Exact(current, nameof(current)), length, magneticField);
+
+    /// <summary>Coulomb's law; plain numbers are in C, the constant in N m^2/C^2.</summary>
+    public static VectorQuantity CoulombForce(Si<ElectricCharge> q1, Si<ElectricCharge> q2, VectorQuantity position,
+        Si<ElectricForceConstant> coulombConstant, EvaluationContext? context = null)
+        => CoulombForce(Exact(q1, nameof(q1)), Exact(q2, nameof(q2)), position, Exact(coulombConstant, nameof(coulombConstant)), context);
+
+    /// <summary>Field of a point charge; a plain number is in C, the constant in N m^2/C^2.</summary>
+    public static VectorQuantity PointChargeField(Si<ElectricCharge> charge, VectorQuantity position,
+        Si<ElectricForceConstant> coulombConstant, EvaluationContext? context = null)
+        => PointChargeField(Exact(charge, nameof(charge)), position, Exact(coulombConstant, nameof(coulombConstant)), context);
+
+    /// <summary>Superposed field of point charges; plain numbers are in C, the constant in N m^2/C^2.</summary>
+    public static VectorQuantity FieldOfCharges(VectorQuantity point, Si<ElectricForceConstant> coulombConstant, EvaluationContext? context,
+        params (Si<ElectricCharge> Charge, VectorQuantity Position)[] charges)
+        => FieldOfCharges(point, Exact(coulombConstant, nameof(coulombConstant)), context,
+            [.. charges.Select(c => (Exact(c.Charge, "charge"), c.Position))]);
 }

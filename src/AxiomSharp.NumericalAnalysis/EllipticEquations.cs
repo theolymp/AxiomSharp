@@ -8,7 +8,7 @@ namespace AxiomSharp.NumericalAnalysis;
 /// <param name="X">The nodes in $x$.</param>
 /// <param name="Y">The nodes in $y$.</param>
 /// <param name="Values">Row $j$ holds $u(x_i, y_j)$ for all $i$.</param>
-public sealed record PlaneGridSolution(ImmutableArray<double> X, ImmutableArray<double> Y, ImmutableArray<ImmutableArray<double>> Values)
+public sealed partial record PlaneGridSolution(ImmutableArray<double> X, ImmutableArray<double> Y, ImmutableArray<ImmutableArray<double>> Values)
 {
     /// <summary>$u(x, y)$ by bilinear interpolation between the grid values.</summary>
     /// <exception cref="ArgumentOutOfRangeException">$(x, y)$ lies outside the rectangle.</exception>

@@ -42,9 +42,9 @@ public class OdeTests
         // y'' = y, y(0) = 0, y(1) = 1: sinh x / sinh 1
         Same(Solver.Differential((x, y, dy, d2y) => d2y - y).Through((0, 0), (1, 1)), x => Math.Sinh(x) / Math.Sinh(1), 0.25, 0.75);
         // the exponentials with opposite coefficients are written as hyperbolic functions: e^x - e^-x = 2 sinh x, e - e^-1 = 2 sinh 1
-        Assert.Equal("(sinh(x) / sinh(1))", Solver.Differential((x, y, dy, d2y) => d2y - y).Through((0, 0), (1, 1)).Function.ToString());
+        Assert.Equal("sinh(x) / sinh(1)", Solver.Differential((x, y, dy, d2y) => d2y - y).Through((0, 0), (1, 1)).Function.ToString());
         // y'' = 4y, y(0) = 1, y'(0) = 0: (e^2x + e^-2x)/2 = cosh 2x
-        Assert.Equal("cosh((2 * x))", Solver.Differential((x, y, dy, d2y) => d2y - 4 * y).At(0, 1, 0).Function.ToString());
+        Assert.Equal("cosh(2 * x)", Solver.Differential((x, y, dy, d2y) => d2y - 4 * y).At(0, 1, 0).Function.ToString());
         // y''' = y' with y = 1 + e^x at 0: y = 2, y' = 1, y'' = 1
         Same(Solver.Differential(3, (x, y) => y[3] - y[1]).At(0, 2, 1, 1), x => 1 + Math.Exp(x), 0.5, 1);
     }
@@ -87,7 +87,7 @@ public class OdeTests
         Assert.All(all, s =>
         {
             Assert.Equal(SolutionStatus.Complete, s.Status);
-            Assert.Equal("Cauchy-Euler equation", s.Method);
+            Assert.Equal(DifferentialMethod.CauchyEuler, s.Method);
         });
         // x^2 y'' - 2y = x with y(1) = 0, y'(1) = 1: y = 2x^2/3 - 1/(6x) - x/2
         Same(all[1].At(1, 0, 1), x => 2 * x * x / 3 - 1 / (6 * x) - x / 2, 2, 3);
@@ -112,7 +112,7 @@ public class OdeTests
         Same(Solver.Differential((x, y, dy) => dy + y - y * y).At(0, new Rational(1, 2)), x => 1 / (1 + Math.Exp(x)), 0.5, 2);
         // y' + y/x = x y^2 with y = 1/(x(2 - x)): y(1) = 1
         var s = Solver.Differential((x, y, dy) => dy + y / x - x * y * y);
-        Assert.Equal("Bernoulli equation", s.Method);
+        Assert.Equal(DifferentialMethod.BernoulliSubstitution, s.Method);
         Same(s.At(1, 1), x => 1 / (x * (2 - x)), 1.25, 1.5);
     }
 
@@ -121,7 +121,7 @@ public class OdeTests
     {
         // (2xy + 1) + (x^2 + 3y^2) y' = 0: x^2 y + x + y^3 = C
         var s = Solver.Differential((x, y, dy) => 2 * x * y + 1 + (x * x + 3 * y * y) * dy);
-        Assert.Equal("Exact equation", s.Method);
+        Assert.Equal(DifferentialMethod.ExactEquation, s.Method);
         Assert.NotNull(s.Implicit);
         var p = s.At(0, 1);                               // C = 1; the curve also passes through (1, 0)
         Assert.Equal(0, p.Implicit is { } g ? g.Evaluate(("x", 1), ("y", 0)).ToDouble() : p.ValueAt(1), 1e-12);
@@ -140,7 +140,7 @@ public class OdeTests
     {
         // x y'' = y' is x^2 up to constants and is no Cauchy-Euler exception; y'' = y'^2: -ln(C - x)
         var s = Solver.Differential((x, y, dy, d2y) => d2y - dy * dy);
-        Assert.Equal("Reduction of the order", s.Method);
+        Assert.Equal(DifferentialMethod.ReductionOfOrder, s.Method);
         Assert.Equal(2, s.Constants.Length);
     }
 

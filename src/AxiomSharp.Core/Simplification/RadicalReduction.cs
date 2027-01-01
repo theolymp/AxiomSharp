@@ -211,6 +211,61 @@ internal static class RadicalReduction
             multiple = new Rational(1, 2) - multiple;   // arccos u = π/2 - arcsin u
         }
 
+        return TimesPi(multiple);
+    }
+
+    /// <summary>
+    /// $\operatorname{atan2}(y, x)$ of constants as a multiple of $\pi$, when $x$ and $y$ are zero or have a rational square and
+    /// $(y/x)^2$ is $0$, $\tfrac13$, $1$ or $3$, or $x = 0$: the arctangent table, moved into the quadrant of $(x, y)$.
+    /// <c>null</c> otherwise, also for $\operatorname{atan2}(0, 0)$.
+    /// </summary>
+    public static Expression? Atan2SpecialAngle(Expression y, Expression x)
+    {
+        if (SignAndSquare(y) is not (var signY, var squareY) || SignAndSquare(x) is not (var signX, var squareX)
+            || (signY == 0 && signX == 0))
+        {
+            return null;
+        }
+
+        // the angle of (|x|, |y|) as a multiple of π
+        Rational? reference = new Rational(1, 2);
+        if (signX != 0)
+        {
+            var ratio = squareY / squareX;
+            reference = ratio == 0 ? 0 : ratio == new Rational(1, 3) ? new Rational(1, 6) : ratio == 1 ? new Rational(1, 4)
+                : ratio == 3 ? new Rational(1, 3) : null;
+        }
+
+        if (reference is not { } t)
+        {
+            return null;
+        }
+
+        var multiple = signX < 0 ? 1 - t : t;
+        return TimesPi(signY < 0 ? -multiple : multiple);
+    }
+
+    // the sign and the square of a constant whose square is rational; null if either is not known
+    private static (int Sign, Rational Square)? SignAndSquare(Expression u)
+    {
+        if (u.GetVariables().Count > 0 || Square(u) is not { } square || square.IsNegative)
+        {
+            return null;
+        }
+
+        if (square.IsZero)
+        {
+            return (0, square);
+        }
+
+        Rational value;
+        try { value = u.Evaluate(new Dictionary<string, Rational>()); }
+        catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException or InvalidOperationException) { return null; }
+        return value.IsZero ? null : (value.IsNegative ? -1 : 1, square);
+    }
+
+    private static Expression TimesPi(Rational multiple)
+    {
         if (multiple.IsZero)
         {
             return new ConstantExpression(Rational.Zero);
@@ -442,7 +497,7 @@ internal static class RadicalReduction
     }
 
     /// <summary>$c$ when the argument is $c\pi$ for a rational $c$.</summary>
-    private static Rational? PiMultiple(Expression e) => e switch
+    internal static Rational? PiMultiple(Expression e) => e switch
     {
         FunctionExpression { FunctionName: "pi" } => Rational.One,
         MultiplyExpression { Left: ConstantExpression k, Right: var r } when PiMultiple(r) is { } c => k.Value * c,

@@ -12,7 +12,7 @@ namespace AxiomSharp.SignalProcessing;
 /// <param name="Gain">The real factor $K$.</param>
 /// <param name="Poles">The $N$ poles $p_k$.</param>
 /// <param name="Denominator">The real coefficients of $A(w)$ in ascending powers of $w = z^{-1}$, starting with 1.</param>
-public sealed record ButterworthFactorization(CyclotomicNumber Gain, IReadOnlyList<CyclotomicNumber> Poles, IReadOnlyList<CyclotomicNumber> Denominator)
+public sealed partial record ButterworthFactorization(CyclotomicNumber Gain, IReadOnlyList<CyclotomicNumber> Poles, IReadOnlyList<CyclotomicNumber> Denominator)
 {
     /// <summary>Whether this is a high-pass: the zeros are at $z = 1$ instead of $z = -1$.</summary>
     public bool IsHighPass { get; init; }
@@ -40,7 +40,7 @@ public sealed record ButterworthFactorization(CyclotomicNumber Gain, IReadOnlyLi
 /// </summary>
 /// <param name="Numerator">The coefficients of $B(w)$ in ascending powers of $w = z^{-1}$.</param>
 /// <param name="Denominator">The coefficients of $A(w)$ in ascending powers of $w = z^{-1}$, starting with 1.</param>
-public sealed record ButterworthBandFactorization(IReadOnlyList<CyclotomicNumber> Numerator, IReadOnlyList<CyclotomicNumber> Denominator);
+public sealed partial record ButterworthBandFactorization(IReadOnlyList<CyclotomicNumber> Numerator, IReadOnlyList<CyclotomicNumber> Denominator);
 
 /// <summary>
 /// Butterworth low-pass, high-pass, band-pass and band-stop filters by the bilinear transform $s = (1 - z^{-1})/(1 + z^{-1})$.

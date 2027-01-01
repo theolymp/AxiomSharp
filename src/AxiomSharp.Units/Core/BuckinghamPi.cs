@@ -75,7 +75,7 @@ public sealed record PiGroup(IReadOnlyList<int> Exponents, IReadOnlyList<string>
 /// <param name="Rank">Rank $r$ of the dimension matrix.</param>
 /// <param name="RepeatingVariables">The variables that carry the pivots (the first $r$ linearly independent columns).</param>
 /// <param name="Groups">The $n - r$ independent dimensionless groups.</param>
-public sealed record BuckinghamPiResult(int Rank, IReadOnlyList<string> RepeatingVariables, IReadOnlyList<PiGroup> Groups);
+public sealed partial record BuckinghamPiResult(int Rank, IReadOnlyList<string> RepeatingVariables, IReadOnlyList<PiGroup> Groups);
 
 public static partial class DimensionalAnalysis
 {

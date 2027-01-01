@@ -1,5 +1,7 @@
 using System.Text;
 using AxiomSharp.Calculus;
+using AxiomSharp.Units.Core;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Circuits;
 
@@ -23,9 +25,10 @@ public sealed record LineEnd
     public Expression? Resistance { get; }
 
     /// <summary>A resistor.</summary>
-    public static LineEnd Resistor(Expression resistance)
+    public static LineEnd Resistor(Si<ElectricResistance> resistance) => Ohms(resistance.Value);
+
+    private static LineEnd Ohms(Expression resistance)
     {
-        ArgumentNullException.ThrowIfNull(resistance);
         return resistance is ConstantExpression { Value.IsNegative: true }
             ? throw new ArgumentException("A resistance is not negative.", nameof(resistance))
             : new(0, resistance);
@@ -44,6 +47,18 @@ public sealed record LineEnd
     /// <summary>A resistor.</summary>
     public static implicit operator LineEnd(Expression resistance) => Resistor(resistance);
 
+    /// <summary>A resistor at the end of the line.</summary>
+    public static implicit operator LineEnd(Quantity resistance) => Resistor(resistance);
+
+    /// <summary>A resistor at the end of the line.</summary>
+    public static implicit operator LineEnd(ElectricResistance<double> resistance) => Resistor(resistance);
+
+    /// <summary>A resistor at the end of the line.</summary>
+    public static implicit operator LineEnd(ElectricResistance<decimal> resistance) => Resistor(resistance);
+
+    /// <summary>A resistor at the end of the line.</summary>
+    public static implicit operator LineEnd(ElectricResistance<Rational> resistance) => Resistor(resistance);
+
     /// <summary>A resistor.</summary>
     public static implicit operator LineEnd(int resistance) => Resistor(Expression.Constant(new Rational(resistance)));
 
@@ -55,16 +70,18 @@ public sealed record LineEnd
 public sealed record TransmissionLine
 {
     /// <summary>The line with the given impedance and delay.</summary>
-    public TransmissionLine(Expression impedance, Expression delay)
+    public TransmissionLine(Si<ElectricResistance> impedance, TimeValue delay)
     {
-        (Impedance, Delay) = (Positive(impedance, nameof(impedance)), Positive(delay, nameof(delay)));
-        LinearTime.Parse(delay, "The delay of a line");
+        (Impedance, Delay) = (Positive(impedance.Value, nameof(impedance)), Positive(delay.Seconds, nameof(delay)));
+        LinearTime.Parse(Delay, "The delay of a line");
     }
 
     /// <summary>$Z_0 = \sqrt{L'/C'}$ and $t_d = l \sqrt{L' C'}$ from inductance and capacitance per length.</summary>
-    public static TransmissionLine FromPerLength(Expression inductance, Expression capacitance, Expression length) =>
-        new(Expression.Sqrt(Positive(inductance, nameof(inductance)) / Positive(capacitance, nameof(capacitance))).Tidy(),
-            (length * Expression.Sqrt(inductance * capacitance)).Tidy());
+    public static TransmissionLine FromPerLength(Si<InductancePerLength> inductance, Si<CapacitancePerLength> capacitance, Si<Length> length)
+    {
+        var (l, c) = (Positive(inductance.Value, nameof(inductance)), Positive(capacitance.Value, nameof(capacitance)));
+        return new(Expression.Sqrt(l / c).Tidy(), (length.Value * Expression.Sqrt(l * c)).Tidy());
+    }
 
     private static Expression Positive(Expression value, string name)
     {
@@ -175,33 +192,33 @@ public sealed record TransmissionLine
     }
 
     /// <summary>The series resistor $Z_0 - R_{out}$ that matches a source with the output resistance $R_{out}$.</summary>
-    public Expression SeriesTermination(Expression outputResistance)
+    public Expression SeriesTermination(Si<ElectricResistance> outputResistance)
     {
-        var value = (Impedance - outputResistance).Tidy();
+        var value = (Impedance - outputResistance.Value).Tidy();
         return value is ConstantExpression { Value.IsNegative: true }
-            ? throw new InvalidOperationException($"The output resistance {outputResistance} already exceeds the impedance {Impedance}.")
+            ? throw new InvalidOperationException($"The output resistance {outputResistance.Value} already exceeds the impedance {Impedance}.")
             : value;
     }
 
     /// <summary>The resistor in parallel with a receiver of resistance $R$ that matches the end: $Z_0 R/(R - Z_0)$.</summary>
-    public Expression ParallelTermination(Expression receiver)
+    public Expression ParallelTermination(Si<ElectricResistance> receiver)
     {
-        var excess = (receiver - Impedance).Tidy();
+        var excess = (receiver.Value - Impedance).Tidy();
         return excess is ConstantExpression { Value: var e } && e <= Rational.Zero
-            ? throw new InvalidOperationException($"A parallel resistor cannot raise {receiver} to the impedance {Impedance}.")
-            : (Impedance * receiver / excess).Tidy();
+            ? throw new InvalidOperationException($"A parallel resistor cannot raise {receiver.Value} to the impedance {Impedance}.")
+            : (Impedance * receiver.Value / excess).Tidy();
     }
 
     /// <summary>
     /// The response to a voltage step at time 0: a source with its resistance (output plus series termination) at the near end,
     /// <paramref name="load"/> at the far end.
     /// </summary>
-    public LineResponse Drive(Expression voltage, Expression sourceResistance, LineEnd load)
+    public LineResponse Drive(Si<ElectricPotential> voltage, Si<ElectricResistance> sourceResistance, LineEnd load)
     {
-        ArgumentNullException.ThrowIfNull(voltage);
+        var volts = voltage.Value;
         ArgumentNullException.ThrowIfNull(load);
         var source = LineEnd.Resistor(sourceResistance);
-        return new(this, voltage, source, load);
+        return new(this, volts, source, load);
     }
 
     /// <inheritdoc/>
@@ -320,10 +337,10 @@ public sealed class LineResponse
     }
 
     /// <summary>The voltage at the near end at a time (0 before time 0, at a step the new value).</summary>
-    public Expression SourceVoltage(Expression time) => At(time, atLoad: false);
+    public Expression SourceVoltage(TimeValue time) => At(time.Seconds, atLoad: false);
 
     /// <summary>The voltage at the far end at a time.</summary>
-    public Expression LoadVoltage(Expression time) => At(time, atLoad: true);
+    public Expression LoadVoltage(TimeValue time) => At(time.Seconds, atLoad: true);
 
     private Expression At(Expression time, bool atLoad)
     {

@@ -9,11 +9,14 @@ namespace AxiomSharp.Physics;
 /// can drive a real-time loop. The numbers are of the type <typeparamref name="T"/> and therefore approximate; watch
 /// <see cref="EnergyDrift"/> and <see cref="ConstraintViolation"/>. For adaptive error control use <c>FirstOrder()</c>.
 /// </summary>
-public sealed class MechanicalSimulator<T> where T : INumber<T>
+public sealed partial class MechanicalSimulator<T> where T : INumber<T>
 {
     private readonly int _n;
     private readonly int _multipliers;
     private readonly T _h;
+    private readonly ImmutableArray<VariableExpression> _coordinates;
+    // velocities, or momenta for a Hamiltonian system
+    private readonly ImmutableArray<VariableExpression> _conjugates;
     private readonly T _half;
     private readonly T _tolerance;
     private readonly Kind _kind;
@@ -43,7 +46,8 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
     internal enum Kind { Lagrangian, Constrained, Hamiltonian }
 
     internal MechanicalSimulator(T step, Kind kind, int n, int multipliers, bool separable, CompiledFunction<T>? mass, CompiledFunction<T> force,
-        CompiledFunction<T> energy, CompiledFunction<T>? constraint)
+        CompiledFunction<T> energy, CompiledFunction<T>? constraint, ImmutableArray<VariableExpression> coordinates,
+        ImmutableArray<VariableExpression> conjugates)
     {
         if (!T.IsFinite(step) || step <= T.Zero)
         {
@@ -51,6 +55,8 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         }
 
         _h = step;
+        _coordinates = coordinates;
+        _conjugates = conjugates;
         _half = T.One / (T.One + T.One);
         _kind = kind;
         _n = n;
@@ -80,9 +86,26 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
     private bool IsSeparable { get; }
 
     /// <summary>The integration method.</summary>
-    public string Method => IsSeparable ? "Störmer-Verlet" : "implicit midpoint";
+    public SymplecticMethod Method => IsSeparable ? SymplecticMethod.StoermerVerlet : SymplecticMethod.ImplicitMidpoint;
 
-    /// <summary>The time: number of steps times the step.</summary>
+    /// <summary>The step in seconds: the time that one <see cref="Step"/> advances.</summary>
+    public T StepSize => _h;
+
+    /// <summary>
+    /// The present value of a coordinate, <c>run[a]</c>, of its velocity, <c>run[system.Velocity(a)]</c>, or for a Hamiltonian system
+    /// of its momentum, <c>run[system.Momentum(a)]</c>. Reading does not allocate.
+    /// </summary>
+    /// <exception cref="ArgumentException">The variable does not belong to the system.</exception>
+    public T this[VariableExpression variable]
+    {
+        get
+        {
+            var (index, conjugate) = Slot(variable);
+            return !conjugate ? _z[index] : _kind == Kind.Hamiltonian ? _z[_n + index] : Velocity[index];
+        }
+    }
+
+    /// <summary>The time in seconds: number of steps times the step.</summary>
     public T Time => T.CreateChecked(_steps) * _h;
 
     /// <summary>The coordinates; a view of the state.</summary>
@@ -116,7 +139,59 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
     public T ConstraintViolation { get; private set; } = T.Zero;
 
     /// <summary>
-    /// Sets time 0, coordinates and velocities (momenta for a Hamiltonian system). With constraints the values must satisfy them.
+    /// Sets time 0 and the state by variable: <c>.Start((a, 2.0), (system.Velocity(a), 1.0), (b, 0.5))</c>. Every coordinate needs a
+    /// value; a velocity (momentum for a Hamiltonian system) that is not given is zero. With constraints the values must satisfy them.
+    /// </summary>
+    /// <exception cref="ArgumentException">A coordinate has no value, a variable is given twice or does not belong to the system.</exception>
+    public MechanicalSimulator<T> Start(params ReadOnlySpan<(VariableExpression Variable, T Value)> initial)
+    {
+        var position = new T[_n];
+        var other = new T[_n];
+        Array.Fill(other, T.Zero);
+        var given = new bool[2 * _n];
+        foreach (var (variable, value) in initial)
+        {
+            var (index, conjugate) = Slot(variable);
+            int slot = conjugate ? _n + index : index;
+            if (given[slot])
+            {
+                throw new ArgumentException($"{variable.Name} has two initial values.", nameof(initial));
+            }
+
+            given[slot] = true;
+            (conjugate ? other : position)[index] = value;
+        }
+
+        int missing = Array.IndexOf(given, false, 0, _n);
+        return missing >= 0
+            ? throw new ArgumentException($"The coordinate {_coordinates[missing].Name} has no initial value.", nameof(initial))
+            : Start(position, other);
+    }
+
+    private (int Index, bool Conjugate) Slot(VariableExpression variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        for (int i = 0; i < _n; i++)
+        {
+            if (_coordinates[i].Symbol.Equals(variable.Symbol))
+            {
+                return (i, false);
+            }
+
+            if (_conjugates[i].Symbol.Equals(variable.Symbol))
+            {
+                return (i, true);
+            }
+        }
+
+        var what = _kind == Kind.Hamiltonian ? "momentum" : "velocity";
+        throw new ArgumentException(
+            $"'{variable.Name}' is neither a coordinate nor a {what} of this system (coordinates: {string.Join(", ", _coordinates.Select(q => q.Name))}).",
+            nameof(variable));
+    }
+
+    /// <summary>
+    /// Sets time 0, coordinates and velocities (momenta for a Hamiltonian system) in the order of the coordinates. With constraints the values must satisfy them.
     /// </summary>
     public MechanicalSimulator<T> Start(ReadOnlySpan<T> position, ReadOnlySpan<T> velocity)
     {
@@ -134,6 +209,7 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         }
 
         _steps = 0;
+        _started = false;
         position.CopyTo(_z);
         velocity.CopyTo(_z.AsSpan(_n));
         if (_kind == Kind.Lagrangian)
@@ -172,8 +248,9 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
             }
         }
 
+        StartContacts();
         _started = true;
-        InitialEnergy = Energy = EnergyNow();
+        InitialEnergy = Energy = EnergyNow(T.Zero);
         EnergyDrift = T.Zero;
         ConstraintViolation = T.Zero;
         return this;
@@ -187,18 +264,18 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
             throw new InvalidOperationException("Call Start first.");
         }
 
-        if (IsSeparable)
+        if (_contacts.Length == 0)
         {
-            Verlet();
+            Advance(Time, _h);
         }
         else
         {
-            Midpoint();
+            ContactStep();
         }
 
         _steps++;
-        Energy = EnergyNow();
-        EnergyDrift = T.Max(EnergyDrift, T.Abs(Energy - InitialEnergy));
+        Energy = EnergyNow(Time);
+        EnergyDrift = T.Max(EnergyDrift, T.Abs(Energy - InitialEnergy + EnergyLostToImpacts));
         if (_constraint is not null)
         {
             Arguments(Time, _z);
@@ -346,14 +423,26 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         }
     }
 
-    private void Midpoint()
+    // one step of length h from time t
+    private void Advance(T t, T h)
     {
-        T t = Time;
-        T middle = t + _h * _half;
+        if (IsSeparable)
+        {
+            Verlet(t, h);
+        }
+        else
+        {
+            Midpoint(t, h);
+        }
+    }
+
+    private void Midpoint(T t, T h)
+    {
+        T middle = t + h * _half;
         Rate(t, _z, _rate);
         for (int i = 0; i < _z.Length; i++)
         {
-            _guess[i] = _z[i] + _h * _rate[i];
+            _guess[i] = _z[i] + h * _rate[i];
         }
 
         for (int iteration = 0; iteration < 100; iteration++)
@@ -367,7 +456,7 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
             bool converged = true;
             for (int i = 0; i < _z.Length; i++)
             {
-                _next[i] = _z[i] + _h * _rate[i];
+                _next[i] = _z[i] + h * _rate[i];
                 if (!T.IsFinite(_next[i]))
                 {
                     throw new InvalidOperationException("The simulation left the range of finite numbers: take a smaller step.");
@@ -388,28 +477,27 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
     }
 
     // kick, drift, kick; for a Hamiltonian system the second half of z holds p, otherwise v
-    private void Verlet()
+    private void Verlet(T t, T h)
     {
-        T t = Time;
-        Kick(t);
+        Kick(t, h);
         if (_kind == Kind.Hamiltonian)
         {
-            Arguments(t + _h * _half, _z);
+            Arguments(t + h * _half, _z);
             _force.InvokeInto(_arguments, _forceValues);
             for (int i = 0; i < _n; i++)
             {
-                _z[i] += _h * _forceValues[i];
+                _z[i] += h * _forceValues[i];
             }
         }
         else
         {
             for (int i = 0; i < _n; i++)
             {
-                _z[i] += _h * _z[_n + i];
+                _z[i] += h * _z[_n + i];
             }
         }
 
-        Kick(t + _h);
+        Kick(t + h, h);
         for (int i = 0; i < _z.Length; i++)
         {
             if (!T.IsFinite(_z[i]))
@@ -419,7 +507,7 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         }
     }
 
-    private void Kick(T t)
+    private void Kick(T t, T h)
     {
         Arguments(t, _z);
         _force.InvokeInto(_arguments, _forceValues);
@@ -427,7 +515,7 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         {
             for (int i = 0; i < _n; i++)
             {
-                _z[_n + i] -= _h * _half * _forceValues[_n + i];
+                _z[_n + i] -= h * _half * _forceValues[_n + i];
             }
 
             return;
@@ -442,21 +530,21 @@ public sealed class MechanicalSimulator<T> where T : INumber<T>
         Eliminate(_n);
         for (int i = 0; i < _n; i++)
         {
-            _z[_n + i] += _h * _half * _solution[i];
+            _z[_n + i] += h * _half * _solution[i];
         }
     }
 
-    private T EnergyNow()
+    private T EnergyNow(T t)
     {
         if (_kind == Kind.Lagrangian && !IsSeparable)
         {
-            FromMomenta(Time, _z);
-            Arguments(Time, _z);
+            FromMomenta(t, _z);
+            Arguments(t, _z);
             _velocity.CopyTo(_arguments, _n + 1);
         }
         else
         {
-            Arguments(Time, _z);
+            Arguments(t, _z);
         }
 
         _energy.InvokeInto(_arguments, _scalar);

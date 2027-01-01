@@ -107,6 +107,73 @@ public static class EllipticFilter
     public static int BandStopOrder(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
         => BandStopOrder(Db(rippleDb), Db(stopbandDb), Edge(passLower), Edge(passUpper), Edge(stopLower), Edge(stopUpper), BandDesign.RoundedDigits);
 
+    /// <summary>The highest order of <see cref="LowPassOfOrder(int, Rational, Rational, Rational, int)"/> and its companions.</summary>
+    public const int MaxChosenOrder = 12;
+
+    /// <summary>
+    /// The low-pass of the given order (1 to <see cref="MaxChosenOrder"/>) with passband ripple <paramref name="rippleDb"/> (dB) up to the
+    /// passband edge <paramref name="edge"/> ($0 &lt; f_p &lt; 0.5$ cycles per sample) and stopband attenuation <paramref name="stopbandDb"/> (dB),
+    /// coefficients to <paramref name="digits"/> decimals, and more where poles so close to the unit circle need them to stay inside. The stopband edge is not chosen: it follows from the degree equation
+    /// $K'(k)/K(k) = K'(k_1)/(N K(k_1))$ as $\tan(\pi f_s) = \tan(\pi f_p)/k$, see <see cref="LowPassStopEdge"/>.
+    /// </summary>
+    /// <remarks>The gain is $1$ at DC for odd orders and $10^{-R_p/20}$ for even orders.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    /// <example><code>EllipticFilter.LowPassOfOrder(5, 1, 40, new Rational(1, 8))</code></example>
+    public static DigitalFilter LowPassOfOrder(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => Stable(order, rippleDb, stopbandDb, edge, highPass: false, digits);
+
+    /// <summary>
+    /// The high-pass of the given order, as <see cref="LowPassOfOrder(int, Rational, Rational, Rational, int)"/> with the passband above
+    /// <paramref name="edge"/> and $\tan(\pi f_s) = k\tan(\pi f_p)$, see <see cref="HighPassStopEdge"/>.
+    /// </summary>
+    /// <remarks>The gain is $1$ at Nyquist for odd orders and $10^{-R_p/20}$ for even orders.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    public static DigitalFilter HighPassOfOrder(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => Stable(order, rippleDb, stopbandDb, edge, highPass: true, digits);
+
+    /// <summary>The low-pass of a given order for <c>double</c> arguments; the coefficients are rounded to <c>double</c> precision at the end.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation or edge is out of range.</exception>
+    public static DigitalFilter LowPassOfOrder(int order, double rippleDb, double stopbandDb, double edge)
+        => Rounded(OfOrder(order, Db(rippleDb), Db(stopbandDb), Edge(edge), highPass: false, BandDesign.RoundedDigits).ToRounded());
+
+    /// <summary>The high-pass of a given order for <c>double</c> arguments; the coefficients are rounded to <c>double</c> precision at the end.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation or edge is out of range.</exception>
+    public static DigitalFilter HighPassOfOrder(int order, double rippleDb, double stopbandDb, double edge)
+        => Rounded(OfOrder(order, Db(rippleDb), Db(stopbandDb), Edge(edge), highPass: true, BandDesign.RoundedDigits).ToRounded());
+
+    /// <summary>
+    /// The low-pass of <see cref="LowPassOfOrder(int, Rational, Rational, Rational, int)"/> as sections of second order (and one of first
+    /// order for odd orders), the form in which a filter of higher order is run with <c>double</c> samples. Every pole pair goes with
+    /// the zero pair of the same index, the pair closest to the edge comes last, and every section has the gain 1 at DC; <see cref="FilterSections.Gain"/>
+    /// is 1 for odd orders and $10^{-R_p/20}$ for even orders.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    /// <example><code>EllipticFilter.LowPassSections(8, 1, 40, new Rational(1, 24))</code></example>
+    public static FilterSections LowPassSections(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => SectionsOfOrder(order, rippleDb, stopbandDb, edge, highPass: false, digits);
+
+    /// <summary>
+    /// The high-pass of <see cref="HighPassOfOrder(int, Rational, Rational, Rational, int)"/> as sections, as
+    /// <see cref="LowPassSections"/> with the gain 1 of every section at Nyquist.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    public static FilterSections HighPassSections(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => SectionsOfOrder(order, rippleDb, stopbandDb, edge, highPass: true, digits);
+
+    /// <summary>
+    /// The stopband edge $f_s$ (cycles per sample) of <see cref="LowPassOfOrder(int, Rational, Rational, Rational, int)"/> to
+    /// <paramref name="digits"/> decimals, rounded up: from $f_s$ on the attenuation is at least <paramref name="stopbandDb"/>, and
+    /// <see cref="LowPassAt(Rational, Rational, Rational, Rational, int)"/> with this edge gives the filter of the same order.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    public static Rational LowPassStopEdge(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => StopEdge(order, rippleDb, stopbandDb, edge, highPass: false, digits);
+
+    /// <summary>The stopband edge of <see cref="HighPassOfOrder(int, Rational, Rational, Rational, int)"/>, rounded down.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation, edge or digits are out of range.</exception>
+    public static Rational HighPassStopEdge(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int digits = RationalMath.DefaultDigits)
+        => StopEdge(order, rippleDb, stopbandDb, edge, highPass: true, digits);
+
     /// <summary><see cref="Order(double, double, double, double)"/> for exact specifications.</summary>
     public static int Order(Rational rippleDb, Rational stopbandDb, Rational passEdge, Rational stopEdge, int digits = RationalMath.DefaultDigits)
     {
@@ -178,7 +245,7 @@ public static class EllipticFilter
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation or $t$ is out of range.</exception>
     /// <exception cref="NotSupportedException">Orders 3 and 5 to 8 (no radical form is offered for them);
-    /// use <see cref="LowPassAt(Rational, Rational, Rational, Rational, int)"/> with <c>digits</c>.</exception>
+    /// use <see cref="LowPassSections"/> with <c>digits</c>.</exception>
     /// <example><code>EllipticFilter.Sections(2, 1, 20, 1).ToFilter(20)</code></example>
     public static FilterSections Sections(int order, Rational rippleDb, Rational stopbandDb, Rational t, bool highPass = false)
     {
@@ -215,7 +282,7 @@ public static class EllipticFilter
 
         if (order is not (1 or 2 or 4))
         {
-            throw new NotSupportedException($"Exact elliptic coefficients are offered for the orders 1, 2 and 4, not for {order}.");
+            throw new NotSupportedException($"Exact elliptic coefficients are offered for the orders 1, 2 and 4, not for {order}. Use LowPassOfOrder or HighPassOfOrder for coefficients to a chosen number of digits.");
         }
 
         if (!(rippleDb < stopbandDb))
@@ -314,6 +381,115 @@ public static class EllipticFilter
         return Realization.LowHigh(p.Poles, p.Zeros, p.Order, Precise.Prewarp(passEdge, scaled), highPass, p.Target, digits, scaled);
     }
 
+    private static Prototype PlanOrder(int order, Rational rippleDb, Rational stopbandDb, Rational edge, int work)
+    {
+        if (order < 1 || order > MaxChosenOrder)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), order, $"The order must be between 1 and {MaxChosenOrder}.");
+        }
+
+        CheckSpecification(rippleDb, stopbandDb);
+        if (!(edge.IsPositive && edge < Precise.Half))
+        {
+            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The edge must be in (0, 0.5) cycles per sample.");
+        }
+
+        var (eps, k1) = Discrimination(rippleDb, stopbandDb, work);
+        return Fit(order, rippleDb, eps, k1, Ratio(k1, work), work);
+    }
+
+    private static Transfer OfOrder(int order, Rational rippleDb, Rational stopbandDb, Rational edge, bool highPass, int digits)
+    {
+        var (p, decimals, work) = PrototypeOfOrder(order, rippleDb, stopbandDb, edge, highPass, digits);
+        return Realization.LowHigh(p.Poles, p.Zeros, order, Precise.Prewarp(edge, work), highPass, p.Target, decimals, work);
+    }
+
+    private static FilterSections SectionsOfOrder(int order, Rational rippleDb, Rational stopbandDb, Rational edge, bool highPass, int digits)
+    {
+        var (p, decimals, work) = PrototypeOfOrder(order, rippleDb, stopbandDb, edge, highPass, digits);
+        var t = Precise.Prewarp(edge, work);
+        var sections = new List<FilterSection>();
+        if (order % 2 == 1)
+        {
+            // the middle pole is real; its imaginary part is rounding noise
+            Add([new Cx(p.Poles[order / 2].Re, 0)], []);
+        }
+
+        // Poles[i] and Poles[order - 1 - i] are conjugate, Zeros[i] belongs to the same index; index 0 is the pair closest to the edge
+        for (int i = (order / 2) - 1; i >= 0; i--)
+        {
+            var pole = p.Poles[i];
+            Add([pole, new Cx(pole.Re, -pole.Im)], [p.Zeros[i]]);
+        }
+
+        return new FilterSections(ConstantExpression.Approximately(RationalMath.Round(p.Target, decimals)), sections);
+
+        void Add(Cx[] poles, ZeroPair[] zeros)
+        {
+            var h = Realization.LowHigh(poles, zeros, poles.Length, t, highPass, Rational.One, decimals, work);
+            if (!h.ToFilter().IsStable)
+            {
+                throw Unresolved(order);
+            }
+
+            sections.Add(new FilterSection([.. h.B.Select(Expression.Constant)], [.. h.A.Select(Expression.Constant)]));
+        }
+    }
+
+    // the prototype, the decimals of the coefficients and the working digits for a filter of a given order
+    private static (Prototype Prototype, int Decimals, int Work) PrototypeOfOrder(
+        int order, Rational rippleDb, Rational stopbandDb, Rational edge, bool highPass, int digits)
+    {
+        Precise.CheckDigits(digits);
+        var p = PlanOrder(order, rippleDb, stopbandDb, edge, Work(digits));
+        // poles close to the unit circle make |A| small there: one more decimal for every leading zero of each 1 - |z|^2, so that the
+        // rounding of the coefficients stays far below |A|
+        var t = Precise.Prewarp(edge, Work(digits));
+        int decimals = digits;
+        foreach (var pole in p.Poles)
+        {
+            // the analog pole s = x + jy, scaled to the edge, has 1 - |z|^2 = -4x / ((1 - x)^2 + y^2) at z = (1 + s)/(1 - s)
+            var scale = highPass ? t / (pole.Re * pole.Re + pole.Im * pole.Im) : t;
+            Rational x = scale * pole.Re, y = scale * pole.Im;
+            var distance = -4 * x / ((1 - x) * (1 - x) + y * y);
+            decimals += distance.IsPositive && distance < 1 ? Precise.Magnitude(distance) : 0;
+        }
+
+        decimals = Math.Min(decimals, Precise.MaxDigits);
+        int work = Work(decimals) + 2 * order * (Precise.Magnitude(edge) + Precise.Magnitude(Precise.Half - edge));
+        if (work > Work(digits))
+        {
+            p = PlanOrder(order, rippleDb, stopbandDb, edge, work);
+        }
+
+        return (p, decimals, work);
+    }
+
+    private static DigitalFilter Stable(int order, Rational rippleDb, Rational stopbandDb, Rational edge, bool highPass, int digits)
+    {
+        var filter = OfOrder(order, rippleDb, stopbandDb, edge, highPass, digits).ToFilter();
+        return filter.IsStable ? filter : throw Unresolved(order);
+    }
+
+    private static DigitalFilter Rounded(DigitalFilter filter) => filter.IsStable ? filter : throw Unresolved(filter.Order);
+
+    private static ArgumentOutOfRangeException Unresolved(int order) => new("edge",
+        $"The elliptic filter of order {order} has poles too close to the unit circle for coefficients of this precision; use exact arguments with more digits or a lower order.");
+
+    private static Rational StopEdge(int order, Rational rippleDb, Rational stopbandDb, Rational edge, bool highPass, int digits)
+    {
+        Precise.CheckDigits(digits);
+        int work = Work(digits);
+        var p = PlanOrder(order, rippleDb, stopbandDb, edge, work);
+        var t = Precise.Prewarp(edge, work);
+        var stop = highPass ? t * p.Selectivity : t / p.Selectivity;
+        var f = RationalMath.Round(RationalMath.Atan(stop, work) / RationalMath.Pi(work), work);
+        // one unit of the last decimal outward, away from the passband
+        var unit = new Rational(1, BigInteger.Pow(10, digits));
+        var rounded = RationalMath.Round(f, digits);
+        return highPass ? rounded - unit : rounded + unit;
+    }
+
     private static Transfer Band(Rational rippleDb, Rational stopbandDb, Rational passLower, Rational passUpper, Rational stopLower, Rational stopUpper,
         bool stop, int digits)
     {
@@ -354,7 +530,7 @@ public static class EllipticFilter
 
     private static Rational Smaller(Rational a, Rational b) => a < b ? a : b;
 
-    private sealed record Prototype(int Order, Cx[] Poles, ZeroPair[] Zeros, Rational Target);
+    private sealed record Prototype(int Order, Cx[] Poles, ZeroPair[] Zeros, Rational Target, Rational Selectivity);
 
     private static Prototype Plan(Rational rippleDb, Rational stopbandDb, Rational passEdge, Rational stopEdge, int work)
     {
@@ -376,8 +552,8 @@ public static class EllipticFilter
         Chebyshev.CheckDecibels(stopbandDb, 100, nameof(stopbandDb));
     }
 
-    // the unit-edge prototype (passband edge 1, stopband edge 1/k) with the order and the selectivity fitted to the specification
-    private static Prototype DesignPrototype(Rational rippleDb, Rational stopbandDb, Rational kSpec, int work)
+    // the ripple parameter eps and the discrimination k1 = eps / sqrt(10^(As/10) - 1)
+    private static (Rational Eps, Rational K1) Discrimination(Rational rippleDb, Rational stopbandDb, int work)
     {
         var eps = Chebyshev.RippleEps(rippleDb, work);
         var a = Precise.Exp10(stopbandDb / 20, work);
@@ -387,6 +563,13 @@ public static class EllipticFilter
             throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation is too small for the passband ripple.");
         }
 
+        return (eps, k1);
+    }
+
+    // the unit-edge prototype (passband edge 1, stopband edge 1/k) with the order and the selectivity fitted to the specification
+    private static Prototype DesignPrototype(Rational rippleDb, Rational stopbandDb, Rational kSpec, int work)
+    {
+        var (eps, k1) = Discrimination(rippleDb, stopbandDb, work);
         var k1Ratio = Ratio(k1, work);
         var needed = k1Ratio / Ratio(kSpec, work);
         if (needed > MaxOrder)
@@ -394,11 +577,22 @@ public static class EllipticFilter
             throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, $"The required order {Rational.Ceiling(needed)} exceeds {MaxOrder}.");
         }
 
-        int n = Math.Max(1, (int)Rational.Ceiling(needed).Numerator);
+        return Fit(Math.Max(1, (int)Rational.Ceiling(needed).Numerator), rippleDb, eps, k1, k1Ratio, work);
+    }
 
+    // the prototype of order n, with the selectivity k from the degree equation
+    private static Prototype Fit(int n, Rational rippleDb, Rational eps, Rational k1, Rational k1Ratio, int work)
+    {
         // the nome of the fitted selectivity: K'(k)/K(k) = K'(k1)/(n K(k1))
         var pi = RationalMath.Pi(work + 5);
         var target = RationalMath.Round(k1Ratio / n, work);
+        // 1 - k is about 8 e^(-pi/target): when that is below the working precision, the two edges and the poles cannot be told apart
+        if (pi > target * (work - 10) * new Rational(23, 10))
+        {
+            throw new ArgumentOutOfRangeException("stopbandDb",
+                $"The stopband attenuation is so close to the passband ripple {rippleDb.ToDouble()} dB that the transition band of order {n} cannot be resolved; raise the attenuation or the digits.");
+        }
+
         var rootQ = RationalMath.Exp(-pi * target * Precise.Half, work);
         var q = RationalMath.Round(rootQ * rootQ, work);
         var tiny = RationalMath.Pow(10, -work, work);
@@ -437,7 +631,7 @@ public static class EllipticFilter
             zeros.Add(new ZeroPair(RationalMath.Round(z.Im * z.Im, work), Exact: false));
         }
 
-        return new Prototype(n, poles.ToArray(), zeros.ToArray(), Chebyshev.DcValue(n, rippleDb, work));
+        return new Prototype(n, poles.ToArray(), zeros.ToArray(), Chebyshev.DcValue(n, rippleDb, work), k);
     }
 
     // (sum q^(m(m+1)), 1 + 2 sum q^(m^2))

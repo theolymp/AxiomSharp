@@ -1,5 +1,6 @@
 #nullable enable
 
+using AxiomSharp.Core.Solving;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
@@ -27,7 +28,11 @@ public static partial class Polynomial
 
     /// <summary>Typed-variable form of <see cref="TryFrom(Expression, string, out Polynomial{Rational})"/>.</summary>
     public static bool TryFrom(Expression expression, VariableExpression variable, [NotNullWhen(true)] out Polynomial<Rational>? polynomial)
-        => TryFrom(expression, variable.Name, out polynomial);
+    {
+        polynomial = null;
+        return (!Symbol.HasHomonyms || expression.GetSymbols().All(s => s == variable.Symbol || s.ToString() != variable.Name))
+            && TryFrom(expression, variable.Name, out polynomial);
+    }
 
     /// <summary>
     /// Tries to read <paramref name="expression"/> as a polynomial in the variable <paramref name="variable"/>
@@ -35,7 +40,8 @@ public static partial class Polynomial
     /// </summary>
     public static bool TryFrom(Expression expression, string variable, [NotNullWhen(true)] out Polynomial<Rational>? polynomial)
     {
-        polynomial = From(expression, variable);
+        // several different variables of this name are not one indeterminate
+        polynomial = Symbol.HasHomonyms && expression.GetSymbols().Count(s => s.ToString() == variable) > 1 ? null : From(expression, variable);
         return polynomial is not null;
     }
 
@@ -118,6 +124,7 @@ public static partial class Polynomial
         b = b.MakeMonic();
         while (!b.IsZero)
         {
+            WorkBudget.Current?.Charge(SearchStage.Factorisation, (a.Degree + 1L) * WorkBudget.Words(b.LeadingCoefficient));
             (a, b) = (b, (a % b).MakeMonic());
         }
 
@@ -394,6 +401,7 @@ public static partial class Polynomial
                 var (low, high) = (Rational.Floor(lo * q).Numerator, Rational.Ceiling(hi * q).Numerator);
                 while (high - low > 1)
                 {
+                    WorkBudget.Current?.Charge(SearchStage.RootIsolation, s.Degree + 1L);
                     var mid = (low + high) >> 1;
                     var x = new Rational(mid) / q;
                     int sign = x <= lo ? left : x >= hi ? -left : s.SignAt(x);
@@ -459,6 +467,7 @@ public static partial class Polynomial
             var seq = new List<Polynomial<Rational>> { p, p.Derivative() };
             while (!seq[^1].IsZero)
             {
+                WorkBudget.Current?.Charge(SearchStage.RootIsolation, (seq[^1].Degree + 1L) * WorkBudget.Words(seq[^1].LeadingCoefficient));
                 var rem = seq[^2] % seq[^1];
                 if (rem.IsZero)
                 {
@@ -507,6 +516,7 @@ public static partial class Polynomial
 
         private void Isolate(List<Polynomial<Rational>> sturm, Rational lo, Rational hi, List<(Rational, Rational)> result)
         {
+            WorkBudget.Current?.Charge(SearchStage.RootIsolation, sturm.Count * (long)(sturm.Count + WorkBudget.Words(lo)));
             int n = CountRoots(sturm, lo, hi);
             if (n == 0)
             {

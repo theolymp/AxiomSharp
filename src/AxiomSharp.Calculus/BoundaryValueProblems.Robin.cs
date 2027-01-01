@@ -38,7 +38,7 @@ public sealed record ApproximateEigenpair(int Index, Rational Eigenvalue, Ration
 /// <param name="FrequencyVariable">The variable $k$.</param>
 /// <param name="EigenvalueOfFrequency">$\lambda(k) = (p\,k^2 - q)/r$.</param>
 /// <param name="Eigenpairs">The first eigenvalues in increasing order with error bounds.</param>
-public sealed record RobinSpectrum(Expression CharacteristicFunction, Expression FrequencyVariable, Expression EigenvalueOfFrequency,
+public sealed partial record RobinSpectrum(Expression CharacteristicFunction, Expression FrequencyVariable, Expression EigenvalueOfFrequency,
     IReadOnlyList<ApproximateEigenpair> Eigenpairs);
 
 public static partial class BoundaryValueProblems

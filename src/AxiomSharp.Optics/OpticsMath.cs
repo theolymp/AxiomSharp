@@ -71,11 +71,25 @@ internal static class OpticsMath
         return Sign(value) is 0 ? throw new ArgumentOutOfRangeException(name, "The value must not be zero.") : value;
     }
 
-    public static Expression Metres(Quantity quantity, string name)
+    // parameters with a unit: the value in the SI unit, a missing one is refused under the parameter's name
+    public static Expression Given<TKind>(Si<TKind> value, string name)
+        where TKind : ISiKind
     {
-        ArgumentNullException.ThrowIfNull(quantity, name);
-        return Expression.Constant(quantity.In(PhysicalUnit.Meter));
+        ArgumentNullException.ThrowIfNull(value.ValueOrNull, name);
+        return value.ValueOrNull;
     }
+
+    public static Expression Positive<TKind>(Si<TKind> value, string name)
+        where TKind : ISiKind => Positive(Given(value, name), name);
+
+    public static Expression NotNegative<TKind>(Si<TKind> value, string name)
+        where TKind : ISiKind => NotNegative(Given(value, name), name);
+
+    public static Expression NotZero<TKind>(Si<TKind> value, string name)
+        where TKind : ISiKind => NotZero(Given(value, name), name);
+
+    public static Expression QuarterRange<TKind>(Si<TKind> angle, string name, bool grazing = true)
+        where TKind : ISiKind => QuarterRange(Given(angle, name), name, grazing);
 
     public static void Check(int digits)
     {

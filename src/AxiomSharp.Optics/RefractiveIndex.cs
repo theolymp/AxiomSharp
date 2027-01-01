@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 namespace AxiomSharp.Optics;
 
 /// <summary>A refractive index $\tilde n = n + i\kappa$; $\kappa \ge 0$ describes absorption (time factor $e^{-i\omega t}$).</summary>
@@ -40,5 +41,5 @@ public readonly record struct RefractiveIndex
     public static implicit operator RefractiveIndex(Rational n) => new(Expression.Constant(n));
 
     /// <inheritdoc/>
-    public override string ToString() => IsTransparent ? $"{N}" : $"{N} + i {Extinction}";
+    public override string ToString() => IsTransparent ? $"{N}" : $"{N} + i {ExpressionText.Factor(Extinction)}";
 }

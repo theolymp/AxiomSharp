@@ -719,7 +719,14 @@ public static class ExtremaFinder
             var type = Classify(f, variable, x0, out var order);
             var value = f.Evaluate(EvaluationContext.Of((variable, x0)));
             Steps.AddFormula($"Classify x = {LatexFormatter.Format(x0)} by f^({order})", $"f({LatexFormatter.Format(x0)}) = {LatexFormatter.Format(value)}: \\text{{{type}}}", "higher-derivative test");
-            results.Add(new ExtremumInfo { Point = point, Type = type, Value = Expression.Constant(value) });
+            results.Add(new ExtremumInfo
+            {
+                Point = point,
+                Type = type,
+                Value = f.Substitute(Expression.Variable(variable), point).Simplify() is ConstantExpression { IsApproximate: false } exact
+                ? exact
+                : ConstantExpression.Approximately(value)
+            });
         }
         return results;
     }

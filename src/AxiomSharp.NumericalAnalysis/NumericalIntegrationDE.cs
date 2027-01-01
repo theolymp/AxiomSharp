@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -57,7 +58,7 @@ public static partial class NumericalIntegration
             return new DeNode(x, w, false);
         }
 
-        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, "Tanh-sinh");
+        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, QuadratureMethod.TanhSinh);
     }
 
     /// <summary>
@@ -97,7 +98,7 @@ public static partial class NumericalIntegration
             return new DeNode(a + e, halfPi * RationalMath.Cosh(t, digits + 5) * e, false);
         }
 
-        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, "Exp-sinh");
+        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, QuadratureMethod.ExpSinh);
     }
 
     /// <summary>Exp-sinh quadrature for $\int_{-\infty}^b f\,dx$ (substitutes $x=b-y$).</summary>
@@ -136,11 +137,11 @@ public static partial class NumericalIntegration
             return new DeNode(x, halfPi * RationalMath.Cosh(t, digits + 5) * RationalMath.Cosh(u, digits + 5), false);
         }
 
-        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, "Sinh-sinh");
+        return DoubleExponentialCore(function, Map, tolerance, maxLevel, digits, QuadratureMethod.SinhSinh);
     }
 
     private static IntegrationResult DoubleExponentialCore(Func<Rational, Rational> f, Func<Rational, DeNode> map,
-        Rational tolerance, int maxLevel, int digits, string name)
+        Rational tolerance, int maxLevel, int digits, QuadratureMethod name)
     {
         tolerance = tolerance == default ? new Rational(1, 10_000_000_000) : tolerance;
         var termEps = new Rational(1, System.Numerics.BigInteger.Pow(10, digits));

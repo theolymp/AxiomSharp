@@ -49,6 +49,13 @@ public sealed class LevelMeter
     private readonly double _fall;
     private readonly double _clip;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public LevelMeter(SamplingRate sampleRate, DurationValue window, int channels = 2, DurationValue? hold = null,
+        Rational? fallRate = null, Rational? clipLevel = null)
+        : this(sampleRate.Hertz, channels, window.Seconds, hold?.Seconds, fallRate, clipLevel)
+    {
+    }
+
     /// <summary>
     /// A meter for 1 to 64 channels. Defaults: RMS window 0.3 s, hold 1 s, fall 20 dB/s, clip level 1 (full scale).
     /// </summary>
@@ -206,6 +213,12 @@ public sealed class StereoMeter
 {
     private readonly SlidingCorrelation _pair;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public StereoMeter(SamplingRate sampleRate, DurationValue window)
+        : this(sampleRate.Hertz, window.Seconds)
+    {
+    }
+
     /// <summary>A meter with a window in seconds, 0.3 s by default.</summary>
     public StereoMeter(Rational sampleRate, Rational? window = null)
     {
@@ -283,6 +296,12 @@ public sealed class LiveLoudness
     private double[] _scratch;
     private long _frames;
     private int _at;
+
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public LiveLoudness(SamplingRate sampleRate, DurationValue reserve, int channels = 2, IReadOnlyList<Rational>? weights = null)
+        : this(sampleRate.Hertz, channels, weights, reserve.Seconds)
+    {
+    }
 
     /// <summary>
     /// A meter at 8 to 768 kHz. Without weights one channel is mono, two are stereo and six are 5.1 (L, R, C, LFE, Ls, Rs);

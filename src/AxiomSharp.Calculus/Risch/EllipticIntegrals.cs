@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Solving;
@@ -1000,7 +1001,7 @@ internal static class EllipticIntegrals
         if (!rest.IsZero)
         {
             return new RischResult(RischOutcome.NotElementary, null,
-                $"An elliptic integral: the third-kind part is elementary (pseudo-elliptic), the rest {rest.ToExpression(v)}/√P is of the first or second kind.");
+                $"An elliptic integral: the third-kind part is elementary (pseudo-elliptic), the rest {ExpressionText.Factor(rest.ToExpression(v))}/√P is of the first or second kind.");
         }
 
         var F = (S.ToExpression(v) * root + logs).Tidy();

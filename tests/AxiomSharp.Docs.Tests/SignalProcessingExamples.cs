@@ -177,6 +177,23 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void EllipticByOrderExample()
+    {
+        #region EllipticByOrder
+        var edge = new Rational(1, 8);                                     // passband to 1/8 cycles per sample
+        var filter = EllipticFilter.LowPassOfOrder(5, 1, 40, edge);        // order 5, 1 dB ripple, 40 dB stopband
+        var stop = EllipticFilter.LowPassStopEdge(5, 1, 40, edge);         // where the stopband starts: it follows from the order
+        var parts = EllipticFilter.LowPassSections(5, 1, 40, edge);        // the same filter as sections, to run it with double samples
+        #endregion
+
+        Assert.True(filter.IsStable);
+        Assert.True(stop > edge);
+        Assert.Equal(3, parts.Sections.Count);
+        Assert.Equal(Math.Pow(10, -1.0 / 20), filter.ResponseAt(2 * Math.PI * edge.ToDouble()).Magnitude, 1e-9);
+        Assert.Equal(0.01, filter.ResponseAt(2 * Math.PI * stop.ToDouble()).Magnitude, 1e-9);
+    }
+
+    [Fact]
     public void EllipticBandExample()
     {
         #region EllipticBands

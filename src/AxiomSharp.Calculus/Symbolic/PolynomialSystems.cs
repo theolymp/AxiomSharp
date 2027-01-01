@@ -80,7 +80,14 @@ internal static class PolynomialSystems
         return true;
     }
 
-    internal static Expression Normal(Expression e) => TrigRationalNormalizer.Normalize(e.Tidy()).Tidy();
+    // the normal form is an exact algorithm: marked constants of approximate input pass through it as letters
+    internal static Expression Normal(Expression e)
+    {
+        var tidy = e.Tidy();
+        return Approximation.In(tidy)
+            ? Approximation.Through(tidy, symbolic => TrigRationalNormalizer.Normalize(symbolic).Tidy())
+            : TrigRationalNormalizer.Normalize(tidy).Tidy();
+    }
 
     // numerator of a normalised expression: P/Q -> P (the zeros of P/Q are zeros of P where Q ≠ 0; checked at the end)
     private static Expression Numerator(Expression e) => e is DivideExpression d && d.GetType() == typeof(DivideExpression) ? Normal(d.Left) : e;

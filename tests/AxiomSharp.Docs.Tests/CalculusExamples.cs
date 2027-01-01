@@ -8,6 +8,45 @@ namespace AxiomSharp.Docs.Tests;
 public class CalculusExamples
 {
     [Fact]
+    public void AdaptiveIntegrationWithEvents()
+    {
+        #region AdaptiveIntegrationWithEvents
+        // the harmonic oscillator x' = v, v' = -x, started at rest at x = 1
+        RateFunction<double> oscillator = (t, y, rate) => (rate[0], rate[1]) = (y[1], -y[0]);
+        var turn = new CrossingEvent<double>((t, y) => y[1], CrossingDirection.Falling, StopAfter: 1);
+
+        var run = AdaptiveIntegrator.Integrate(oscillator, 0, [1.0, 0.0], 100, null, turn);
+
+        var period = run.Events[0].Time;                    // numerical: 2 pi
+        var between = run.At(period / 4);                   // dense output between the steps
+        #endregion
+
+        Assert.Equal(2 * Math.PI, period, 1e-8);
+        Assert.Equal(0, between[0], 1e-7);
+        Assert.Equal(-1, between[1], 1e-7);
+    }
+
+    [Fact]
+    public void VariationalFunctionObjects()
+    {
+        #region VariationalFunctionObjects
+        var r = Var.New();
+        var phi = Var.New();
+        var mu = Var.New();
+
+        // kinetic energy of a free particle in polar coordinates
+        var path = Variational.Functional([r, phi], (t, u, du) => du[0] * du[0] + u[0] * u[0] * du[1] * du[1]);
+        var angularMomentum = path.Momentum(phi);                       // 2 r^2 dphi
+        var dr = path.Derivative(r, 1);                                 // asked by object and order
+        var constrained = path.Subject(path.Derivative(r, 0), mu);      // multiplier mu
+        #endregion
+
+        Assert.Equal("dr", dr.Name);
+        Assert.True(angularMomentum.DependsOn("r") && angularMomentum.DependsOn("dphi"));
+        Assert.Equal("mu", Assert.Single(constrained.Multipliers).Name);
+    }
+
+    [Fact]
     public void CalculusOfVariations()
     {
         #region VariationalCalculus
@@ -180,6 +219,46 @@ public class CalculusExamples
 
         Assert.Equal(new Rational(4), fAt2);
         Assert.Equal(new Rational(12), value);
+    }
+
+    [Fact]
+    public void DefiniteIntegralContinuity()
+    {
+        #region DefiniteIntegralContinuity
+        var t = Var.New();
+        var a = Var.New();
+
+        var integral = new DefiniteIntegral(1 / (t - a), t, 0, 1);
+        Expression value = integral.Compute();                        // ln|1 - a| - ln|a|
+        var needed = integral.Continuity().Requirements[0].Condition;  // a < 0 or a > 1
+
+        IntegralContinuity decided;
+        using (Assumptions.That(a > 1))
+        {
+            decided = integral.Continuity();                          // nothing left to require
+        }
+        #endregion
+
+        Assert.Equal("(a < 0) ∨ (a > 1)", needed.ToString());
+        Assert.Empty(decided.Requirements);
+        Assert.Equal(-Math.Log(2), value.Evaluate(a.Is(2)).ToDouble(), 1e-12);
+    }
+
+    [Fact]
+    public void DefiniteIntegralFormulaConditions()
+    {
+        #region DefiniteIntegralFormulaConditions
+        var t = Var.New();
+        var k = Var.New();
+        var T = Var.New();
+
+        var integral = new DefiniteIntegral(Expression.Exp(-k * t), t, 0, T);
+        Expression value = integral.Compute();                             // 1/k - e^(-kT)/k
+        var needed = integral.FormulaRequirements()[0].Condition;          // k != 0
+        #endregion
+
+        Assert.Equal("k ≠ 0", needed.ToString());
+        Assert.Equal((1 - Math.Exp(-6)) / 3, value.Evaluate(k.Is(3), T.Is(2)).ToDouble(), 1e-12);
     }
 
     [Fact]
@@ -367,8 +446,9 @@ public class CalculusExamples
         var roots = LinearODESolver.SolveCharacteristicEquation(ode);
 
         // general solution y = C1 e^(2x) + C2 e^(x)
-        Expression general = LinearODESolver.BuildHomogeneousSolution(ode, "x");
-        Rational y0 = general.Evaluate(("x", 0), ("C1", 1), ("C2", 1));    // 1 + 1 = 2
+        var x = Var.New();
+        Expression general = LinearODESolver.BuildHomogeneousSolution(ode, x);
+        Rational y0 = general.Evaluate(x.Is(0), ("C1", 1), ("C2", 1));     // 1 + 1 = 2
         #endregion
 
         Assert.Equal(2, ode.Order);

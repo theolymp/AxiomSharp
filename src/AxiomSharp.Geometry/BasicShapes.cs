@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using static AxiomSharp.Geometry.Shapes.ShapeHelpers;
 
 namespace AxiomSharp.Geometry.Shapes;
@@ -98,7 +99,7 @@ public record Circle(Point Center, Expression Radius) : GeometricShape
 /// <summary>
 /// Rectangle (Rechteck) - basic quadrilateral with right angles
 /// </summary>
-public record Rectangle(Point BottomLeft, Expression Width, Expression Height) : GeometricShape
+public partial record Rectangle(Point BottomLeft, Expression Width, Expression Height) : GeometricShape
 {
     /// <summary>
     /// Rectangle area $A = w \cdot h$.
@@ -209,13 +210,13 @@ public record Rectangle(Point BottomLeft, Expression Width, Expression Height) :
     public override string ToString(string? format, IFormatProvider? formatProvider) => ToString();
 
     /// <inheritdoc/>
-    public override string ToString() => $"Rectangle[{BottomLeft}, {Width}×{Height}]";
+    public override string ToString() => $"Rectangle[{BottomLeft}, {ExpressionText.Factor(Width)}×{ExpressionText.Factor(Height)}]";
 }
 
 /// <summary>
 /// Regular Polygon - n-sided polygon with equal sides and angles
 /// </summary>
-public record RegularPolygon(Point Center, int NumberOfSides, Expression SideLength) : GeometricShape
+public partial record RegularPolygon(Point Center, int NumberOfSides, Expression SideLength) : GeometricShape
 {
     /// <summary>
     /// Interior angle $\alpha = \frac{(n-2)\pi}{n}$.
@@ -395,7 +396,7 @@ public record RegularPolygon(Point Center, int NumberOfSides, Expression SideLen
 /// <summary>
 /// General Polygon - defined by a list of vertices
 /// </summary>
-public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
+public partial record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
 {
     /// <summary>
     /// Number of sides/vertices

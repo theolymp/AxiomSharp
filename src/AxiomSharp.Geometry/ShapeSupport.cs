@@ -205,7 +205,7 @@ public sealed record Disjunction(PredicateExpression Left, PredicateExpression R
 /// <summary>
 /// Holds when an odd number of the given predicates hold (crossing-number rule of the ray casting test).
 /// </summary>
-public sealed record OddParity(IReadOnlyList<PredicateExpression> Conditions) : PredicateExpression
+public sealed partial record OddParity(IReadOnlyList<PredicateExpression> Conditions) : PredicateExpression
 {
     /// <inheritdoc/>
     public override bool Holds(IReadOnlyDictionary<string, Rational> variables)

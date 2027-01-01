@@ -55,6 +55,7 @@ public sealed record StokesVector
 }
 
 /// <summary>A Mueller matrix; <c>a.Then(b)</c> passes $a$ first, so a stack of polarisers is a product.</summary>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain angle is in radians.</remarks>
 public sealed record MuellerMatrix
 {
     private readonly ImmutableArray<Expression> _entries;
@@ -106,13 +107,13 @@ public sealed record MuellerMatrix
     }
 
     /// <summary>An ideal linear polariser with the axis at $\theta$.</summary>
-    public static MuellerMatrix Polariser(Expression angle) => From(JonesMatrix.Polariser(angle));
+    public static MuellerMatrix Polariser(Si<AngleKind> angle) => From(JonesMatrix.Polariser(angle));
 
     /// <summary>A rotation of the polarisation by $\theta$.</summary>
-    public static MuellerMatrix Rotator(Expression angle) => From(JonesMatrix.Rotator(angle));
+    public static MuellerMatrix Rotator(Si<AngleKind> angle) => From(JonesMatrix.Rotator(angle));
 
     /// <summary>A wave plate with the retardance $\delta$ and the fast axis at $\theta$.</summary>
-    public static MuellerMatrix Retarder(Expression retardance, Expression axis) => From(JonesMatrix.Retarder(retardance, axis));
+    public static MuellerMatrix Retarder(Si<AngleKind> retardance, Si<AngleKind> axis) => From(JonesMatrix.Retarder(retardance, axis));
 
     /// <summary>A depolariser that keeps the fraction $p$ of the polarisation; no Jones matrix does this.</summary>
     public static MuellerMatrix Depolariser(Expression kept)

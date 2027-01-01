@@ -9,7 +9,7 @@ namespace AxiomSharp.Core.Solving;
 /// <summary>The result of one method for a system of equations.</summary>
 /// <param name="Points">The real solutions.</param>
 /// <param name="IsComplete"><c>true</c> if every real solution is listed.</param>
-public sealed record SystemOutcome(ImmutableArray<SolutionPoint> Points, bool IsComplete);
+public sealed partial record SystemOutcome(ImmutableArray<SolutionPoint> Points, bool IsComplete);
 
 /// <summary>
 /// A method for systems of equations that <see cref="Problem"/> can use. Modules announce theirs with
@@ -19,6 +19,9 @@ public interface ISystemSolver
 {
     /// <summary>The name shown as <see cref="ProblemSolution.Method"/>.</summary>
     string Name { get; }
+
+    /// <summary>The method reported for a solution; <see cref="SolutionMethod.Registered"/> for a method of another assembly.</summary>
+    SolutionMethod Method => SolutionMethod.Registered;
 
     /// <summary>Solves $f_1 = \dots = f_m = 0$ over the reals, or returns <c>null</c> if the method does not apply to this system.</summary>
     SystemOutcome? TrySolve(IReadOnlyList<Expression> equations, IReadOnlyList<VariableExpression> unknowns);

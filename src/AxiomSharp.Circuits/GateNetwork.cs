@@ -16,6 +16,32 @@ public sealed record Gate(string Output, BooleanExpression Function, GateDelay D
     /// <summary>Delays of single inputs that differ from <see cref="Delay"/>.</summary>
     public ImmutableDictionary<string, GateDelay> InputDelays { get; init; } = ImmutableDictionary<string, GateDelay>.Empty;
 
+    /// <summary>A gate that drives a net: <c>new Gate(y, a &amp; !s, 2.Nanoseconds())</c>.</summary>
+    /// <param name="output">The driven net.</param>
+    /// <param name="function">The function of the input nets.</param>
+    /// <param name="delay">The delay from every input to the output; a plain number means seconds.</param>
+    public Gate(BooleanVariable output, BooleanExpression function, GateDelay delay)
+        : this((output ?? throw new ArgumentNullException(nameof(output))).Name, function, delay) => OutputNet = output;
+
+    // the nets given as objects, to tell different nets of one name apart
+    internal BooleanVariable? OutputNet { get; init; }
+
+    internal ImmutableList<BooleanVariable> DelayNets { get; init; } = [];
+
+    /// <summary>The gate with another delay from one input.</summary>
+    public Gate WithInput(BooleanVariable net, GateDelay delay)
+    {
+        ArgumentNullException.ThrowIfNull(net);
+        return WithInput(net.Name, delay) with { DelayNets = DelayNets.Add(net) };
+    }
+
+    /// <summary>Gates are equal when output, function and delays are.</summary>
+    public bool Equals(Gate? other) => other is not null && Output == other.Output && Equals(Function, other.Function)
+        && Equals(Delay, other.Delay) && ReferenceEquals(InputDelays, other.InputDelays);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Output, Function, Delay, InputDelays);
+
     /// <summary>The gate with another delay from one input.</summary>
     public Gate WithInput(string net, GateDelay delay) => this with { InputDelays = InputDelays.SetItem(net, delay) };
 
@@ -53,6 +79,20 @@ public sealed partial class GateNetwork : IEnumerable<Gate>
             }
         }
 
+        foreach (var gate in gates)
+        {
+            if (gate.OutputNet is { } output && output.Name == gate.Output)
+            {
+                Net.Register(Identities, output);
+            }
+
+            Net.Collect(Identities, gate.Function);
+            foreach (var net in gate.DelayNets)
+            {
+                Net.Register(Identities, net);
+            }
+        }
+
         Gates = gates;
         Drivers = drivers;
         Inputs = [.. gates.SelectMany(g => g.Inputs).Where(n => !drivers.ContainsKey(n)).Distinct().Order(StringComparer.Ordinal)];
@@ -61,6 +101,18 @@ public sealed partial class GateNetwork : IEnumerable<Gate>
     }
 
     private Dictionary<string, Gate> Drivers { get; }
+
+    // the created net behind each name
+    private Dictionary<string, object> Identities { get; } = new(StringComparer.Ordinal);
+
+    // the name of a net given as an object; another net of the same name is refused
+    internal string NameOf(BooleanVariable net)
+    {
+        ArgumentNullException.ThrowIfNull(net);
+        return net.Identity is { } identity && Identities.TryGetValue(net.Name, out var own) && !ReferenceEquals(own, identity)
+            ? throw new ArgumentException($"The network has another net named {net.Name}: use the net it was built from.", nameof(net))
+            : net.Name;
+    }
 
     /// <summary>The gates in the order they were added.</summary>
     public ImmutableArray<Gate> Gates { get; }
@@ -133,6 +185,16 @@ public sealed partial class GateNetwork : IEnumerable<Gate>
         var last = Body(expression);
         gates.Add(new Gate(output, last, delay));
         return new([.. gates]);
+    }
+
+    /// <summary>
+    /// <see cref="From(BooleanExpression, string, GateDelay)"/> with the driven net as an object.
+    /// </summary>
+    public static GateNetwork From(BooleanExpression expression, BooleanVariable output, GateDelay delay)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var network = From(expression, output.Name, delay);
+        return new([.. network.Gates.Select(g => g.Output == output.Name ? g with { OutputNet = output } : g)]);
     }
 
     private static IEnumerable<BooleanExpression> Chain<T>(BooleanExpression e, Func<T, (BooleanExpression, BooleanExpression)> split)

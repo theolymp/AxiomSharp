@@ -95,7 +95,8 @@ a profile ID (MD5) from version 4 on; `IccProfile.Read(p.Write())` equals `p`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ColorExamples.cs#IccWriteAndRead)]
 
-`IccDevice` is the colour part of a matrix or gray profile: curves, matrix and media white. It comes from a profile
+`IccDevice` is the colour part of a profile: from a matrix or gray profile curves, matrix and media white, from a table
+profile its tables (see [Printer profiles](#printer-profiles)). It comes from a profile
 (`profile.ToDevice()`), from a colour space and a curve (`IccDevice.From`, `IccDevice.Gray`) or ready made (`Srgb`,
 `DisplayP3`, `AdobeRgb`), and `To` connects two of them. With linear light $L = (f_R(r), f_G(g), f_B(b))$ the connection
 space is $XYZ = M L$, and the conversion is $L' = M_2^{-1}(k M_1 L + o)$ followed by the inverse curves. $M_1$, $M_2$ are
@@ -120,13 +121,51 @@ against the exact conversion between sRGB, Display P3 and Adobe RGB: `byte` and 
 `float` differs by less than $10^{-6}$ and `double` by less than $10^{-12}$. A value within about $10^{-15}$ of a rounding
 boundary may still round the other way.
 
+## Printer profiles
+
+A printer or CMYK profile describes its conversions by tables (`mft1`, `mft2`, `mAB`, `mBA`). No profile is shipped: you
+bring the one of your press. The tags are typed (`IccLut8Data`, `IccLut16Data`, `IccLutAToBData`, `IccLutBToAData` with an
+`IccColorTable`), `IccLutData.Evaluate` runs one of them, and `ToDevice` gives a device whose values are `Cmyk<T>`.
+
+`ToCmyk` separates an sRGB, gray, `Xyz<T>` or CMYK colour, `ToRgb` and `ToSrgb` show a CMYK colour, `IsInGamut` asks the
+`gamt` table of the profile (inside where it gives zero, relative to the paper), `IccDevice.Proof` chains both directions
+into a soft proof, and `TotalInk` with `IsWithinInkLimit` checks the ink of a value (a fraction: 3.3 is 330 %). Block
+conversions of interleaved pixels work with four channels and do not allocate per pixel.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ColorExamples.cs#IccPrinter)]
+
+The intent chooses the table: `A2B0`/`B2A0` perceptual, `A2B1`/`B2A1` colorimetric, `A2B2`/`B2A2` saturation. A missing
+table is replaced by the perceptual one, and that by the matrix of the profile if it has one; otherwise the direction is
+refused. The absolute intent takes the colorimetric table and scales by the media white.
+
+Between the grid points the table is interpolated. `IccInterpolation.Automatic`, the method of all conversions, is
+tetrahedral for three and four inputs (four: tetrahedral in the first three at the two neighbouring planes of the fourth,
+black) and multilinear otherwise. Tetrahedral uses only the two ends of the diagonal on the neutral axis, so grays do not
+pick up colour from neighbouring grid points, and it is the usual choice of colour engines. With `Rational` the
+interpolation is exact.
+
+`To`, `Proof`, `ToConnection`, `ToXyz`, `ToSrgb` and `ToCmyk` of a device take an optional
+`IccInterpolation interpolation`; a transform shows it as `Interpolation`. It acts alike on exact conversions, pixel
+blocks and the gamut check. It concerns tables with three or four inputs: on a matrix or a one-input table
+`Multilinear` has no effect, and `Tetrahedral` throws `NotSupportedException` if no table with three or four inputs is
+involved. `To` also takes a `sourceInterpolation` for the source table alone (`SourceInterpolation`).
+
+LittleCMS 2.16 interpolates the source table tetrahedrally and a `B2A` table with a Lab connection space multilinearly:
+`To(printer, interpolation: IccInterpolation.Multilinear, sourceInterpolation: IccInterpolation.Tetrahedral)` agrees with
+it within 1 of 255 on synthetic profiles. For four inputs LittleCMS splits along the first input instead of black, so
+results agree only where the table is affine.
+
 ## Limitations and known issues
 
 - HSL, HSV, HWB and CMYK need an sRGB colour inside $[0,1]$; use `Clip` or chroma reduction first.
-- CMYK is the textbook formula. No ink profiles or printing are involved.
-- ICC: only matrix and gray profiles can be converted. Profiles with lookup tables (`A2B0`, `B2A0`, `mft1`, `mft2`, `mAB`,
-  `mBA`; printers, CMYK), device links, abstract and named colour profiles are read and their tags listed, but
-  `ToDevice` refuses them with the reason (`IccDevice.Refusal`). A profile that has tables and a matrix is refused too.
+- The CMYK conversions of `Srgb<T>` and `Cmyk<T>` themselves are the textbook formula; for printing use a printer profile.
+- ICC: gray, RGB and CMYK profiles with an XYZ or Lab connection space convert. Device links, abstract, named colour and
+  multi-channel profiles are read and their tags listed, but `ToDevice` refuses them with the reason (`IccDevice.Refusal`).
+  The floating point tags `D2B*`/`B2D*` are ignored; a profile with only these is refused. An 8-bit table with an XYZ
+  connection space has no encoding and is refused.
+- ICC: black point compensation is for matrix and gray devices only; a table conversion that asks for it throws.
+- ICC: the gamut check needs the `gamt` table of the destination profile, and there is no total ink limit in a profile: pass
+  the limit of your press. The matrix of an `mft` table applies only to XYZ input, as the specification says.
 - ICC: a profile holds numbers with 16 fractional bits, so a written profile differs slightly from its `RgbSpace`, and a
   version 2 profile stores parametric curves as tables of 1024 entries. `Write` refuses numbers that the format cannot hold.
 - ICC: the parametric sRGB curve takes its power branch at the knee itself and differs there from `SrgbTransfer` by $2.3 \cdot 10^{-9}$.

@@ -1,0 +1,9 @@
+global using System.Numerics;
+global using AxiomSharp.Core.Expressions;
+global using AxiomSharp.Core.NumberSystems;
+global using System.Collections.Immutable;
+global using AxiomSharp.Core;
+global using AxiomSharp.Core.Solving;
+global using AxiomSharp.LinearAlgebra;
+global using AxiomSharp.Calculus;
+global using AxiomSharp.Core.Algebra;

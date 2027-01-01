@@ -4,10 +4,10 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.NumberTheory;
 
 /// <summary>A reduced lattice basis (rows) with the unimodular matrix $U$ such that reduced $=U\cdot$ input.</summary>
-public sealed record ReducedLattice(Rational[][] Basis, BigInteger[][] Transform);
+public sealed partial record ReducedLattice(Rational[][] Basis, BigInteger[][] Transform);
 
 /// <summary>A candidate integer relation $\sum c_iv_i\approx0$; <see cref="IsExact"/> if the sum is exactly zero.</summary>
-public sealed record IntegerRelation(BigInteger[] Coefficients, Rational Residual)
+public sealed partial record IntegerRelation(BigInteger[] Coefficients, Rational Residual)
 {
     /// <summary>Whether $\sum c_iv_i=0$ for the given rationals. It says nothing about numbers these rationals only approximate.</summary>
     public bool IsExact => Residual.IsZero;

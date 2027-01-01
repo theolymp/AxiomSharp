@@ -25,7 +25,7 @@ public static partial class ComplexAnalysis
     /// other than at $z_0$); then the computed principal part is complete when <see cref="MinPower"/> is low enough.</param>
     /// <param name="AlgebraicCenter">The exact centre when it was given as an algebraic number ($\mathbb{Q}(\sqrt d, i)$); <see cref="Center"/> is
     /// then a rational approximation.</param>
-    public sealed record LaurentSeries(ComplexOf<Rational> Center, Expression InnerRadius, Expression? OuterRadius, int MinPower, int MaxPower,
+    public sealed partial record LaurentSeries(ComplexOf<Rational> Center, Expression InnerRadius, Expression? OuterRadius, int MinPower, int MaxPower,
         IReadOnlyList<LaurentTerm> Terms, bool PrincipalPartIsFinite, AlgebraicNumber? AlgebraicCenter = null)
     {
         /// <summary>The coefficient $c_n$ ($0$ if it is not among the computed terms).</summary>

@@ -15,7 +15,7 @@ namespace AxiomSharp.Core.Solving;
 /// </summary>
 internal static class PolynomialSolver
 {
-    internal sealed record Outcome(ImmutableArray<Expression> Roots, string Method, bool IsExact, ImmutableArray<string> Steps);
+    internal sealed record Outcome(ImmutableArray<Expression> Roots, SolutionMethod Method, bool IsExact, ImmutableArray<string> Steps);
 
     private sealed class StepLog
     {
@@ -166,9 +166,9 @@ internal static class PolynomialSolver
 
         if (degree == 0)
         {
-            if (coeffs[0].IsZero) { log.Add("Every value solves the equation", null, "identity"); return new Outcome([], "Identity", true, [.. log.Lines]); }
+            if (coeffs[0].IsZero) { log.Add("Every value solves the equation", null, "identity"); return new Outcome([], SolutionMethod.Identity, true, [.. log.Lines]); }
             log.Add("A non-zero constant is never zero", coeffs[0], "contradiction");
-            return new Outcome([], "Contradiction", true, [.. log.Lines]);
+            return new Outcome([], SolutionMethod.Contradiction, true, [.. log.Lines]);
         }
 
         if (coeffs.All(c => c is ConstantExpression))
@@ -181,7 +181,7 @@ internal static class PolynomialSolver
         {
             var root = (-coeffs[0] / coeffs[1]).Simplify();
             log.Add("Solve a x + b = 0", root, "linear equation");
-            return new Outcome([root], "Linear equation", true, [.. log.Lines]);
+            return new Outcome([root], SolutionMethod.LinearEquation, true, [.. log.Lines]);
         }
         if (degree == 2)
         {
@@ -192,7 +192,7 @@ internal static class PolynomialSolver
             var r1 = ((-b + sq) / (C(2) * a)).Simplify();
             var r2 = ((-b - sq) / (C(2) * a)).Simplify();
             log.Add("x = (-b ± sqrt(D)) / (2a)", null, "quadratic formula");
-            return new Outcome([r1, r2], "Quadratic formula", true, [.. log.Lines]);
+            return new Outcome([r1, r2], SolutionMethod.QuadraticFormula, true, [.. log.Lines]);
         }
         return null;
     }
@@ -201,7 +201,7 @@ internal static class PolynomialSolver
     {
         var roots = new List<Expression>();
         var exact = true;
-        string method;
+        SolutionMethod method;
 
         void Trim() { while (c.Count > 1 && c[^1].IsZero) { c.RemoveAt(c.Count - 1); } }
         void AddRoot(Rational r)
@@ -214,7 +214,7 @@ internal static class PolynomialSolver
 
         Trim();
         int originalDegree = c.Count - 1;
-        method = originalDegree switch { 1 => "Linear equation", 2 => "Quadratic formula", 3 => "Cubic formula", 4 => "Quartic formula", _ => "Rational roots" };
+        method = originalDegree switch { 1 => SolutionMethod.LinearEquation, 2 => SolutionMethod.QuadraticFormula, 3 => SolutionMethod.CubicFormula, 4 => SolutionMethod.QuarticFormula, _ => SolutionMethod.RationalRoots };
 
         // x^k divides the polynomial: root 0.
         int zeros = 0;
@@ -231,6 +231,12 @@ internal static class PolynomialSolver
         }
 
         int deg = c.Count - 1;
+        // after dividing out rational roots (or x) the formula of the original degree is not what solves the rest
+        if (originalDegree >= 3 && deg < originalDegree)
+        {
+            method = deg <= 2 ? SolutionMethod.RationalRoots : SolutionMethod.Factorisation;
+        }
+
         switch (deg)
         {
             case 0:
@@ -268,7 +274,7 @@ internal static class PolynomialSolver
                     // Degree >= 5: factor over Q, solve factors of degree <= 4 by formulas, keep irreducible factors of degree >= 5 as RootOf.
                     log.Add($"The remaining factor has degree {deg}: factor it over Q", null, "factorisation");
                     var factorization = PolynomialRoots.Factor(c);
-                    method = "Factorisation over Q";
+                    method = SolutionMethod.Factorisation;
                     foreach (var factor in factorization.Factors)
                     {
                         var f = factor.Factor.Coefficients;
@@ -279,7 +285,7 @@ internal static class PolynomialSolver
                             case 3: foreach (var r in Cubic(f[3], f[2], f[1], f[0], log)) { AddExpression(roots, r); } break;
                             case 4: foreach (var r in Quartic([.. f], log)) { AddExpression(roots, r); } break;
                             case >= 5 when factor.IsIrreducible:
-                                method = "Factorisation over Q and RootOf";
+                                method = SolutionMethod.FactorisationWithRootOf;
                                 log.Add($"The factor of degree {factor.Degree} is irreducible; there is no general solution in radicals, " +
                                     "so its roots are kept exactly as RootOf(f, k), the generators of Q[x]/(f)", null, "Abel-Ruffini");
                                 foreach (var r in RootOfExpression.AllRoots(f))
@@ -290,12 +296,13 @@ internal static class PolynomialSolver
                                 break;
                             default:
                                 exact = false;
-                                method = "Factorisation over Q and numerical roots";
+                                method = SolutionMethod.FactorisationWithNumericalRoots;
                                 log.Add($"The factor of degree {factor.Degree} is {(factor.IsIrreducible ? "irreducible" : "not factored further")}; " +
                                     "there is no general solution in radicals, so its roots are approximated with a guaranteed error bound", null, "Abel-Ruffini");
                                 foreach (var r in PolynomialRoots.Roots(f))
                                 {
-                                    AddExpression(roots, r.Value);
+                                    // a real root without a closed form is written as the approximation it is
+                                    AddExpression(roots, r.IsExact ? r.Value : Approximation.MarkAll(r.Value));
                                 }
 
                                 break;
@@ -489,8 +496,11 @@ internal static class PolynomialSolver
         {
             log.Add("q^2/4 + p^3/27 > 0: one real root (Cardano's formula)", null, "Cardano's formula");
             var s = Expression.Sqrt(C(delta));
-            var u = Expression.Function("cbrt", C(-q / 2) + s);
-            var v = Expression.Function("cbrt", C(-q / 2) - s);
+            // for p = 0 one radicand is 0, and its cube root is not written
+            Expression CubeRoot(Expression radicand) => radicand.Simplify() is ConstantExpression { Value.IsZero: true }
+                ? C(Rational.Zero) : Expression.Function("cbrt", radicand);
+            var u = CubeRoot(C(-q / 2) + s);
+            var v = CubeRoot(C(-q / 2) - s);
             var re = -(u + v) / C(2);
             var im = Expression.Sqrt(C(3)) / C(2) * (u - v);
             return Shifted([u + v, re + Imaginary * im, re - Imaginary * im]);

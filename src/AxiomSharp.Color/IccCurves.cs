@@ -229,7 +229,7 @@ public sealed record IccGammaCurve(Rational Gamma) : IccCurve
 /// <summary>
 /// A sampled curve: <c>curv</c> with two or more entries $t_i/65535$ at equal distances, interpolated linearly.
 /// </summary>
-public sealed record IccTableCurve : IccCurve
+public sealed partial record IccTableCurve : IccCurve
 {
     /// <summary>Creates a curve from at least two entries.</summary>
     public IccTableCurve(params ImmutableArray<ushort> entries)
@@ -359,7 +359,7 @@ public sealed record IccTableCurve : IccCurve
 /// $x \ge d$ and $cx$ below; 4 is $(ax+b)^g + e$ for $x \ge d$ and $cx + f$ below. Results are clamped to $[0,1]$ and a
 /// negative base counts as 0.
 /// </summary>
-public sealed record IccParametricCurve : IccCurve
+public sealed partial record IccParametricCurve : IccCurve
 {
     private static ReadOnlySpan<int> Counts => [1, 3, 4, 5, 7];
 

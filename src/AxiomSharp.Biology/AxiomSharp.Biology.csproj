@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Biology as exact mathematics: DNA, RNA and protein sequences with translation and optimal alignments, crosses and pedigrees, Hardy-Weinberg, and fixation in small populations.</Description>
+    <PackageTags>$(PackageTags);biology;genetics;alignment;dna;hardy-weinberg;moran;wright-fisher</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
+  </ItemGroup>
+
+</Project>

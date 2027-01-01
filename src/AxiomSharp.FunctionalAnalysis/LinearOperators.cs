@@ -617,7 +617,7 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
                 }
             }
 
-            return KernelSpectrumCertifier.Certify("exact", a, _lowerBound, _upperBound, Rational.Zero, sym, digits);
+            return KernelSpectrumCertifier.Certify(SpectralMethod.Exact, a, _lowerBound, _upperBound, Rational.Zero, sym, digits);
         }
         if (KernelSpectrumCertifier.DiagonalPieces(_kernel) is { } pieces)
         {
@@ -633,13 +633,13 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
             }
 
             var (c, err2) = KernelSpectrumCertifier.Project(below, above, _lowerBound, _upperBound, degree, digits);
-            return KernelSpectrumCertifier.Certify("L2 projection", c, _lowerBound, _upperBound, KernelSpectrumCertifier.SqrtUpper(err2, digits), sym, digits);
+            return KernelSpectrumCertifier.Certify(SpectralMethod.L2Projection, c, _lowerBound, _upperBound, KernelSpectrumCertifier.SqrtUpper(err2, digits), sym, digits);
         }
         {
             bool sym = KernelSpectrumCertifier.IsSymmetric(_kernel);
             Steps.Add($"Smooth kernel: Taylor polynomial of total degree {degree} with interval remainder ({(sym ? "symmetric" : "non-symmetric")})", rule: "Taylor remainder");
             var (c, sup) = KernelSpectrumCertifier.Taylor(_kernel, _lowerBound, _upperBound, degree, sym, digits, boxes);
-            return KernelSpectrumCertifier.Certify("Taylor", c, _lowerBound, _upperBound, (_upperBound - _lowerBound) * sup, sym, digits);
+            return KernelSpectrumCertifier.Certify(SpectralMethod.Taylor, c, _lowerBound, _upperBound, (_upperBound - _lowerBound) * sup, sym, digits);
         }
     }
 
@@ -772,7 +772,7 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
 /// <param name="Eigenvalues">Approximate eigenvalues of $T$ by decreasing absolute value (symmetric kernels only, otherwise empty).</param>
 /// <param name="SingularValues">Approximate singular values, decreasing.</param>
 /// <param name="OperatorNorm">Approximate $\|T\|$ on $L^2(a, b)$ (the largest singular value).</param>
-public sealed record NystromApproximation(int Nodes, bool IsSymmetric, ImmutableArray<Rational> Eigenvalues,
+public sealed partial record NystromApproximation(int Nodes, bool IsSymmetric, ImmutableArray<Rational> Eigenvalues,
     ImmutableArray<Rational> SingularValues, Rational OperatorNorm);
 
 /// <summary>

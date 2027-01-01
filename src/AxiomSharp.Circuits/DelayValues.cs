@@ -1,4 +1,5 @@
 using System.Numerics;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Circuits;
 
@@ -7,9 +8,14 @@ internal sealed class LinearTime : IEquatable<LinearTime>
 {
     private readonly ImmutableSortedDictionary<string, Rational> _letters;
 
-    private LinearTime(Rational constant, ImmutableSortedDictionary<string, Rational> letters) => (Constant, _letters) = (constant, letters);
+    // the variable behind each letter, so that a time gives back what went in
+    private readonly ImmutableDictionary<string, Symbol> _symbols;
 
-    public static LinearTime Zero { get; } = new(Rational.Zero, ImmutableSortedDictionary<string, Rational>.Empty.WithComparers(StringComparer.Ordinal));
+    private LinearTime(Rational constant, ImmutableSortedDictionary<string, Rational> letters, ImmutableDictionary<string, Symbol> symbols) =>
+        (Constant, _letters, _symbols) = (constant, letters, symbols);
+
+    public static LinearTime Zero { get; } = new(Rational.Zero, ImmutableSortedDictionary<string, Rational>.Empty.WithComparers(StringComparer.Ordinal),
+        ImmutableDictionary<string, Symbol>.Empty);
 
     public Rational Constant { get; }
 
@@ -19,11 +25,12 @@ internal sealed class LinearTime : IEquatable<LinearTime>
 
     public bool IsNonNegative => !Constant.IsNegative && _letters.Values.All(c => !c.IsNegative);
 
-    public static LinearTime Of(Rational constant) => new(constant, Zero._letters);
+    public static LinearTime Of(Rational constant) => new(constant, Zero._letters, Zero._symbols);
 
     public static LinearTime Parse(Expression value, string what)
     {
         ArgumentNullException.ThrowIfNull(value);
+        SymbolIsolation.RequireDistinctNames([value]);
         var letters = value.GetVariables().Order(StringComparer.Ordinal).ToArray();
         var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, letters.Length == 0 ? ["_"] : letters);
         var (n, d) = MultivariatePolynomials.ToQuotient(ring, value, []);
@@ -48,7 +55,8 @@ internal sealed class LinearTime : IEquatable<LinearTime>
             }
         }
 
-        return new(constant, result.ToImmutable());
+        return new(constant, result.ToImmutable(),
+            value.GetSymbols().Where(s => result.ContainsKey(s.ToString())).ToImmutableDictionary(s => s.ToString()));
     }
 
     public static LinearTime operator +(LinearTime a, LinearTime b) => Combine(a, b, 1);
@@ -71,7 +79,18 @@ internal sealed class LinearTime : IEquatable<LinearTime>
             }
         }
 
-        return new(a.Constant + (sign * b.Constant), letters.ToImmutable());
+        var symbols = a._symbols.ToBuilder();
+        foreach (var (name, symbol) in b._symbols)
+        {
+            if (symbols.TryGetValue(name, out var own) && own != symbol)
+            {
+                throw new ArgumentException($"Two different variables are named '{name}' among the delays; rename one of them.");
+            }
+
+            symbols[name] = symbol;
+        }
+
+        return new(a.Constant + (sign * b.Constant), letters.ToImmutable(), symbols.ToImmutable());
     }
 
     // true when a <= b for all positive letters
@@ -89,7 +108,8 @@ internal sealed class LinearTime : IEquatable<LinearTime>
         Expression? sum = null;
         foreach (var (name, c) in _letters)
         {
-            Expression term = c == Rational.One ? Expression.Variable(name) : Expression.Constant(c) * Expression.Variable(name);
+            var letter = new VariableExpression(_symbols[name]);
+            Expression term = c == Rational.One ? letter : Expression.Constant(c) * letter;
             sum = sum is null ? term : sum + term;
         }
 
@@ -132,7 +152,38 @@ public sealed record DelayRange
         }
 
         (Min, Max) = (min, max);
+        Source = TimeValue.SourceOfPlain(min) | TimeValue.SourceOfPlain(max);
     }
+
+    /// <summary>A range of two durations, or of two plain numbers of seconds.</summary>
+    public DelayRange(TimeValue min, TimeValue max)
+        : this(min.Seconds, max.Seconds) => Source = min.Source | max.Source;
+
+    /// <summary>A fixed delay: a duration, or plain seconds.</summary>
+    public DelayRange(TimeValue delay)
+        : this(delay, delay)
+    {
+    }
+
+    internal TimeSource Source { get; }
+
+    /// <summary>A fixed delay.</summary>
+    public static implicit operator DelayRange(Duration<double> delay) => new((TimeValue)delay);
+
+    /// <summary>A fixed delay.</summary>
+    public static implicit operator DelayRange(Duration<Rational> delay) => new((TimeValue)delay);
+
+    /// <summary>A fixed delay.</summary>
+    public static implicit operator DelayRange(Duration<decimal> delay) => new((TimeValue)delay);
+
+    /// <summary>Equal ends.</summary>
+    public bool Equals(DelayRange? other) => other is not null && Min.Equals(other.Min) && Max.Equals(other.Max);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Min, Max);
+
+    internal DelayRange Scale(Rational factor) =>
+        new((Min * Expression.Constant(factor)).Simplify(), (Max * Expression.Constant(factor)).Simplify());
 
     /// <summary>A fixed delay.</summary>
     public DelayRange(Expression delay)
@@ -179,6 +230,19 @@ public sealed record GateDelay(DelayRange Rise, DelayRange Fall)
     }
 
     internal LinearTime Value(bool rising, DelayCorner corner) => (rising ? Rise : Fall).Value(corner);
+
+    internal TimeSource Source => Rise.Source | Fall.Source;
+
+    internal GateDelay Scale(Rational factor) => new(Rise.Scale(factor), Fall.Scale(factor));
+
+    /// <summary>The same delay for both directions.</summary>
+    public static implicit operator GateDelay(Duration<double> delay) => new((DelayRange)delay);
+
+    /// <summary>The same delay for both directions.</summary>
+    public static implicit operator GateDelay(Duration<Rational> delay) => new((DelayRange)delay);
+
+    /// <summary>The same delay for both directions.</summary>
+    public static implicit operator GateDelay(Duration<decimal> delay) => new((DelayRange)delay);
 
     /// <inheritdoc/>
     public override string ToString() => Rise.Equals(Fall) ? Rise.ToString() : $"rise {Rise}, fall {Fall}";
@@ -259,6 +323,12 @@ public sealed class DelayBound : IEquatable<DelayBound>
         : throw new InvalidOperationException($"{this} depends on the values of the letters.");
 
     internal ImmutableArray<LinearTime> Times => _times;
+
+    /// <summary>The value as a duration: the times of the network are seconds.</summary>
+    /// <exception cref="InvalidOperationException">Letters remain, or several candidates.</exception>
+    public Duration<Rational> ToDuration() => IsSingle && _times[0].IsNumber
+        ? Duration<Rational>.FromSeconds(_times[0].Constant)
+        : throw new InvalidOperationException($"{this} has letters: insert values with For.");
 
     /// <summary>The value for given values of all letters: <c>bound.For(a.Is(2), b.Is(5))</c>.</summary>
     /// <exception cref="ArgumentException">A letter has no value.</exception>

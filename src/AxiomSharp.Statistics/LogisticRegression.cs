@@ -12,7 +12,7 @@ namespace AxiomSharp.Statistics;
 /// <param name="Digits">The precision of the fit: the coefficients of the standardised variables $(x_j - c_j)/s_j$ are correct to this many places.</param>
 /// <param name="Centers">The column means $c_j$.</param>
 /// <param name="Scales">The largest distances $s_j$ from the column means.</param>
-public sealed record LogisticFit(ImmutableArray<Rational> Coefficients, Rational LogLikelihood, int Iterations, int Digits,
+public sealed partial record LogisticFit(ImmutableArray<Rational> Coefficients, Rational LogLikelihood, int Iterations, int Digits,
     ImmutableArray<Rational> Centers, ImmutableArray<Rational> Scales)
 {
     /// <summary>

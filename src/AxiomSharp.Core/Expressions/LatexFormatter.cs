@@ -57,6 +57,20 @@ public static class LatexFormatter
         return value.IsNegative ? MathNode.Row(Minus, frac) : frac;
     }
 
+    // ≈ and the decimals of the nearest double, very large and small values as a power of ten
+    private static MathNode Rounded(Rational value)
+    {
+        var parts = value.ToDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture).Split('E');
+        MathNode number = new MathNumber(parts[0].TrimStart('-'));
+        if (parts.Length == 2)
+        {
+            number = MathNode.Row(number, Dot, new MathScripts(new MathNumber("10"), null, new MathNumber(parts[1].TrimStart('+'))));
+        }
+
+        var approximately = new MathOperator("≈", "\\approx ");
+        return parts[0].StartsWith('-') ? MathNode.Row(approximately, Minus, number) : MathNode.Row(approximately, number);
+    }
+
     private static System.Numerics.BigInteger BigIntegerAbs(System.Numerics.BigInteger v) => System.Numerics.BigInteger.Abs(v);
 
     private static readonly MathOperator Minus = new("-", "-", OperatorForm.Prefix);
@@ -75,6 +89,7 @@ public static class LatexFormatter
         MultiplyExpression => 2,
         DivideExpression => 5,               // \frac groups itself
         NegateExpression => 3,
+        ConstantExpression { IsApproximate: true } => 2,
         ConstantExpression c when c.Value.IsNegative => 3,
         ConstantExpression c when !c.Value.IsInteger => 5,
         PowerExpression => 4,
@@ -109,6 +124,9 @@ public static class LatexFormatter
     {
         switch (e)
         {
+            case ConstantExpression { IsApproximate: true } a:
+                return Rounded(a.Value);
+
             case ConstantExpression c:
                 return ToMathNode(c.Value);
 
@@ -149,7 +167,7 @@ public static class LatexFormatter
                     Wrap(sum.Term, Precedence(sum.Term) <= 1));
 
             case IScalarExpression s:
-                return new MathRaw(s.ValueLatex(), null, null, new MathText(s.ToString() ?? ""));
+                return new MathRaw(s.ValueLatex(), null, null, new MathText(ExpressionText.Key(s)));
 
             case IndexedExpression ix:
                 {
@@ -191,7 +209,7 @@ public static class LatexFormatter
                     }
                     return MathNode.Row(FunctionName(fe.FunctionName), Paren(MathNode.Row(args)));
                 }
-                return new MathText(e.ToString("G", null));
+                return new MathText(ExpressionText.PlainKey(e));
         }
     }
 

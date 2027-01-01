@@ -14,6 +14,7 @@
     <ProjectReference Include="../AxiomSharp.Control/AxiomSharp.Control.csproj" />
     <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
     <ProjectReference Include="../AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
   </ItemGroup>
 
 </Project>

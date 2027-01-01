@@ -16,7 +16,7 @@ public class DisjunctiveLinearTests
         Scope.Variables(out var x, out var y);
         var condition = (x + y > 3 | x < 0) & x - y > 5 & y > -1;        // x < 0 needs y < -5, so x + y > 3
         var s = Solver.Solve(condition, x, y);
-        Assert.Equal("SAT solver with simplex method", s.Method);
+        Assert.Equal(SolutionMethod.SatWithSimplex, s.Method);
         var p = s.Point;
         Assert.True(condition.Substitute(x, p.Values[0]).Substitute(y, p.Values[1]).Decide());
         Assert.Equal(SolutionStatus.Partial, s.Status);

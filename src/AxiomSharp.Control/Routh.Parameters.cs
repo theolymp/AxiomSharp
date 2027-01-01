@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -19,7 +18,7 @@ namespace AxiomSharp.Control;
 /// <param name="Condition">
 /// The condition that holds exactly when $a_n \ne 0$ and all roots lie in the open left half plane, for either sign of $a_n$.
 /// </param>
-public sealed record HurwitzConditions(
+public sealed partial record HurwitzConditions(
     int Degree,
     Expression LeadingCoefficient,
     ImmutableArray<Expression> Minors,
@@ -45,8 +44,10 @@ public static partial class Routh
     {
         ArgumentNullException.ThrowIfNull(characteristic);
         ArgumentNullException.ThrowIfNull(s);
+        SymbolIsolation.RequireDistinctNames([s, characteristic]);
         string[] names = [s.Name, .. characteristic.GetVariables().Where(v => v != s.Name).Order(StringComparer.Ordinal)];
         var ring = new MultivariatePolynomialRing(names);
+        ring.Resolve(characteristic.GetSymbols().Append(s.Symbol));
         var p = ring.TryFromExpression(characteristic)
             ?? throw new ArgumentException($"{characteristic} is not a polynomial in {string.Join(", ", names)} with rational coefficients.", nameof(characteristic));
         if (p.IsZero)
@@ -64,7 +65,8 @@ public static partial class Routh
         var a = Enumerable.Range(0, n + 1).Select(k => ring.Create(p.Terms
             .Where(t => t.Monomial[0] == n - k)
             .Select(t => (new Monomial([0, .. Enumerable.Range(1, names.Length - 1).Select(i => t.Monomial[i])]), t.Coefficient)))).ToArray();
-        var minors = HurwitzMinors(a, ring);
+        var minors = Hurwitz.LeadingMinors(a, ring.Zero, ring.One, m => m.IsZero,
+            (p, q) => p + q, (p, q) => p - q, (p, q) => p * q);
 
         var leading = a[0].ToExpression();
         var tested = n == 0 ? [] : minors[..^1].Append(a[n]).ToArray();
@@ -127,39 +129,5 @@ public static partial class Routh
             new Condition.Relation(e, positive ? RelationKind.Greater : RelationKind.Less, Expression.Constant(Rational.Zero));
 
         static Condition Combine(List<Condition> parts) => parts.Aggregate(Condition.True, Condition.And);
-    }
-
-    // Laplace expansion along the last row over all column subsets: division-free, and every leading minor appears on the way
-    private static MultivariatePolynomial<Rational>[] HurwitzMinors(MultivariatePolynomial<Rational>[] a, MultivariatePolynomialRing ring)
-    {
-        int n = a.Length - 1;
-        var det = new MultivariatePolynomial<Rational>[1 << n];
-        det[0] = ring.One;
-        for (int mask = 1; mask < 1 << n; mask++)
-        {
-            int row = BitOperations.PopCount((uint)mask) - 1;
-            var sum = ring.Zero;
-            for (int j = 0; j < n; j++)
-            {
-                int k = 2 * j - row + 1;
-                if ((mask & (1 << j)) == 0 || k < 0 || k > n || a[k].IsZero)
-                {
-                    continue;
-                }
-
-                var rest = det[mask & ~(1 << j)];
-                if (rest.IsZero)
-                {
-                    continue;
-                }
-
-                var term = a[k] * rest;
-                sum = BitOperations.PopCount((uint)(mask >> (j + 1))) % 2 == 0 ? sum + term : sum - term;
-            }
-
-            det[mask] = sum;
-        }
-
-        return [.. Enumerable.Range(1, n).Select(k => det[(1 << k) - 1])];
     }
 }

@@ -1,5 +1,3 @@
-using AxiomSharp.Units.Core;
-
 namespace AxiomSharp.Antennas;
 
 /// <summary>
@@ -18,13 +16,14 @@ public sealed record RadioLink
     private readonly Expression _factor = One;
 
     /// <summary>A link with isotropic antennas, matched and aligned.</summary>
-    /// <param name="frequency">The frequency.</param>
-    /// <param name="distance">The distance between the antennas.</param>
-    public RadioLink(Quantity frequency, Quantity distance)
+    /// <param name="frequency">The frequency; a plain number is in hertz.</param>
+    /// <param name="distance">The distance between the antennas; a plain number is in metres.</param>
+    /// <exception cref="ArgumentException">A value is a letter, or a unit of another quantity (rad/s is not a frequency).</exception>
+    public RadioLink(Si<FrequencyKind> frequency, Si<LengthKind> distance)
     {
+        Frequency = new(Positive(frequency, nameof(frequency)), PhysicalUnit.Hertz);
+        Distance = new(Positive(distance, nameof(distance)), PhysicalUnit.Meter);
         Wavelength = WavelengthOf(frequency);
-        Distance = Positive(distance, PhysicalUnit.Meter, nameof(distance));
-        Frequency = frequency;
     }
 
     private static Expression One => Expression.Constant(Rational.One);
@@ -56,24 +55,27 @@ public sealed record RadioLink
             : tidy;
     }
 
-    private static Quantity Positive(Quantity q, PhysicalUnit unit, string name)
+    private static Rational Positive<TKind>(Si<TKind> quantity, string name)
+        where TKind : ISiKind
     {
-        ArgumentNullException.ThrowIfNull(q, name);
-        var value = q.In(unit);   // throws for another dimension
+        var given = quantity.ValueOrNull ?? throw new ArgumentNullException(name);
+        var value = given.Tidy() is ConstantExpression { Value: var v }
+            ? v
+            : throw new ArgumentException($"A number is needed, not {given}.", name);
         return value.IsZero || value.IsNegative
             ? throw new ArgumentOutOfRangeException(name, "A positive value is needed.")
-            : q;
+            : value;
     }
 
-    /// <summary>The wavelength $c/f$ of a frequency.</summary>
-    public static Quantity WavelengthOf(Quantity frequency) =>
-        new(SpeedOfLight / Positive(frequency, PhysicalUnit.Hertz, nameof(frequency)).In(PhysicalUnit.Hertz), PhysicalUnit.Meter);
+    /// <summary>The wavelength $c/f$ of a frequency (a plain number: hertz).</summary>
+    public static Quantity WavelengthOf(Si<FrequencyKind> frequency) =>
+        new(SpeedOfLight / Positive(frequency, nameof(frequency)), PhysicalUnit.Meter);
 
-    /// <summary>$A_e = \lambda^2 G/(4\pi)$ in square metres.</summary>
-    public static Expression EffectiveArea(Expression gain, Quantity frequency)
+    /// <summary>$A_e = \lambda^2 G/(4\pi)$ in square metres; a plain frequency is in hertz.</summary>
+    public static SiResult<AreaKind> EffectiveArea(Expression gain, Si<FrequencyKind> frequency)
     {
         var lambda = Expression.Constant(WavelengthOf(frequency).In(PhysicalUnit.Meter));
-        return (Ratio(gain, nameof(gain)) * lambda * lambda / (4 * Fn.Pi)).Tidy();
+        return new((Ratio(gain, nameof(gain)) * lambda * lambda / (4 * Fn.Pi)).Tidy());
     }
 
     /// <summary>$(\lambda/(4\pi r))^2$, the ratio between isotropic antennas.</summary>
@@ -86,11 +88,11 @@ public sealed record RadioLink
     /// <summary>$P_r/P_t$.</summary>
     public Expression PowerRatio() => (TransmitGain * ReceiveGain * Factor * PathRatio()).Tidy();
 
-    /// <summary>The received power in watts to <paramref name="digits"/> decimals.</summary>
-    public Quantity ReceivedPower(Quantity transmitted, int digits = 24)
+    /// <summary>The received power in watts to <paramref name="digits"/> decimals; a plain transmitted power is in watts.</summary>
+    public Quantity ReceivedPower(Si<PowerKind> transmitted, int digits = 24)
     {
         CheckDigits(digits);
-        var sent = Positive(transmitted, PhysicalUnit.Watt, nameof(transmitted)).In(PhysicalUnit.Watt);
+        var sent = Positive(transmitted, nameof(transmitted));
         var value = (Expression.Constant(sent) * PowerRatio()).Evaluate(EvaluationContext.Empty.WithDigits(digits + 30));
         return new(RationalMath.Round(value, digits), PhysicalUnit.Watt);
     }

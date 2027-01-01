@@ -400,6 +400,20 @@ public static class IntegrationMethods
         => SymbolIsolation.Run([f, g], variable, (e, name) => SubstitutionIntegration(e[0], e[1], name, newVariable), static (r, restore, _) => restore(r));
 
     /// <summary>
+    /// Integration by substitution with both variables as objects: <paramref name="f"/> is written in <paramref name="newVariable"/>, the
+    /// result in <paramref name="variable"/>.
+    /// </summary>
+    public static Expression SubstitutionIntegration(Expression f, Expression g, VariableExpression variable, VariableExpression newVariable)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        ArgumentNullException.ThrowIfNull(newVariable);
+        const string Placeholder = "__new";
+        var written = f.ReplaceSymbols(new Dictionary<Symbol, Expression> { [newVariable.Symbol] = new VariableExpression(Placeholder) });
+        return SymbolIsolation.Run([written, g], variable, (e, name) => SubstitutionIntegration(e[0], e[1], name, Placeholder),
+            static (r, restore, _) => restore(r));
+    }
+
+    /// <summary>
     /// Integration by substitution: $\int f(g(x))\,g'(x)\,dx = F(g(x))$ with $F' = f$. <paramref name="f"/> is written in the new variable
     /// (<paramref name="newVariable"/>), the result in <paramref name="variable"/>; without an elementary $F$ it stays an unevaluated integral.
     /// </summary>

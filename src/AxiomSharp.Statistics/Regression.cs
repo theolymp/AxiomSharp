@@ -16,7 +16,7 @@ namespace AxiomSharp.Statistics;
 /// <param name="StandardErrors">$\sqrt{s^2\,[(X^\top X)^{-1}]_{jj}}$ (accurate to <c>context.Digits</c> digits); empty if $n=m$.</param>
 /// <param name="TStatistics">$\beta_j/\mathrm{SE}_j$; empty if $n=m$ or if the fit is exact ($SS_E=0$: every standard error is 0 and the quotient is undefined).</param>
 /// <param name="PValues">Two-sided p-values of $H_0:\beta_j=0$ from the Student t distribution; empty whenever <paramref name="TStatistics"/> is.</param>
-public sealed record RegressionResult(
+public sealed partial record RegressionResult(
     IReadOnlyList<Rational> Coefficients,
     IReadOnlyList<Rational> Residuals,
     Rational ResidualSumOfSquares,

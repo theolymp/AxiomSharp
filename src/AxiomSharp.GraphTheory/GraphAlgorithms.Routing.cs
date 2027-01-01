@@ -12,13 +12,13 @@ public static partial class GraphAlgorithms
     /// <summary>A closed walk with its length.</summary>
     /// <param name="Walk">The visited vertices; the first one is repeated at the end.</param>
     /// <param name="Length">The sum of the weights of its edges.</param>
-    public sealed record TourResult<TVertex>(List<TVertex> Walk, Rational Length) where TVertex : IEquatable<TVertex>;
+    public sealed partial record TourResult<TVertex>(List<TVertex> Walk, Rational Length) where TVertex : IEquatable<TVertex>;
 
     /// <summary>A flow of least cost.</summary>
     /// <param name="Value">The amount that leaves the source.</param>
     /// <param name="Cost">The sum of flow times cost over all arcs.</param>
     /// <param name="Flow">The flow on every arc, in the order of the arcs given.</param>
-    public sealed record CostFlowResult(Rational Value, Rational Cost, List<Rational> Flow);
+    public sealed partial record CostFlowResult(Rational Value, Rational Cost, List<Rational> Flow);
 
     // ------------------------------------------------------------------ Minimum-cost flow
 

@@ -339,6 +339,9 @@ The Nyström values are approximations without an error bound. `IntegralOperator
 It replaces $K$ by a polynomial kernel $K_n(x, y) = \sum_{i,j} c_{ij} x^i y^j$ together with a bound
 $\varepsilon \ge \|K - K_n\|_{HS} \ge \|T - T_n\|$:
 
+Its `Method` is a <xref:AxiomSharp.FunctionalAnalysis.SpectralMethod>: exact finite rank, $L^2$ projection or Taylor
+expansion.
+
 * **polynomial kernel**: $K_n = K$, $\varepsilon = 0$ (method `"exact"`);
 * **kernel polynomial on each side of the diagonal**, written with $|c(x - y)|$, for example
   $\min(x, y) = \tfrac12\bigl(x + y - |x - y|\bigr)$ or other Green's functions (method `"L2 projection"`): $K = P$ for $y \lt x$ and

@@ -25,7 +25,7 @@ public enum KarnaughCell
 /// <param name="Cells">All minterm indices in the group (ascending), including don't-care cells that the group uses.</param>
 /// <param name="IsEssential">The group is the only prime group covering some required cell.</param>
 /// <param name="WrapsAround">The group is split by the edge of the map (it continues on the opposite side).</param>
-public sealed record KarnaughGroup(
+public sealed partial record KarnaughGroup(
     string Pattern,
     BooleanExpression Term,
     IReadOnlyList<int> Cells,
@@ -96,6 +96,12 @@ public sealed class KarnaughMap : IMathFormattable
 
     /// <summary>Map of a truth table.</summary>
     public static KarnaughMap From(TruthTable table) => From(table.Expression);
+
+    /// <summary>Map over <paramref name="variables"/>, the first the most significant bit, from minterm and don't-care row
+    /// numbers.</summary>
+    /// <exception cref="ArgumentException">An entry is not a variable or is listed twice.</exception>
+    public static KarnaughMap From(IReadOnlyList<BooleanExpression> variables, IEnumerable<int> minterms, IEnumerable<int>? dontCares = null)
+        => From(minterms, dontCares, BooleanExpression.NamesOf(variables));
 
     /// <summary>
     /// Map from minterm and don't-care row numbers. Without <paramref name="variables"/> the number of variables is the

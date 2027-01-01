@@ -1,5 +1,6 @@
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.SignalProcessing;
+using AxiomSharp.TestSupport;
 
 namespace AxiomSharp.Audio.Tests;
 
@@ -319,8 +320,6 @@ public class MeterTests
         }
 
         Run();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Run();
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, Allocated.Bytes(Run));
     }
 }

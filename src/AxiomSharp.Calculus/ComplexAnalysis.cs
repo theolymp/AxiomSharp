@@ -31,6 +31,29 @@ public static partial class ComplexAnalysis
         public string Y { get; init; } = "y";
 
         /// <summary>
+        /// Splits $f(z)$ into real and imaginary part with all three variables as objects: <c>FromExpression(z * z, z, x, y)</c>.
+        /// </summary>
+        /// <exception cref="ArgumentException">Two of the variables have the same name; the function binds them by name.</exception>
+        /// <exception cref="NotSupportedException">For other functions of $z$.</exception>
+        public static ComplexFunction FromExpression(Expression f, VariableExpression z, VariableExpression x, VariableExpression y)
+        {
+            ArgumentNullException.ThrowIfNull(z);
+            ArgumentNullException.ThrowIfNull(x);
+            ArgumentNullException.ThrowIfNull(y);
+            if (x.Symbol == y.Symbol || x.Name == y.Name)
+            {
+                throw new ArgumentException("The real and imaginary part variables must have different names.", nameof(y));
+            }
+
+            var (re, im) = SymbolIsolation.Run([f], z, (e, name) =>
+            {
+                var parts = ComplexParts.Split(e[0], name, x, y);
+                return (parts.Real.Tidy(), parts.Imaginary.Tidy());
+            }, static (r, restore, _) => (restore(r.Item1), restore(r.Item2)));
+            return new ComplexFunction(re, im) { X = x.Name, Y = y.Name };
+        }
+
+        /// <summary>
         /// Splits an expression $f(z)$ into $u + iv$ with $z = x + iy$ (exact, symbolic). Supported are constants, real
         /// parameters, the variable <c>i</c> as imaginary unit, $+, -, \cdot, /$, integer powers, $e^{w}$, $\sin$, $\cos$,
         /// $\tan$, $\sinh$, $\cosh$, $\ln$ (principal branch, $\arg$ written as $\arctan(v/u)$, valid for $\operatorname{Re} w \gt 0$
@@ -524,6 +547,11 @@ public static partial class ComplexAnalysis
         [Obsolete("Use PoissonIntegral(boundary, phi, r, theta) for values, or the disk solution of the Laplace equation for a series.")]
         public static Expression PoissonIntegral(Expression boundaryFunction, Expression r, Expression theta)
             => throw new NotSupportedException("Use PoissonIntegral(boundary, phi, r, theta) to evaluate the Poisson integral at a point.");
+
+        /// <summary>The Poisson integral with the boundary variable as an object.</summary>
+        public static Rational PoissonIntegral(Expression boundary, VariableExpression phi, Rational r, Rational theta, int points = 256,
+            EvaluationContext? context = null)
+            => SymbolIsolation.Run([boundary], phi, (e, name) => PoissonIntegral(e[0], name, r, theta, points, context), static (v, _, _) => v);
 
         /// <summary>
         /// Value of the solution of the Dirichlet problem in the unit disk at $re^{i\theta}$ ($0 \le r \lt 1$),

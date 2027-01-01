@@ -156,7 +156,9 @@ public static partial class ExactTests
         };
         var p = KolmogorovSmirnovTail(n, d, alternative);
         Steps.Add($"Exact Kolmogorov distribution for n = {n}: D = {d}, p = {p}");
-        return Result("Kolmogorov-Smirnov test (exact)", d, p, alpha, "the sample does not come from the given distribution");
+        return Result(StatisticalTest.KolmogorovSmirnov, d, p, alpha, "the sample does not come from the given distribution")
+            with
+        { Description = "Kolmogorov-Smirnov test (exact)" };
     }
 
     /// <summary>
@@ -235,7 +237,9 @@ public static partial class ExactTests
 
         var d = new Rational(observed, (long)m * n);
         Steps.Add($"Lattice paths below the observed distance: D = {d}, p = {p}");
-        return Result("Kolmogorov-Smirnov two-sample test (exact)", d, p, alpha, "the two distributions differ");
+        return Result(StatisticalTest.KolmogorovSmirnov, d, p, alpha, "the two distributions differ")
+            with
+        { Description = "Kolmogorov-Smirnov two-sample test (exact)" };
     }
 
     private static Rational Larger(Rational x, Rational y) => x > y ? x : y;

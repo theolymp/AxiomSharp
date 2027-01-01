@@ -11,8 +11,10 @@ using AxiomSharp.Circuits;
 
 ## Circuits and elements
 
-A `Circuit` is an immutable list of elements, written as a collection and extended with `+`. Element names are unique;
-nodes are named by strings, and `"0"` or `"gnd"` is ground.
+A `Circuit` is an immutable list of elements with unique names. It is wired from objects: nodes declared by
+`Circuit.Nodes`, parts made by `Part.Resistor`, `Part.VoltageSource` and so on, chained with `&`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Numbers)]
 
 | Element | Equation |
 |---|---|
@@ -20,7 +22,7 @@ nodes are named by strings, and `"0"` or `"gnd"` is ground.
 | `VoltageSource`, `CurrentSource` | $v = U$, $i = J$ |
 | `VoltageControlledVoltageSource` | $v = \mu (v_{c+} - v_{c-})$ |
 | `VoltageControlledCurrentSource` | $i = g (v_{c+} - v_{c-})$ |
-| `CurrentControlledVoltageSource` | $v = r i_c$, where $i_c$ is the current of a named element |
+| `CurrentControlledVoltageSource` | $v = r i_c$, where $i_c$ is the current of another element |
 | `CurrentControlledCurrentSource` | $i = \beta i_c$ |
 | `IdealOpAmp` | $v_+ = v_-$, no input current |
 
@@ -30,6 +32,44 @@ that delivers power has a negative current and a negative power. A current sourc
 through itself into its second. The current of an op-amp flows from its output into the amplifier to ground.
 
 Values are rational functions of letters with rational coefficients. The letter `s` is reserved.
+
+### Wiring rules
+
+* **Names.** `var r1 = Part.Resistor(1000);` names the part `r1` (a source generator reads the variable name; a given
+  `name:` wins). A part that is not assigned to a variable, or a project without the generator, is numbered `R1`, `R2`,
+  ... in the order of placement. Using one part twice in a circuit, or two parts of one name, is an error.
+* **Chains.** Series is `&` ("and"), parallel is `|` ("or"), as in switching algebra:
+  `vin & r1 & vout & (r2 | c) & Ground`. `*` means the same as `&`. `chain &= link` assigns a longer chain to the
+  variable.
+* **Direction.** In `x & part & y` the terminal `A` is at `x` and `B` at `y`. `A` is the plus pole of a voltage source, so
+  `vin & u & Ground` puts $+U$ on `vin` and `Ground & u & vin` puts $-U$ on it. A current source drives its current from
+  `A` through itself to `B`; initial values count in the same direction.
+* **Pins.** A pin in a chain is a junction: in `a & op.Plus & c` both neighbours meet at the pin. Parts with more than two
+  terminals (`IdealOpAmp`, the windings of `IdealTransformer`, blocks with several ports) are wired by their pins or
+  windings. A pin connected nowhere is an error when the circuit is solved, so it can still be connected by `+=`.
+* **Parallel parts.** `r | c` is one link. `|` binds weaker than `&` and `*`, so a group inside a chain needs brackets:
+  `a & (r | c) & Ground`. Without them the line does not compile.
+* **Joined nets.** Chains that meet at a node or pin share the net. The net is ground if it contains ground, else it has
+  the first named node in it, else a name made from a pin, such as `r1_b`. Two named nodes may be joined; both names work.
+* **Elements by object.** Every query takes a part or a pin where it takes an element name or a node: `Voltage(r1)` is the
+  voltage across `r1`, from `A` to `B`. A controlled source takes the controlling part: its voltage, or its current.
+  `Part.Coupling(l1, l2, m)` is listed as an entry of its own.
+* **Blocks.** `Part.Block(definition, a, b)` uses a circuit as a part. Its elements get the names `block_element`, its
+  ground is the outer ground, `block.A`, `block.B`, `block[node]` and `block[op.Plus]` are points of it. `block[r1]` is
+  the part `r1` of the definition as placed in this block, for queries (`Voltage(block[r1])`) and its pins; blocks nest, as
+  in `outer[inner][r1]`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Blocks)]
+
+**Method form.** `Plug` chains its arguments in series after a node, pin, part, parallel group or chain; parallel
+parts need no brackets there.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Plug)]
+
+**Names from a file or a netlist.** Where the names are data, the elements are written one by one with their nodes as
+strings, `"0"` or `"gnd"` being ground. Every query takes these names, and `+=` extends a circuit with either form.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Strings)]
 
 ## DC operating point
 
@@ -63,7 +103,9 @@ $H(0)$ is the steady-state gain only if all modes are stable.
 
 ## AC analysis
 
-`SolveAc(omega, scale)` computes the sinusoidal steady state at the angular frequency `omega`, a number or a letter. A source
+`SolveAc(omega, scale)` computes the sinusoidal steady state at the angular frequency `omega`: a frequency such as
+`50.Hertz()`, which means $\omega = 100\pi$ rad/s exactly, a number in rad/s or a letter. An untyped `Quantity` in `Hz` or
+`1/s` is refused, because it does not say which of the two is meant. A source
 value $\hat u$ with `Phase` $\varphi$ stands for $\hat u \cos(\omega t + \varphi)$. The `AmplitudeScale` says whether values are
 peak or RMS amplitudes; the complex power is $S = \tfrac12 U \overline I$ for peak and $S = U \overline I$ for RMS values. Results are
 `ComplexExpression` with exact real and imaginary part; `Impedance`, `InputImpedance`, `ActivePower`, `ReactivePower`,
@@ -72,15 +114,17 @@ error that names the frequency. Letters are real, and `Conditions` says so.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#AcPower)]
 
-Sources with their own `Frequency` are handled by `SolveAc(scale)`: one solution per frequency, time functions add, and so does
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Mains)]
+
+Sources with their own `AngularFrequency` are handled by `SolveAc(scale)`: one solution per frequency, time functions add, and so does
 the active power.
 
 ## Coupled inductors and transformers
 
-`MutualInductance(name, first, second, M)` couples two inductors with $v_1 = L_1 i_1' + M i_2'$ and $v_2 = M i_1' + L_2 i_2'$.
+`Part.Coupling(l1, l2, M)` couples two inductors with $v_1 = L_1 i_1' + M i_2'$ and $v_2 = M i_1' + L_2 i_2'$.
 The dot is at the first terminal of each inductor: a positive `M` means that currents entering the dotted ends aid each other.
 $M^2 = L_1 L_2$ is allowed; larger values are rejected, and with letters $L_1 L_2 - M^2 \ge 0$ is listed as a condition.
-`IdealTransformer(name, a, b, c, d, n)` is $v_{ab} = n v_{cd}$, $i_2 = -n i_1$; the secondary needs its own path to ground.
+`Part.IdealTransformer(n)`, with the windings `Primary` from $a$ to $b$ and `Secondary` from $c$ to $d$, is $v_{ab} = n v_{cd}$, $i_2 = -n i_1$; the secondary needs its own path to ground.
 
 ## Time responses and initial values
 
@@ -111,9 +155,16 @@ and `IsSymmetric`. A parameter set that does not exist is an error.
 ## Gate networks with time
 
 A `GateNetwork` is a collection of `Gate`s: an output net, a [Boolean expression](logic.md) of input nets and a
-`GateDelay`. A delay is a number or a sum of multiples of letters (letters stand for positive numbers), with separate
-values for rise and fall, a smallest and largest value (`DelayRange`) and, with `WithInput`, its own value for one input.
-`GateNetwork.From(expression, output, delay)` builds one gate per operator.
+`GateDelay`. A net is a `BooleanVariable`, declared with `GateNetwork.Nets(out var a, out var b)` or `var a = Net.New();`,
+so `&`, `|`, `^` and `!` have their logical meaning (circuit nodes keep their own `&`; the two do not mix at compile time).
+Everything that takes a net takes this object: `run[y]`, `run.ToSvg(s, y)`, `report.Slack(y)`, stimuli, arrival times,
+`WithInput`, registers. Two different nets of one name in a network are an error.
+
+A delay is a duration such as `2.Nanoseconds()`, or a plain number or a sum of multiples of letters (letters stand for
+positive numbers), which means seconds. A double quantity is read with 15 significant digits, so the times stay exact;
+`Rational` and decimal quantities are exact as they are. Rise and fall can differ, a `DelayRange` has a smallest and a
+largest value, `WithInput` gives one input its own delay, and `GateNetwork.From(expression, output, delay)` builds one gate
+per operator. Results are in seconds; `ToDuration()` gives a bound as a duration.
 
 `Simulate` takes one `Waveform` per input and runs exactly: all changes of one instant happen together, then the gates with
 a changed input are evaluated in their order; gates without delay switch in further rounds at the same instant, and an
@@ -121,9 +172,16 @@ endless loop there is an error. With the default **inertial** delay a pulse shor
 **transport** delay (`SimulationOptions.Model`) every pulse passes. Feedback is allowed. A run that repeats itself after the
 last input change reports its `Period`, proved from a repeated state: a ring of $n$ inverters of delay $t$ (odd $n$) has
 the period $2nt$. `ToSvg` writes the timing diagram as SVG
-with one lane per net; `ToSvg("y")` draws chosen nets only.
+with one lane per net; `ToSvg(y)` draws chosen nets only.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Simulation)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Latch)]
+
+Nets read from a file or typed by a user have only names; every method takes the name too, and nets of the same name are
+then the same net:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#GateNames)]
 
 `FindHazards` reads an expression as a circuit in which every occurrence of an input has its own delay and reports, for
 every single input change, static hazards (the output should stay but can pulse) and dynamic hazards (the output should
@@ -140,7 +198,9 @@ self-checking test bench whose expected values come from the exact simulation.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Hdl)]
 
 * **Two forms.** By default the text is synthesizable and has no delays. With `HdlOptions.Delays` it is a simulation model:
-  `Unit` is one time step of the model, `Precision` the resolution (`timescale` in Verilog). A delay with letters, or one that is
+  `Unit` is one time step of the model, `Precision` the resolution (`timescale` in Verilog). Durations are converted into
+  `Unit`. A network with plain numbers only keeps them as counts of `Unit`; durations mixed with plain times are refused.
+  `HdlOptions.StopAt` and `WithClockPeriod` take durations. A delay with letters, or one that is
   no multiple of the precision, is an error; nothing is rounded.
 * **Delay models.** Inertial delay is a delayed continuous assignment (Verilog) or signal assignment (VHDL). Transport delay is a
   delayed non-blocking assignment (Verilog) or `transport` (VHDL). Verilog cannot express transport delay with different rise and
@@ -247,6 +307,19 @@ Errors name what is wrong:
 
 ## Limitations and known issues
 
+- Every parameter with one physical dimension takes a quantity (`Part.Capacitor(10.Microfarads())`) or a plain number in the
+  coherent SI unit. A typed quantity of another kind does not compile; an untyped `Quantity` is refused at run time. HDL
+  delays and waveform times take `TimeValue`, gains and ratios are expressions.
+- AC analysis takes a frequency that is rational in the letters or a rational multiple of $\pi$; other irrational
+  frequencies are refused.
+* **Wiring.** A captured name is fixed per call site: a part made in a loop or a helper method needs an explicit `name:`.
+  A block has no parameters: a different value needs another definition.
+  Letters in results are matched by name: a result made with `var r = Var.New()` holds a letter named `r`, not that very
+  variable.
+* **Times and values of gate networks and RC trees.** Plain numbers are seconds, ohms and farads, except in the HDL export
+  of a network without durations, where a plain time counts in `HdlOptions.Unit`. Results are plain seconds (`ToDuration()`
+  converts a delay bound). Capacitances are a `Quantity` whose dimension is checked when the value is converted, not by the
+  compiler. `RcTree` matches nodes by name. `HdlOptions.Outputs`, `Clock` and `Reset` are names.
 * **Stability with op-amps is not checked.** The ideal op-amp equation $v_+ = v_-$ is the same with the inputs swapped, so
   the model cannot see the sign of the feedback. `IsInternallyStable` refuses such circuits; `StabilityConditions` speaks
   about the equations only.

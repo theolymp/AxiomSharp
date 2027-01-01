@@ -129,6 +129,12 @@ internal static class ExpressionMatrixKernel
     /// <summary>Adjugate $\operatorname{adj}(A)_{ij} = (-1)^{i+j} M_{ji}$.</summary>
     internal static Matrix<Expression> Adjugate(Matrix<Expression> a)
     {
+        // the minor of a 1x1 matrix is empty and its determinant is 1
+        if (a.Rows == 1 && a.Columns == 1)
+        {
+            return new Matrix<Expression>(new Expression[,] { { Expression.Constant(Rational.One) } });
+        }
+
         var cof = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
         {

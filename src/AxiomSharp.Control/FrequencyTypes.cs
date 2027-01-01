@@ -8,19 +8,19 @@ namespace AxiomSharp.Control;
 /// <param name="Omega">Angular frequencies in rad/s.</param>
 /// <param name="MagnitudeDb">$20\log_{10}|G(j\omega)|$ in dB.</param>
 /// <param name="PhaseDegrees">The phase of $G(j\omega)$ in degrees (continuous, see <see cref="TransferFunction.PhaseRadiansAt(double)"/>).</param>
-public sealed record BodeData(double[] Omega, double[] MagnitudeDb, double[] PhaseDegrees);
+public sealed partial record BodeData(double[] Omega, double[] MagnitudeDb, double[] PhaseDegrees);
 
 /// <summary>Largest and smallest singular values of a transfer matrix over a logarithmic frequency grid.</summary>
 /// <param name="Omega">Angular frequencies in rad/s.</param>
 /// <param name="MaxSingularValue">$\bar\sigma(G(j\omega))$, the gain in the strongest direction.</param>
 /// <param name="MinSingularValue">$\underline\sigma(G(j\omega))$, the gain in the weakest direction.</param>
-public sealed record SingularValueData(double[] Omega, double[] MaxSingularValue, double[] MinSingularValue);
+public sealed partial record SingularValueData(double[] Omega, double[] MaxSingularValue, double[] MinSingularValue);
 
 /// <summary>Samples of the Nyquist curve $G(j\omega)$.</summary>
 /// <param name="Omega">Angular frequencies in rad/s.</param>
 /// <param name="Real">Real parts.</param>
 /// <param name="Imaginary">Imaginary parts.</param>
-public sealed record NyquistData(double[] Omega, double[] Real, double[] Imaginary);
+public sealed partial record NyquistData(double[] Omega, double[] Real, double[] Imaginary);
 
 /// <summary>A corner frequency $|p|$ of a pole or zero $p \ne 0$.</summary>
 /// <param name="Omega">The frequency as an expression (exact for rational roots and complex pairs of a quadratic factor).</param>
@@ -52,7 +52,7 @@ public sealed record BreakawayPoint(Expression S, double Value, double Gain);
 /// <param name="CriticalGain">Upper end of the stable gain range (Routh), or <c>null</c> if there is none.</param>
 /// <param name="CriticalGainValue">Its decimal value.</param>
 /// <param name="CrossingFrequency">Where the locus crosses the imaginary axis at the critical gain, or <c>null</c>.</param>
-public sealed record RootLocusInfo(
+public sealed partial record RootLocusInfo(
     int Branches,
     ImmutableArray<Rational> AsymptoteAnglesDegrees,
     Rational? Centroid,

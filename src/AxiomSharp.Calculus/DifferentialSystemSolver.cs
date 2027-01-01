@@ -78,7 +78,12 @@ public sealed record DifferentialSystemSolution
     private (Expression T0, ImmutableArray<Expression> Values)? Given { get; init; }
 
     /// <summary>The name of the method.</summary>
-    public string Method { get; init; } = "No method found a solution";
+    public DifferentialMethod Method { get; init; }
+
+    /// <summary>The method as readable text.</summary>
+    public string Description { get => _description ?? "No method found a solution"; init => _description = value; }
+
+    private readonly string? _description;
 
     /// <summary><see cref="SolutionStatus.Complete"/> if there is a closed form (it contains all solutions), otherwise <see cref="SolutionStatus.Unknown"/>.</summary>
     public SolutionStatus Status => Functions.IsEmpty && Cases.IsEmpty ? SolutionStatus.Unknown : SolutionStatus.Complete;
@@ -100,7 +105,7 @@ public sealed record DifferentialSystemSolution
 
         var given = this with { Functions = [], Cases = [], Requirements = [], Given = (t0, [.. values]) };
         return given.Closed(t0, values) ?? (t0.GetVariables().Count > 0 || values.Any(v => v.GetVariables().Count > 0) ? given with { Start = null }
-            : given with { Start = (t0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method" });
+            : given with { Start = (t0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = DifferentialMethod.DormandPrince, Description = "Dormand-Prince method" });
     }
 
     /// <summary>
@@ -214,7 +219,8 @@ public sealed record DifferentialSystemSolution
             Functions = [.. parts.Select(p => p.Function)],
             Cases = [],
             Start = null,
-            Method = "Linear system, characteristic equation",
+            Method = DifferentialMethod.LinearSystemCharacteristicEquation,
+            Description = "Linear system, characteristic equation",
             Requirements = [.. parts.SelectMany(p => p.Requirements).Select(r => r with { Condition = own.Aggregate(r.Condition, (q, v) => q.Substitute(v.Name, v)) }).DistinctBy(r => r.Condition)],
         };
         int count = results[0].Cases.Length;
@@ -227,7 +233,7 @@ public sealed record DifferentialSystemSolution
         {
             Core.Expressions.Steps.Add("Every function satisfies the equation of order n that belongs to the characteristic polynomial of the matrix", rule: "elimination");
             var joined = count == 0 ? Join(results)
-                : this with { Functions = [], Start = null, Method = "Linear system, characteristic equation", Cases = [.. Enumerable.Range(0, count).Select(k => Join(results.Select(r => r.Cases[k])))] };
+                : this with { Functions = [], Start = null, Method = DifferentialMethod.LinearSystemCharacteristicEquation, Description = "Linear system, characteristic equation", Cases = [.. Enumerable.Range(0, count).Select(k => Join(results.Select(r => r.Cases[k])))] };
             foreach (var one in count == 0 ? [joined] : joined.Cases)
             {
                 for (int i = 0; i < n; i++)
@@ -302,7 +308,7 @@ public sealed record DifferentialSystemSolution
                     return null;
                 }
             }
-            return this with { Functions = captured.Value, Start = null, Steps = captured.Steps, Method = "Linear system, matrix exponential" };
+            return this with { Functions = captured.Value, Start = null, Steps = captured.Steps, Method = DifferentialMethod.LinearSystemMatrixExponential, Description = "Linear system, matrix exponential" };
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
     }

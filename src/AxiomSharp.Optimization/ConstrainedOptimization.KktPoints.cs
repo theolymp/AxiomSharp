@@ -24,7 +24,7 @@ public enum SecondOrderVerdict
 /// <param name="Multipliers">One exact multiplier per constraint, $0$ for a constraint that is not used.</param>
 /// <param name="Value">The exact objective value.</param>
 /// <param name="Verdict">The second-order verdict.</param>
-public sealed record KktCandidate(Vector Point, IReadOnlyList<Expression> Multipliers, Expression Value, SecondOrderVerdict Verdict);
+public sealed partial record KktCandidate(Vector Point, IReadOnlyList<Expression> Multipliers, Expression Value, SecondOrderVerdict Verdict);
 
 public static partial class ConstrainedOptimization
 {
@@ -45,6 +45,13 @@ public static partial class ConstrainedOptimization
     /// <exception cref="ArgumentException">More than 10 inequality constraints.</exception>
     public static IReadOnlyList<KktCandidate>? KktPoints(Expression objective, IReadOnlyList<Constraint> constraints, params Expression[] variables)
     {
+        if (Homonyms(variables))
+        {
+            // unknowns with the same name get stand-ins; points and multipliers are numbers and need no mapping back
+            return SymbolIsolation.Distinct([objective, .. constraints.Select(c => c.Function)], [.. variables.Cast<VariableExpression>()],
+                (e, v) => KktPoints(e[0], [.. constraints.Select((c, i) => c with { Function = e[i + 1] })], v));
+        }
+
         var (redundant, inconsistent) = DependentEqualities(constraints, variables);
         if (inconsistent)
         {

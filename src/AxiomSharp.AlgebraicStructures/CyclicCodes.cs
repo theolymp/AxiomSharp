@@ -5,7 +5,7 @@ namespace AxiomSharp.AlgebraicStructures;
 /// <param name="Error">The received word minus <paramref name="Codeword"/>.</param>
 /// <param name="Errors">The number of wrong positions outside the erasures.</param>
 /// <param name="Erasures">The number of erased positions.</param>
-public sealed record AlgebraicDecoding<T>(IReadOnlyList<T> Codeword, IReadOnlyList<T> Error, int Errors, int Erasures);
+public sealed partial record AlgebraicDecoding<T>(IReadOnlyList<T> Codeword, IReadOnlyList<T> Error, int Errors, int Erasures);
 
 /// <summary>
 /// A cyclic code of length $n$ over a finite field: the multiples of a generator polynomial $g \mid x^n - 1$, a word

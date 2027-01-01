@@ -26,18 +26,36 @@ public partial class EquationSolver
     /// Result of equation solving
     /// </summary>
     /// <param name="Solutions">The solutions as expressions; empty if none was found</param>
-    /// <param name="Method">Name of the method that produced them</param>
+    /// <param name="Method">The method that produced them; <see cref="SolutionMethod.None"/> if none was found</param>
     /// <param name="IsExact"><c>true</c> if the solutions are exact, <c>false</c> if numerical</param>
     /// <param name="TransformationSteps">Descriptions of the steps taken</param>
     /// <param name="Conditions">Optional conditions under which the solutions are valid</param>
-    public record SolutionResult(
+    public partial record SolutionResult(
         ImmutableArray<Expression> Solutions,
-        string Method,
+        SolutionMethod Method,
         bool IsExact,
         ImmutableArray<string> TransformationSteps,
         ImmutableDictionary<string, Expression>? Conditions = null
     )
     {
+        private readonly string? _description;
+
+        /// <summary>The solutions with the method and what they need, e.g. <c>[1, 2] (Quadratic formula)</c>.</summary>
+        public override string ToString()
+        {
+            var shown = string.Join(", ", Solutions.IsDefault ? [] : Solutions.Take(8));
+            var more = Solutions is { IsDefault: false, Length: > 8 } ? $", ... ({Solutions.Length} in total)" : string.Empty;
+            var needs = Requirements.IsDefaultOrEmpty ? string.Empty : " if " + string.Join(", ", Requirements);
+            return $"[{shown}{more}] ({Description}{(IsExact ? string.Empty : ", approximate")}){needs}";
+        }
+
+        /// <summary>The method as readable text, with the parts that the enum does not carry, such as the name of a registered method.</summary>
+        public string Description
+        {
+            get => _description ?? Method.Describe();
+            init => _description = value;
+        }
+
         /// <summary>
         /// What the solutions need in order to be valid: denominators that must not vanish, arguments of roots and
         /// logarithms, and the domain and guards of the variable expressed in the remaining symbols
@@ -123,6 +141,12 @@ public partial class EquationSolver
 
     private async Task<SolutionResult> SolveAsync(Expression equation, string variable, SolutionGoal goal, CancellationToken cancellationToken, Symbol? symbol)
     {
+        if (Approximation.In(equation))
+        {
+            return Approximated(await SolveAsync(Approximation.Strip(equation), variable, goal, cancellationToken, symbol).ConfigureAwait(false));
+        }
+
+        equation = LogarithmBases.Natural(equation, variable);
         var symbols = equation.GetSymbols();
         symbol ??= SymbolIsolation.Meant(symbols, variable).Symbol;
         SolutionResult result;
@@ -496,10 +520,30 @@ public partial class EquationSolver
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        // A polynomial in one logarithm with a base: substitute it, so that the base does not end up in exp(sqrt(...)).
+        if (await SolveInBaseLogarithmAsync(NormalizeEquation(equation), variable, goal, cancellationToken).ConfigureAwait(false) is { } inBase)
+        {
+            return inBase;
+        }
+
         // Absolute values: |u| = u where u >= 0 and -u where u < 0, solve both equations and keep the roots in their own half.
         if (await SolveAbsoluteValueAsync(NormalizeEquation(equation), variable, goal, cancellationToken) is { } split)
         {
             return split;
+        }
+
+        // Logarithms with a base, several logarithms or a constant that is not real: one logarithm, then the domain check.
+        if (CombinedLogarithms(NormalizeEquation(equation), variable, onlyNew: true) is { } combined)
+        {
+            return combined;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // What a function can reach: erf(x) = 1 and e^(1/x) = 1 have no solution.
+        if (SolveByRange(NormalizeEquation(equation), variable) is { } bounded)
+        {
+            return bounded;
         }
 
         // Equations with a single invertible function of the variable (exp, ln, sin, cos, tan, a^g, g^(p/q)):
@@ -507,7 +551,7 @@ public partial class EquationSolver
         if (FunctionInversion.KernelKind(NormalizeEquation(equation), variable) is not null)
         {
             var inverted = SolutionMethods.Inversion(NormalizeEquation(equation), variable);
-            if (inverted.Method.StartsWith("Inverse function", StringComparison.Ordinal))
+            if (inverted.Method is >= SolutionMethod.InverseTrigonometricFunction and <= SolutionMethod.InverseFunction)
             {
                 return inverted;
             }
@@ -554,6 +598,12 @@ public partial class EquationSolver
             return SolutionMethods.Result(powers);
         }
 
+        // x sin x = 0: the union over the factors of a product.
+        if (await SolvePeriodicProductAsync(NormalizeEquation(equation), variable, cancellationToken).ConfigureAwait(false) is { } product)
+        {
+            return product;
+        }
+
         // Mixed equations such as sin x = x: all real roots by interval arithmetic, if each has a closed form.
         if (SolveMixedTranscendental(NormalizeEquation(equation), variable, allowNumerical: false) is { } unique)
         {
@@ -574,6 +624,21 @@ public partial class EquationSolver
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        // All real roots by interval arithmetic without closed forms: certified values for a numerical goal, otherwise the
+        // isolating intervals, so that an empty list is never read as "there is none".
+        if (goal == SolutionGoal.IsolateVariable
+            && SolveMixedTranscendental(NormalizeEquation(equation), variable, allowNumerical: true) is { Solutions.IsEmpty: false } isolated)
+        {
+            return isolated with
+            {
+                Solutions = [],
+                Method = SolutionMethod.RootsIsolated,
+                IsExact = false,
+                IsComplete = false,
+                TransformationSteps = isolated.TransformationSteps.Add("The roots exist but have no closed form; SolutionGoal.NumericalSolution gives their values"),
+            };
+        }
+
         // Fall back to numerical methods if exact solution not found
         if (goal == SolutionGoal.NumericalSolution || goal == SolutionGoal.AllSolutions)
         {
@@ -581,12 +646,14 @@ public partial class EquationSolver
                    ?? await SolveNumericallyAsync(equation, variable, cancellationToken);
         }
 
+        steps.Add("Undecided: no method applies, which does not show that there is no solution");
         return new SolutionResult(
             ImmutableArray<Expression>.Empty,
-            "No solution found",
+            SolutionMethod.None,
             false,
             steps.ToImmutableArray()
-        );
+        )
+        { Description = "No solution found" };
     }
 
     // N/D = 0 with a numerator N that is not a polynomial. The caller discards the poles, which it can decide only for numbers,
@@ -698,7 +765,7 @@ public partial class EquationSolver
             return null;
         }
 
-        return new SolutionResult([.. found], "Absolute value cases", exact, [.. steps]);
+        return new SolutionResult([.. found], SolutionMethod.AbsoluteValueCases, exact, [.. steps]);
     }
 
     // sign of u at the root: exact through Real where possible, else by evaluation; null if undecided
@@ -751,8 +818,17 @@ public partial class EquationSolver
         return DomainFilter.ApplyToTuple(equations, [.. variables.Select(n => SymbolIsolation.Meant(symbols, n).Symbol)], result);
     }
 
+    // what was computed from numbers marked as approximations is not exact
+    private static SolutionResult Approximated(SolutionResult r)
+        => r with { Solutions = [.. r.Solutions.Select(Approximation.Result)], IsExact = false };
+
     private SolutionResult SolveSystemByName(Expression[] equations, string[] variables)
     {
+        if (equations.Any(Approximation.In))
+        {
+            return Approximated(SolveSystemByName([.. equations.Select(Approximation.Strip)], variables));
+        }
+
         if (equations.Length != variables.Length)
         {
             throw new ArgumentException("Number of equations must match number of variables");
@@ -863,53 +939,66 @@ public partial class EquationSolver
 
         return new SolutionResult(
             solutions,
-            solutions.IsEmpty ? "Singular system" : "Gaussian elimination",
+            solutions.IsEmpty ? SolutionMethod.SingularSystem : SolutionMethod.GaussianElimination,
             true,
             ImmutableArray<string>.Empty
         );
     }
 
+    // One equation is solved for one unknown and put into the other. Which pair can be isolated depends on the equations
+    // (ln x + ln y = 3 next to x - y = 2 starts with the second), so all four are tried, the first equation and unknown first.
     private SolutionResult SolveBySubstitution(Expression[] equations, string[] variables)
     {
-        // Solve first equation for first variable
-        var firstSolution = Solve(equations[0], variables[0], SolutionGoal.IsolateVariable);
-
-        if (firstSolution.Solutions.IsEmpty)
+        foreach (var (equation, unknown) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) })
         {
-            return new SolutionResult(
-                ImmutableArray<Expression>.Empty,
-                "Substitution failed",
-                false,
-                ImmutableArray<string>.Empty
-            );
+            var first = Solve(equations[equation], variables[unknown], SolutionGoal.IsolateVariable);
+            if (!first.IsExact)
+            {
+                continue;
+            }
+
+            foreach (var isolated in first.Solutions)
+            {
+                var second = Solve(SubstituteVariable(equations[1 - equation], variables[unknown], isolated),
+                    variables[1 - unknown], SolutionGoal.IsolateVariable);
+                if (!second.IsExact)
+                {
+                    continue;
+                }
+
+                foreach (var value in second.Solutions)
+                {
+                    var values = new Expression[2];
+                    values[1 - unknown] = value.Simplify();
+                    values[unknown] = SubstituteVariable(isolated, variables[1 - unknown], value).Simplify();
+                    if (!Refuted(equations, variables, values))
+                    {
+                        return new SolutionResult([.. values], SolutionMethod.Substitution, true, ImmutableArray<string>.Empty) { Description = "Substitution method" };
+                    }
+                }
+            }
         }
 
-        // Substitute into second equation
-        var substituted = SubstituteVariable(equations[1], variables[0], firstSolution.Solutions[0]);
+        return new SolutionResult(ImmutableArray<Expression>.Empty, SolutionMethod.SubstitutionFailed, false,
+            ["Undecided: no equation could be solved for one unknown and substituted into the other"]);
+    }
 
-        // Solve for second variable
-        var secondSolution = Solve(substituted, variables[1], SolutionGoal.IsolateVariable);
-
-        if (secondSolution.Solutions.IsEmpty)
+    // whether the values are proven not to solve the system, or to leave the domain of one of its equations
+    private static bool Refuted(Expression[] equations, string[] variables, Expression[] values)
+    {
+        var map = new Dictionary<Symbol, Expression>();
+        foreach (var symbol in equations.SelectMany(e => e.GetSymbols()))
         {
-            return new SolutionResult(
-                ImmutableArray<Expression>.Empty,
-                "Substitution failed",
-                false,
-                ImmutableArray<string>.Empty
-            );
+            int i = Array.IndexOf(variables, new VariableExpression(symbol).Name);
+            if (i >= 0)
+            {
+                map[symbol] = values[i];
+            }
         }
 
-        // Back-substitute to find first variable
-        var firstValue = SubstituteVariable(firstSolution.Solutions[0], variables[1],
-                                          secondSolution.Solutions[0]);
-
-        return new SolutionResult(
-            ImmutableArray.Create(firstValue, secondSolution.Solutions[0]),
-            "Substitution method",
-            true,
-            ImmutableArray<string>.Empty
-        );
+        return equations.Any(e => DefinitionOfEquation.Parts(e, real: values.All(v => SystemDispatch.IsReal(v, e)))
+                .Any(p => DomainFilter.Holds(p, map).Holds == false)
+            || e.ReplaceSymbols(map) is var residual && residual.GetVariables().IsEmpty && SignOfConstant(residual) is 1 or -1);
     }
 
     private SolutionResult SolveByElimination(Expression[] equations, string[] variables)
@@ -954,7 +1043,7 @@ public partial class EquationSolver
             var solutionArray = variables.Select(v => solutions[v]).ToImmutableArray();
             return new SolutionResult(
                 solutionArray,
-                "Elimination method",
+                SolutionMethod.Elimination,
                 true,
                 ImmutableArray<string>.Empty
             );
@@ -962,7 +1051,7 @@ public partial class EquationSolver
 
         return new SolutionResult(
             ImmutableArray<Expression>.Empty,
-            "Elimination failed",
+            SolutionMethod.EliminationFailed,
             false,
             ImmutableArray<string>.Empty
         );
@@ -990,8 +1079,8 @@ public partial class EquationSolver
         }
         solutions.Sort();
         return new SolutionResult(
-            [.. solutions.Select(s => (Expression)Expression.Constant(RationalMath.Round(s, 20)))],
-            "Secant method",
+            [.. solutions.Select(s => (Expression)ConstantExpression.Approximately(RationalMath.Round(s, 20)))],
+            SolutionMethod.SecantMethod,
             false,
             ImmutableArray<string>.Empty
         );
@@ -1252,7 +1341,7 @@ internal static class SolutionMethods
     {
         var outcome = PolynomialSolver.Solve(equation, variable);
         return outcome is null
-            ? new EquationSolver.SolutionResult([], "Not a polynomial equation", false, [])
+            ? new EquationSolver.SolutionResult([], SolutionMethod.NotAPolynomial, false, [])
             : new EquationSolver.SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps);
     }
 
@@ -1261,7 +1350,7 @@ internal static class SolutionMethods
         var outcome = FunctionInversion.Solve(equation, variable);
         if (outcome is null)
         {
-            return new EquationSolver.SolutionResult([], "No invertible function", false, []);
+            return new EquationSolver.SolutionResult([], SolutionMethod.NoInvertibleFunction, false, []);
         }
 
         return Result(outcome);
@@ -1323,7 +1412,7 @@ public class PolynomialSolutionMethod : ISolutionMethod
 public class TrigonometricSolutionMethod : ISolutionMethod
 {
     /// <summary>Returns <c>true</c> if the variable occurs only inside one trigonometric function application.</summary>
-    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == "trigonometric";
+    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == FunctionKernel.Trigonometric;
 
     /// <summary>Solves by substitution and the inverse trigonometric functions.</summary>
     public EquationSolver.SolutionResult Solve(Expression equation, string variable) => SolutionMethods.Inversion(equation, variable);
@@ -1337,7 +1426,7 @@ public class TrigonometricSolutionMethod : ISolutionMethod
 public class ExponentialSolutionMethod : ISolutionMethod
 {
     /// <summary>Returns <c>true</c> if the variable occurs only inside one exponential.</summary>
-    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == "exponential";
+    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == FunctionKernel.Exponential;
 
     /// <summary>Solves by substitution and logarithms.</summary>
     public EquationSolver.SolutionResult Solve(Expression equation, string variable) => SolutionMethods.Inversion(equation, variable);
@@ -1350,7 +1439,7 @@ public class ExponentialSolutionMethod : ISolutionMethod
 public class LogarithmicSolutionMethod : ISolutionMethod
 {
     /// <summary>Returns <c>true</c> if the variable occurs only inside one logarithm.</summary>
-    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == "logarithmic";
+    public bool CanSolve(Expression equation, string variable) => FunctionInversion.KernelKind(equation, variable) == FunctionKernel.Logarithmic;
 
     /// <summary>Solves by substitution and exponentiation.</summary>
     public EquationSolver.SolutionResult Solve(Expression equation, string variable) => SolutionMethods.Inversion(equation, variable);

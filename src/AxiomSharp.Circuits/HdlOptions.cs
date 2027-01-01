@@ -25,7 +25,7 @@ public enum HdlTimeUnit
 }
 
 /// <summary>Settings of the Verilog and VHDL export of gate networks, see <c>GateNetwork.ToVerilog</c>.</summary>
-public sealed record HdlOptions
+public sealed partial record HdlOptions
 {
     /// <summary>The name of the module or entity.</summary>
     public string ModuleName { get; init; } = "circuit";
@@ -74,4 +74,14 @@ public sealed record HdlOptions
 
     /// <summary>For a test bench with registers: the number of clock cycles; <see langword="null"/> follows the stimuli.</summary>
     public int? Cycles { get; init; }
+
+    // the times given as durations (Until, ClockPeriod)
+    internal ImmutableList<Expression> TimeSources { get; init; } = [];
+
+    /// <summary>The options with the end of the test bench as a duration.</summary>
+    public HdlOptions StopAt(TimeValue time) => this with { Until = time.Seconds, TimeSources = TimeSources.Add(time.Seconds) };
+
+    /// <summary>The options with the clock period as a duration.</summary>
+    public HdlOptions WithClockPeriod(TimeValue period) =>
+        this with { ClockPeriod = period.Seconds, TimeSources = TimeSources.Add(period.Seconds) };
 }

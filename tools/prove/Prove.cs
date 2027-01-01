@@ -1,4 +1,4 @@
-// Copied unchanged below this notice from annotations/Prove.cs of DotNetProve 0.1.15
+// Copied unchanged below this notice from annotations/Prove.cs of DotNetProve 0.1.32
 // (https://github.com/OnurGumus/DotNetProve). Its license:
 //
 // MIT License
@@ -30,7 +30,7 @@
 using System;
 using System.Threading.Tasks;
 
-/// <summary>Checks a specification for every allowed input. A Boolean result must be true.</summary>
+/// <summary>Checks a specification for every allowed input. Checks direct call sites across supported awaits. A Boolean result must be true.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 sealed class ProveAttribute : Attribute;
 
@@ -114,7 +114,7 @@ sealed class ThrowsAttribute : Attribute
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Constructor)]
 sealed class NoOverflowAttribute : Attribute;
 
-/// <summary>The same arguments give the same result across changes to mutable static fields.</summary>
+/// <summary>The same arguments give the same result even when mutable static fields, clock readings or generated values change.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 sealed class DeterministicAttribute : Attribute;
 
@@ -127,7 +127,7 @@ sealed class OpaqueDeterministicAttribute : Attribute
     public OpaqueDeterministicAttribute(string helper) { }
 }
 
-/// <summary>Trust this method's Requires and Ensures for "Type::Method", which has the same parameters and result. The body only shows that the contract is possible. Proofs that use it are conditional.</summary>
+/// <summary>Trust this method's Requires and Ensures for "Type::Method" (include the namespace if present), with the receiver first for instance calls and the awaited result for tasks. The body only shows that the contract is possible. Proofs that use it are conditional.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 sealed class AssumeContractAttribute(string target) : Attribute
 {
@@ -146,6 +146,46 @@ sealed class EquivalentToAttribute(string reference) : Attribute
 [AttributeUsage(AttributeTargets.Method)]
 sealed class CheckOwnershipAttribute : Attribute;
 
+/// <summary>Requires every checked implementation to borrow its receiver for reading only.</summary>
+[AttributeUsage(AttributeTargets.Method, Inherited = false)]
+sealed class BorrowedReceiverAttribute : Attribute;
+
+/// <summary>Trusts one external overload to borrow its receiver for reading only. Makes the proof conditional.</summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+sealed class AssumeBorrowedReceiverAttribute(Type declaringType, string method, params Type[] parameterTypes) : Attribute
+{
+    public Type DeclaringType { get; } = declaringType;
+    public string Method { get; } = method;
+    public Type[] ParameterTypes { get; } = parameterTypes;
+}
+
+/// <summary>Accepts the explicit receiver, value or opaque assumptions declared on this method.</summary>
+[AttributeUsage(AttributeTargets.Method, Inherited = false)]
+sealed class TrustedAttribute : Attribute;
+
+/// <summary>Accepts a read-only receiver for one overload or every supported instance method declared by the type.</summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class TrustBorrowedReceiverAttribute : Attribute
+{
+    public TrustBorrowedReceiverAttribute(Type declaringType) { }
+    public TrustBorrowedReceiverAttribute(Type declaringType, string method, params Type[] parameterTypes) { }
+}
+
+/// <summary>Accepts a read-only receiver for supported property getters declared by the type.</summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class TrustBorrowedGettersAttribute(Type declaringType) : Attribute
+{
+    public Type DeclaringType { get; } = declaringType;
+}
+
+/// <summary>Accepts the selected facts on the declaring type for proofs in this assembly.</summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class TrustAttribute(Type declaringType, DotNetProve.Contracts contracts) : Attribute
+{
+    public Type DeclaringType { get; } = declaringType;
+    public DotNetProve.Contracts Contracts { get; } = contracts;
+}
+
 /// <summary>Moves ownership into a parameter, into an instance field or back to the caller.</summary>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.ReturnValue | AttributeTargets.Field)]
 sealed class OwnedAttribute : Attribute;
@@ -154,7 +194,7 @@ sealed class OwnedAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Parameter)]
 sealed class OwnedElementsAttribute : Attribute;
 
-/// <summary>Lends exclusive write access to a reference or span. The callee cannot take ownership.</summary>
+/// <summary>Lends exclusive write access. A by-reference object or array variable may be replaced and must hold a live owner on normal return.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 sealed class BorrowedMutAttribute : Attribute;
 
@@ -180,10 +220,68 @@ sealed class BorrowedMutFromAttribute(params string[] sources) : Attribute
 [AttributeUsage(AttributeTargets.Method)]
 sealed class NoEscapeAttribute : Attribute;
 
+/// <summary>Which original child belongs at index i in a collection of length n?</summary>
+enum ChildOrder
+{
+    /// <summary>Keep the child at index i.</summary>
+    Original = 0,
+    /// <summary>Take the child at index n - 1 - i, including null slots.</summary>
+    Reverse = 1
+}
+
+/// <summary>Depth-first traversal in the child order declared by IsTree.</summary>
+enum TreeOrder
+{
+    /// <summary>Visit the root, then each child subtree.</summary>
+    PreOrder = 0,
+    /// <summary>Keep only nodes without children, in traversal order.</summary>
+    Leaves = 1
+}
+
+/// <summary>Whether the left endpoint is included. The right endpoint is always included.</summary>
+enum IntervalBounds
+{
+    OpenClosed = 0,
+    Closed = 1
+}
+
+/// <summary>Which pairs of cells share an edge in the connectivity graph?</summary>
+enum Adjacency
+{
+    /// <summary>Cells must share a side.</summary>
+    Orthogonal = 0,
+    /// <summary>Cells may share a side or a corner.</summary>
+    EightWay = 1
+}
+
 /// <summary>Marks assumptions and proof obligations for DotNetProve. Some proof markers throw at runtime.</summary>
 static class Prove
 {
 #nullable enable annotations
+    /// <summary>Ordinary pairs with consistent positive binary64 weights and bounded edge and query counts.</summary>
+    public static bool ConsistentWeights(System.Collections.Generic.IList<System.Collections.Generic.IList<string>> edges, double[] weights,
+        System.Collections.Generic.IList<System.Collections.Generic.IList<string>> queries, int maxEdges, int maxQueries, int maxWeight) =>
+        throw new NotSupportedException("Proof marker for ConsistentWeights");
+
+    /// <summary>Round the exact product along a path once. Missing or disconnected endpoints give -1.</summary>
+    public static double[] RelativeWeights(System.Collections.Generic.IList<System.Collections.Generic.IList<string>> edges, double[] weights, System.Collections.Generic.IList<System.Collections.Generic.IList<string>> queries) =>
+        throw new NotSupportedException("Proof marker for RelativeWeights");
+
+#if !ZERO || ZERO_DOTNET_BCL
+    // The native Zero core library has no System.Tuple.
+    /// <summary>Check a balanced stack fold and evaluate its compiled transition at an arbitrary step.</summary>
+    public static Tuple<string, int> FrameStep<T>(string text, int count, string parent, int times, char token,
+        string method, int maximumLength, char open, char close) =>
+        throw new NotSupportedException("Proof marker for FrameStep");
+#endif
+
+    /// <summary>Range over the inclusive integer interval in a finite Boolean proof.</summary>
+    public static int EachInt(int minimum, int maximum) => throw new NotSupportedException("Proof marker for EachInt");
+
+    /// <summary>Range over all strings on an alphabet between two inclusive lengths.</summary>
+    public static string EachString(string alphabet, int minimum, int maximum) =>
+        throw new NotSupportedException("Proof marker for EachString");
+
     /// <summary>Finite tree through a non-null T[] or List&lt;T&gt; field. Slots may be null.
     /// Non-null nodes have unique paths. Nonempty collections belong to one node each.</summary>
     public static bool IsTree<T>(T? root, string children) where T : class =>
@@ -248,6 +346,112 @@ static class Prove
     public static bool StrictlyIncreasingInOrder<T>(T? root, string key) where T : class =>
         throw new NotSupportedException("Proof marker for in-order keys");
 
+    /// <summary>Nonempty rectangular grid within the two positive dimension limits.</summary>
+    public static bool Rectangular(char[][] grid, int maxRows, int maxColumns) =>
+        throw new NotSupportedException("Proof marker for Rectangular");
+
+    /// <summary>Nonempty rectangular grid within the two positive dimension limits.</summary>
+    public static bool Rectangular(int[][] grid, int maxRows, int maxColumns) =>
+        throw new NotSupportedException("Proof marker for Rectangular");
+
+    /// <summary>No two row positions refer to the same array.</summary>
+    public static bool DisjointRows(int[][] grid) =>
+        throw new NotSupportedException("Proof marker for DisjointRows");
+
+    /// <summary>An in-bounds row and column pair holding the given value.</summary>
+    public static bool IsCell(char[][] grid, int[] position, char value) =>
+        throw new NotSupportedException("Proof marker for IsCell");
+
+    /// <summary>Select one position by its row and column.</summary>
+    public static CellSet Cell(char[][] grid, int[] position) =>
+        throw new NotSupportedException("Proof marker for Cell");
+
+    /// <summary>Select all positions on the outer boundary.</summary>
+    public static CellSet Boundary(char[][] grid) =>
+        throw new NotSupportedException("Proof marker for Boundary");
+
+    /// <summary>Select every position with the given value.</summary>
+    public static CellSet Cells(int[][] grid, int value) =>
+        throw new NotSupportedException("Proof marker for Cells");
+
+    /// <summary>Shortest distance to each target in row order, starting at any source and entering only passable cells. Unreachable targets give -1.</summary>
+    public static int[] Distances(CellSet sources, CellSet passable, CellSet targets, Adjacency adjacency) =>
+        throw new NotSupportedException("Proof marker for Distances");
+
+    /// <summary>Sum the minima removed one at a time, breaking ties by position.
+    /// Eligibility receives the numbers of remaining entries before and after an entry.</summary>
+    public static long SumOfRemovedMinima(int[] values, int count, Func<int, int, bool> eligible) =>
+        throw new NotSupportedException("Proof marker for repeated selection");
+
+    /// <summary>A proof-only choice of distinct array positions.</summary>
+    public sealed class Subset { internal Subset() { } }
+
+    /// <summary>Largest score attained by choosing count distinct positions from [0, length).
+    /// The choice must be nonempty and fit the range.</summary>
+    public static long MaxOverSubsets(int length, int count, Func<Subset, long> score) =>
+        throw new NotSupportedException("Proof marker for subset scores");
+
+    /// <summary>Sum the entries at the chosen positions.</summary>
+    public static long Sum(int[] values, Subset choice) =>
+        throw new NotSupportedException("Proof marker for a subset sum");
+
+    /// <summary>Least entry at the chosen positions.</summary>
+    public static int Min(int[] values, Subset choice) =>
+        throw new NotSupportedException("Proof marker for a subset minimum");
+
+    /// <summary>Sum the largest min(length, count) entries of the first length Int32s.
+    /// Count equal entries separately. A nonpositive count gives zero.</summary>
+    public static long SumLargest(int[] values, int length, int count) =>
+        throw new NotSupportedException("Proof marker for SumLargest");
+
+    /// <summary>Zero-based position in ascending order, breaking ties by original index.</summary>
+    public static int SortedIndex(int[] values, int index) =>
+        throw new NotSupportedException("Proof marker for SortedIndex");
+
+    /// <summary>One to maxCount rows, each a pair of integer endpoints with start strictly below end.</summary>
+    public static bool Intervals(int[][] ranges, int maxCount) =>
+        throw new NotSupportedException("Proof marker for Intervals");
+
+    /// <summary>There are count pairwise disjoint intervals and count points that together meet every interval.</summary>
+    public static bool PackingAndCover(int[][] ranges, IntervalBounds bounds, int count) =>
+        throw new NotSupportedException("Proof marker for PackingAndCover");
+
+    /// <summary>Nonempty stable lists with at most maxVertices rows and valid zero-based destinations.</summary>
+    public static bool IsAdjacencyList(System.Collections.Generic.IList<System.Collections.Generic.IList<int>> graph, int maxVertices) =>
+        throw new NotSupportedException("Proof marker for IsAdjacencyList");
+
+    /// <summary>Nonempty square symmetric matrix of zeros and ones with at most maxVertices rows.</summary>
+    public static bool IsUndirectedMatrix(int[][] graph, int maxVertices) =>
+        throw new NotSupportedException("Proof marker for IsUndirectedMatrix");
+
+    /// <summary>Vertices reachable by directed paths, including the source itself.</summary>
+    public static System.Collections.Generic.HashSet<int> ReachableFrom(System.Collections.Generic.IList<System.Collections.Generic.IList<int>> graph, int source) =>
+        throw new NotSupportedException("Proof marker for ReachableFrom");
+
+    /// <summary>Number of connected components of an undirected adjacency matrix.</summary>
+    public static int ComponentCount(int[][] graph) =>
+        throw new NotSupportedException("Proof marker for ComponentCount");
+
+    /// <summary>Pairs of vertices form a tree on 0..n-1 ignoring edge direction, with 1 &lt;= n &lt;= limit.</summary>
+    public static bool IsTree(int n, int[][] edges, int limit) =>
+        throw new NotSupportedException("Proof marker for a tree edge list");
+
+    /// <summary>Parent of each vertex in the undirected tree, with -1 at the root.</summary>
+    public static int[] TreeParents(int n, int[][] edges, int root) =>
+        throw new NotSupportedException("Proof marker for tree parents");
+
+    /// <summary>Visit each node after its children in the order declared by IsTree.</summary>
+    public static System.Collections.Generic.IEnumerable<T> PostOrder<T>(T? root) where T : class =>
+        throw new NotSupportedException("Proof marker for postorder traversal");
+
+    /// <summary>Snapshot Int32 keys in traversal order, preserving duplicates.</summary>
+    public static int[] TreeValues<T>(T? root, string key, TreeOrder order) where T : class =>
+        throw new NotSupportedException("Proof marker for tree values");
+
+    /// <summary>Snapshot integer values by depth, in the child order declared by IsTree.</summary>
+    public static int[][] TreeLevels<T>(T? root, string key) where T : class =>
+        throw new NotSupportedException("Proof marker for tree levels");
+
     /// <summary>Snapshot the set of Int32 keys reachable via the two links selected by IsTree.</summary>
     public static System.Collections.Generic.HashSet<int> TreeKeys<T>(T? root, string key) where T : class =>
         throw new NotSupportedException("Proof marker for tree keys");
@@ -260,7 +464,12 @@ static class Prove
 
     /// <summary>Same root and identities, with child order reversed at every node.</summary>
     public static bool Mirrored<T>(T? result, TreeImage<T> before) where T : class =>
-        throw new NotSupportedException("Proof marker for a mirrored tree");
+        PermutedChildren(result, before, ChildOrder.Reverse);
+
+    /// <summary>Keep the root and every node identity. Apply the order independently
+    /// to each node's child fields, array or list, using that node's own length.</summary>
+    public static bool PermutedChildren<T>(T? result, TreeImage<T> before, ChildOrder order) where T : class =>
+        throw new NotSupportedException("Proof marker for child order");
 
     /// <summary>Same root and identities. At each node, each output slot receives the named original child.</summary>
     public static bool PermutedChildren<T>(T? result, TreeImage<T> before, params string[] sources) where T : class =>
@@ -268,7 +477,7 @@ static class Prove
 
     /// <summary>Same root, node identities and child links.</summary>
     public static bool SameTree<T>(T? result, TreeImage<T> before) where T : class =>
-        throw new NotSupportedException("Proof marker for tree identity");
+        PermutedChildren(result, before, ChildOrder.Original);
 
     /// <summary>Following the named field reaches null without revisiting a node. Null is the empty chain.</summary>
     public static bool Acyclic<T>(T? head, string link) where T : class =>
@@ -300,13 +509,66 @@ static class Prove
     public static void PrefixSet<T>(string insert, string contains, string startsWith, char first, char last, int maxLength)
         where T : new() => throw new NotSupportedException("Proof marker for prefix sets");
 
+    /// <summary>A proof-only sequence of integer scores. No array of scores is allocated.</summary>
+    public readonly ref struct Scores { }
+
+    /// <summary>All complete, overlapping substrings of one width, in start order.</summary>
+    public readonly ref struct TextWindows { }
+
+    /// <summary>Choose every substring of the given positive width, which must fit the text.</summary>
+    public static TextWindows Windows(string text, int width) =>
+        throw new NotSupportedException("Proof marker for text windows");
+
+    /// <summary>Score each window by the number of positions matching the literal character set.
+    /// Repeated letters in the set still count each position only once.</summary>
+    public static Scores Count(TextWindows windows, string characters) =>
+        throw new NotSupportedException("Proof marker for counts per window");
+
+    /// <summary>All complete, overlapping blocks of integers of one width, in start order.</summary>
+    public readonly ref struct IntWindows { }
+
+    /// <summary>Choose every contiguous block of the given positive width, which must fit the array.
+    /// Keep the array unchanged until the scores have been reduced.</summary>
+    public static IntWindows Windows(int[] values, int width) =>
+        throw new NotSupportedException("Proof marker for integer windows");
+
+    /// <summary>Score each window by its integer sum. The prover checks that each
+    /// entry times the width fits in Int32, a sufficient bound for every partial sum.</summary>
+    public static Scores Sum(IntWindows windows) =>
+        throw new NotSupportedException("Proof marker for sums per window");
+
+    /// <summary>The largest score, attained by at least one candidate.</summary>
+    public static int Max(Scores scores) =>
+        throw new NotSupportedException("Proof marker for a maximum");
+
+    /// <summary>The smallest score, attained by at least one candidate.</summary>
+    public static int Min(Scores scores) =>
+        throw new NotSupportedException("Proof marker for a minimum");
+
+    /// <summary>Maximum number of positions matching any character in the literal
+    /// set across all substrings of the specified positive width. The width must
+    /// fit the text. Each matching position counts once, even for repeated letters.</summary>
+    public static int MaxWindowCount(string text, int width, string characters) =>
+        Max(Count(Windows(text, width), characters));
+
     /// <summary>Nonempty rectangular rows of '0' and '1' within the given positive dimension limits.</summary>
     public static bool BinaryGrid(char[][] grid, int maxRows, int maxColumns) =>
         throw new NotSupportedException("Proof marker for binary grids");
 
+    /// <summary>A proof-only selection of positions in a grid.</summary>
+    public sealed class CellSet { internal CellSet() { } }
+
+    /// <summary>Select every position containing the specified character.</summary>
+    public static CellSet Cells(char[][] grid, char value) =>
+        throw new NotSupportedException("Proof marker for grid cells");
+
+    /// <summary>Count the connected groups of selected cells. A path may only visit selected cells.</summary>
+    public static int ComponentCount(CellSet cells, Adjacency adjacency) =>
+        throw new NotSupportedException("Proof marker for component counts");
+
     /// <summary>Number of components of the selected character under horizontal and vertical adjacency.</summary>
     public static int Components4(char[][] grid, char land) =>
-        throw new NotSupportedException("Proof marker for connected components");
+        ComponentCount(Cells(grid, land), Adjacency.Orthogonal);
 
     /// <summary>Declares a named decision table row. Exactly one row must match each input.</summary>
     public static void Rule(string name, bool matches) { }
@@ -362,7 +624,11 @@ static class Prove
 
     /// <summary>States a condition that must hold before each loop test, including the final test.</summary>
     /// <remarks>
-    /// Put invariants first in the loop body, followed by <c>Prove.Decreases</c>.
+    /// Put invariants first in the loop body. In a checked async while loop, use local
+    /// values and a read-only test. No termination measure is needed for that check.
+    /// For an optimized synchronous C# loop of the form
+    /// <c>for (int i = 0; i &lt; n; i++)</c>, the prover can infer the index bounds
+    /// and remaining distance. Otherwise follow the invariants with <c>Prove.Decreases</c>.
     /// </remarks>
     public static void Invariant(bool condition) { }
 
@@ -380,6 +646,32 @@ static class Prove
     [System.Diagnostics.Conditional("CONTRACTS_FULL")]
     public static void Modifies<T>(T[] array, int fromInclusive, int toExclusive) { }
 
+    /// <summary>Declare an empty write range, equivalent to Modifies(array, 0, 0).
+    /// Other declared ranges still permit writes. Define CONTRACTS_FULL to keep this call.</summary>
+    /// <remarks>Proof-only marker. An older prover that inlines the body must fail rather
+    /// than silently treating the write restriction as an empty helper.</remarks>
+    [System.Diagnostics.Conditional("CONTRACTS_FULL")]
+    public static void ReadOnly<T>(T[] array) =>
+        throw new NotSupportedException("Prove.ReadOnly requires a prover that supports read-only frames");
+
+    /// <summary>Entry k sums the first k values, including the empty prefix at zero.</summary>
+    /// <remarks>Ordinary checked code. Call before the scan and keep both arrays unchanged.</remarks>
+    public static int[] PrefixSums(int[] values)
+    {
+        var sums = new int[checked(values.Length + 1)];
+        for (int i = 0; i < values.Length; i++)
+            sums[i + 1] = checked(sums[i] + values[i]);
+        return sums;
+    }
+
+    /// <summary>Check the inclusive length bounds of an integer array.</summary>
+    public static bool LengthBetween(int[] values, int minimum, int maximum) =>
+        minimum <= values.Length && values.Length <= maximum;
+
+    /// <summary>Check inclusive bounds on every element. An empty array satisfies the predicate.</summary>
+    public static bool AllBetween(int[] values, int minimum, int maximum) =>
+        System.Diagnostics.Contracts.Contract.ForAll(0, values.Length, i => minimum <= values[i] && values[i] <= maximum);
+
     /// <summary>Each byte value must occur just as often in the array after the call as before it.</summary>
     /// <remarks>
     /// The check covers the whole array. Define <c>CONTRACTS_FULL</c> to retain this call.
@@ -391,3 +683,16 @@ static class Prove
 /// <summary>Requires the supplied dictionary or set to use the default key comparer.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 sealed class DefaultComparerAttribute : Attribute;
+
+namespace DotNetProve
+{
+    /// <summary>Facts accepted by an assembly trust rule. Opaque helpers require all three guarantees.</summary>
+    [Flags]
+    enum Contracts
+    {
+        BorrowedReceiver = 1, AssumeContract = 2, Pure = 4, Deterministic = 8,
+        NoThrow = 16, NoAlloc = 32, OpaqueDeterministic = Pure | Deterministic | NoThrow,
+        /// <summary>Trust effects and declared contracts at calls. Undeclared results remain unknown.</summary>
+        All = 64
+    }
+}

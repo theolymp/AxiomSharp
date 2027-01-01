@@ -316,7 +316,7 @@ machine that was running other builds:
 | `sin`, `exp`, `tanh`, `sqrt` in one function | `double` | 56 ns per value | 20 ns per value |
 | recursion with `tanh` in the feedback | `float` | 36 ns per sample | 24 ns per sample |
 
-The whole probe binary is 4.3 MB (4 278 520 bytes, without the separate symbol file).
+The whole probe binary is 4.9 MB (4 900 024 bytes, without the separate symbol file).
 
 A NativeAOT project must set the framework so that `TargetFramework` and `TargetFrameworks` do not mix: when a
 `Directory.Build.props` sets `TargetFrameworks` and the project file sets only `TargetFramework`, publishing skips the

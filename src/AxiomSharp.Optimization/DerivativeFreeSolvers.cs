@@ -175,7 +175,7 @@ public static partial class UnconstrainedOptimization
     public static OptimizationResult Powell(Expression objective, Expression[] variables, Rational[] start,
         int maxIterations = 200, Rational tolerance = default, EvaluationContext? context = null) =>
         Wrap(Solvers.Powell(Smooth.ValueOnly(objective, variables, context), start, maxIterations, Tol(tolerance),
-            (context ?? EvaluationContext.Empty).Digits, Bits(context)), "Powell");
+            (context ?? EvaluationContext.Empty).Digits, Bits(context)), OptimizationMethod.Powell);
 
     /// <summary>
     /// Simulated annealing (global, stochastic)
@@ -189,6 +189,6 @@ public static partial class UnconstrainedOptimization
         double initialTemperature = 1.0, double cooling = 0.999, double stepSize = 1.0, int? seed = null, EvaluationContext? context = null)
     {
         var (v, s) = Default(initialPoint, context);
-        return Wrap(Solvers.SimulatedAnnealing(Smooth.ValueOnly(objective, v, context), s, iterations, initialTemperature, cooling, stepSize, seed), "Simulated Annealing");
+        return Wrap(Solvers.SimulatedAnnealing(Smooth.ValueOnly(objective, v, context), s, iterations, initialTemperature, cooling, stepSize, seed), OptimizationMethod.SimulatedAnnealing);
     }
 }

@@ -12,6 +12,38 @@ public abstract record BooleanExpression
     /// </summary>
     public abstract bool Evaluate(IReadOnlyDictionary<string, bool> variables);
 
+    /// <summary>Evaluates the expression for values given by the variables themselves: <c>f.Evaluate(p.Is(true), q.Is(false))</c>.</summary>
+    /// <exception cref="ArgumentException">A variable gets both values.</exception>
+    public bool Evaluate(params ReadOnlySpan<BooleanBinding> values)
+    {
+        var variables = new Dictionary<string, bool>(values.Length, StringComparer.Ordinal);
+        foreach (var binding in values)
+        {
+            ArgumentNullException.ThrowIfNull(binding, nameof(values));
+            if (!variables.TryAdd(binding.Variable.Name, binding.Value) && variables[binding.Variable.Name] != binding.Value)
+            {
+                throw new ArgumentException($"'{binding.Variable.Name}' gets both values.", nameof(values));
+            }
+        }
+
+        return Evaluate(variables);
+    }
+
+    /// <summary>This variable with a value, for <see cref="Evaluate(ReadOnlySpan{BooleanBinding})"/>.</summary>
+    /// <exception cref="ArgumentException">The formula is not a single variable.</exception>
+    public BooleanBinding Is(bool value) => new(AsVariable(this), value);
+
+    internal static BooleanVariable AsVariable(BooleanExpression formula)
+        => formula as BooleanVariable ?? throw new ArgumentException($"'{formula}' is not a variable.", nameof(formula));
+
+    internal static List<string> NamesOf(IReadOnlyList<BooleanExpression> variables)
+    {
+        ArgumentNullException.ThrowIfNull(variables);
+        var names = variables.Select(v => AsVariable(v).Name).ToList();
+        return names.Distinct(StringComparer.Ordinal).Count() == names.Count
+            ? names : throw new ArgumentException("Each variable can be listed once.", nameof(variables));
+    }
+
     /// <summary>
     /// Gets all variable names used in this expression.
     /// </summary>
@@ -207,6 +239,15 @@ public sealed record BooleanConstant(bool Value) : BooleanExpression
 /// <param name="Name">The variable name.</param>
 public sealed record BooleanVariable(string Name) : BooleanExpression
 {
+    // tells created nets of the same name apart; not part of equality, hashing or printing
+    internal object? Identity { get; init; }
+
+    /// <summary>Variables are equal when their names are equal.</summary>
+    public bool Equals(BooleanVariable? other) => other is not null && string.Equals(Name, other.Name, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(typeof(BooleanVariable), Name);
+
     /// <inheritdoc/>
     public override bool Evaluate(IReadOnlyDictionary<string, bool> variables)
     {
@@ -438,3 +479,8 @@ public interface IBooleanExpressionVisitor<out T>
     /// <returns>The result computed for the node.</returns>
     T VisitIff(IffExpression iff);
 }
+
+/// <summary>A propositional variable together with its truth value.</summary>
+/// <param name="Variable">The variable.</param>
+/// <param name="Value">Its value.</param>
+public sealed record BooleanBinding(BooleanVariable Variable, bool Value);

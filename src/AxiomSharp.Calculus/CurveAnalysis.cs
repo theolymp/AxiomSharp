@@ -995,7 +995,8 @@ public static class CurveAnalysis
                 return null;
             }
 
-            var b = (t - Expression.Constant(a) * Expression.Variable(_x)).Tidy();
+            // the variable of u itself: the shared one of that name is another variable
+            var b = (t - Expression.Constant(a) * SymbolIsolation.Meant(u.GetSymbols(), _x)).Tidy();
             return b.GetVariables().Contains(_x) ? null : (a, b);
         }
 

@@ -18,6 +18,57 @@ public sealed record ParallelWire(Rational Length, Rational Radius)
 
     /// <summary>The voltage of a gap generator at the centre; null for a passive wire.</summary>
     public Rational? Voltage { get; init; }
+
+    /// <summary>A wire whose length and radius are given with their units; a plain wavelength is in metres.</summary>
+    public static ParallelWire Of(PhysicalLength length, PhysicalLength radius, Si<LengthKind> wavelength)
+    {
+        var metres = Wavelengths.Of(wavelength);
+        return new(Wavelengths.Number(length, metres, positive: true, nameof(length)),
+            Wavelengths.Number(radius, metres, positive: true, nameof(radius)));
+    }
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public static ParallelWire Of(PhysicalLength length, PhysicalLength radius, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? Of(length, radius, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : Of(length, radius, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>A wire whose length and radius are given with their units; a plain frequency is in hertz (vacuum).</summary>
+    public static ParallelWire Of(PhysicalLength length, PhysicalLength radius, Si<FrequencyKind> frequency) =>
+        Of(length, radius, (Si<LengthKind>)Wavelengths.OfFrequency(frequency));
+
+    /// <summary>The same wire with its centre at the given point; a plain wavelength is in metres.</summary>
+    public ParallelWire At(PhysicalLength x, PhysicalLength y, PhysicalLength z, Si<LengthKind> wavelength)
+    {
+        var metres = Wavelengths.Of(wavelength);
+        return this with
+        {
+            X = Wavelengths.Number(x, metres, positive: false, nameof(x)),
+            Y = Wavelengths.Number(y, metres, positive: false, nameof(y)),
+            Z = Wavelengths.Number(z, metres, positive: false, nameof(z)),
+        };
+    }
+
+    /// <summary>The same with the wavelength (a length) or the frequency given as a <see cref="Quantity"/>; its unit decides.</summary>
+    /// <exception cref="ArgumentException">The unit is neither a length nor a frequency.</exception>
+    public ParallelWire At(PhysicalLength x, PhysicalLength y, PhysicalLength z, Quantity wavelengthOrFrequency) =>
+        Wavelengths.IsFrequency(wavelengthOrFrequency, nameof(wavelengthOrFrequency))
+            ? At(x, y, z, (Si<FrequencyKind>)wavelengthOrFrequency)
+            : At(x, y, z, (Si<LengthKind>)wavelengthOrFrequency);
+
+    /// <summary>The same wire with its centre at the given point; a plain frequency is in hertz (vacuum).</summary>
+    public ParallelWire At(PhysicalLength x, PhysicalLength y, PhysicalLength z, Si<FrequencyKind> frequency) =>
+        At(x, y, z, (Si<LengthKind>)Wavelengths.OfFrequency(frequency));
+
+    /// <summary>The same wire with a gap generator of this voltage at the centre (a plain number: volts).</summary>
+    public ParallelWire Driven(Si<PotentialKind> voltage)
+    {
+        var given = voltage.ValueOrNull ?? throw new ArgumentNullException(nameof(voltage));
+        return given is ConstantExpression { Value: var v }
+            ? this with { Voltage = v }
+            : throw new ArgumentException($"A number is needed, not {given}.", nameof(voltage));
+    }
 }
 
 /// <summary>
@@ -267,6 +318,14 @@ public sealed class NumericalWireModel
 
     private static Rational Result(double value) => Rational.FromShortestDecimal(value);
 
+    private static double Radians(Si<AngleKind> angle, string name)
+    {
+        var value = Wavelengths.Angle(angle, name);
+        return value.GetVariables().Count == 0
+            ? value.Evaluate(EvaluationContext.Empty.WithDigits(30)).ToDouble()
+            : throw new ArgumentException($"A number is needed, not {value}.", name);
+    }
+
     private void CheckWire(int wire)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(wire);
@@ -320,9 +379,9 @@ public sealed class NumericalWireModel
     /// <summary>
     /// The gain $4\pi U/P_{in}$ (a plain ratio, lossless wires) in the direction $(\theta, \varphi)$ in radians.
     /// </summary>
-    public Rational Gain(Rational theta, Rational phi)
+    public Rational Gain(Si<AngleKind> theta, Si<AngleKind> phi)
     {
-        double t = theta.ToDouble(), p = phi.ToDouble();
+        double t = Radians(theta, nameof(theta)), p = Radians(phi, nameof(phi));
         double cos = Math.Cos(t);
         return Result(4 * Math.PI * Intensity(cos, Math.Sin(t) < 0 ? p + Math.PI : p) / _power);
     }

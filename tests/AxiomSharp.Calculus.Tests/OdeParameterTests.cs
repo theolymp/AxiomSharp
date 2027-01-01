@@ -28,7 +28,7 @@ public class OdeParameterTests
         Assert.Equal(SolutionStatus.Complete, s.Status);
         Assert.Empty(s.Cases);
         Assert.Equal(["w ≠ 0"], Conditions(s));
-        Assert.Equal("y = ((C1 * cos((w * x))) + (C2 * sin((w * x)))) for w ≠ 0", s.ToString());
+        Assert.Equal("y = C1 * cos(w * x) + C2 * sin(w * x) for w ≠ 0", s.ToString());
         // symbolic initial values: y(0) = A, y'(0) = B gives A cos(wx) + B/w sin(wx)
         var started = s.At(0, Expression.Variable("A"), Expression.Variable("B"));
         Assert.Empty(started.Constants);
@@ -139,7 +139,7 @@ public class OdeParameterTests
     public void Cauchy_Euler_with_parameters()
     {
         var s = Solver.Differential((x, y, dy, d2y) => x * x * d2y + x * dy - M * M * y - x);
-        Assert.Equal("Cauchy-Euler equation", s.Method);
+        Assert.Equal(DifferentialMethod.CauchyEuler, s.Method);
         // m = 2: particular solution x / (1 - 4); y = x^2 + x^(-2) - x/3 has y(1) = 5/3, y'(1) = -1/3
         Same(s.For(("m", 2)).At(1, new Rational(5, 3), new Rational(-1, 3)), x => x * x + 1 / (x * x) - x / 3, 2, 3);
         // resonance x^m: x^m ln(x) / (2m); m = 2, y(1) = 0, y'(1) = 1/4

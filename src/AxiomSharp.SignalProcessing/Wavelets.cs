@@ -20,10 +20,10 @@ public enum WaveletFamily
 }
 
 /// <summary>A multi-level wavelet decomposition: the coarsest approximation and the details, finest first.</summary>
-public sealed record WaveletDecomposition(double[] Approximation, IReadOnlyList<double[]> Details);
+public sealed partial record WaveletDecomposition(double[] Approximation, IReadOnlyList<double[]> Details);
 
 /// <summary>A multi-level decomposition of a rational signal: the coarsest approximation and the details, finest first.</summary>
-public sealed record ExactWaveletDecomposition(Sequence Approximation, IReadOnlyList<Sequence> Details);
+public sealed partial record ExactWaveletDecomposition(Sequence Approximation, IReadOnlyList<Sequence> Details);
 
 /// <summary>
 /// Orthogonal discrete wavelet transforms with periodic (circular) boundary handling: the <see cref="Sequence"/> overloads are accurate

@@ -303,7 +303,7 @@ public class CurveAnalysisTests
         Close(RationalMath.Pi(40) / 2, Value(at.Symbolic!));
         // (1 + 1/x)^x = e^{x ln(1 + 1/x)} → e
         var e = Limits.LimitAtInfinity(Expression.Pow(1 + 1 / x, x), "x");
-        Assert.True(e.IsExact);
+        Assert.False(e.IsExact); // Value is a rounding of e, the exact term is Symbolic
         Close(RationalMath.E(40), Value(e.Symbolic!));
         // x sin(1/x) → 0 at 0 (bounded times 0), sin x has no limit at ∞
         Assert.Equal(Rational.Zero, Limits.Limit(x * Expression.Sin(1 / x), "x", 0).Value);

@@ -434,7 +434,7 @@ initializeChart();
 
     // ---- helpers ----------------------------------------------------------------------------------------------------
 
-    private bool IsDark => string.Equals(_options.Theme, "dark", StringComparison.OrdinalIgnoreCase);
+    private bool IsDark => _options.Theme == PlotTheme.Dark;
 
     private static string NewId() => Guid.NewGuid().ToString("N")[..8];
 
@@ -694,6 +694,6 @@ public record InteractiveOptions
     public bool EnableExport { get; init; } = true;
     /// <summary>Adds the animation controls to the parameter explorer.</summary>
     public bool EnableAnimation { get; init; } = true;
-    /// <summary>Colour theme, <c>light</c> (default) or <c>dark</c>.</summary>
-    public string Theme { get; init; } = "light";
+    /// <summary>Colour theme, light by default.</summary>
+    public PlotTheme Theme { get; init; } = PlotTheme.Light;
 }

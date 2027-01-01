@@ -15,7 +15,18 @@ One convention is used everywhere.
   $n_1/n_2$.
 - Fields vary as $e^{-i\omega t}$; absorption is $\kappa \ge 0$ in $n + i\kappa$. At normal incidence $r_p = -r_s$.
 
-Lengths are numbers or letters in one unit of your choice, or quantities (then in metres). Angles are in radians.
+## Units
+
+Every parameter with a dimension takes a quantity first: `500.Nanometers()`, `2.Micrometers()`, `100.Millimeters()`,
+`45.Degrees()`. Millimetres, micrometres, nanometres and degrees are exact, and a quantity of another dimension does not
+compile (a `Quantity` of another dimension throws). A plain number, letter or expression means the coherent SI unit: metres
+and radians. Refractive indices, magnifications and other ratios are plain expressions.
+
+Results with a dimension are `SiResult<TKind>`: the value in metres or radians with its unit, so `ToString` and `ToLatex`
+write it (`15 m`, `asin(1/4) rad`). It is an `Expression` wherever one is needed, can be passed to a parameter of the same
+kind, has `Evaluate`, `Simplify`, `Substitute` and `ToQuantity`, and `Value` is the bare expression.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OpticsExamples.cs#Quantities)]
 
 ## Rays and lenses
 
@@ -94,4 +105,10 @@ circular light is $(1, -i)/\sqrt2$ and has $S_3 > 0$. Wave plates take the retar
   slits or openings, no vector theory.
 - The Fresnel integrals are computed for $|x| \le 15$, zeros of $J_1$ up to number 100.
 - `FabryPerot` leaves out mirror phases and absorption.
+- `Dispersion` coefficients and the wavelength of `Index(wavelength)` and `AbbeNumber` belong to your unit, not to metres;
+  `Index(wavelength, unit)` converts a quantity.
+- `Grating.FromLinesPerMillimetre` takes a plain number of lines per millimetre.
+- A ray matrix holds plain expressions: lengths in metres when they come from quantities. Plain numbers in another unit
+  still compute if all lengths share it, but results are labelled metres; do not mix them with quantities.
+- `ToQuantity` needs a rational number or a rational multiple of $\pi$ for an angle; otherwise use `Evaluate`.
 - Expressions do not cancel $\pi/\pi$, so some exact results look longer than necessary.

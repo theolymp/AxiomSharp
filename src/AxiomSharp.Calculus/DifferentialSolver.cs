@@ -120,7 +120,12 @@ public sealed record DifferentialSolution
     public ImmutableArray<DifferentialSolution> Cases { get; init; } = [];
 
     /// <summary>The name of the method.</summary>
-    public string Method { get; init; } = "No method found a solution";
+    public DifferentialMethod Method { get; init; }
+
+    /// <summary>The method as readable text.</summary>
+    public string Description { get => _description ?? "No method found a solution"; init => _description = value; }
+
+    private readonly string? _description;
 
     /// <summary>
     /// <see cref="SolutionStatus.Complete"/> for linear equations: the family contains all solutions.
@@ -155,7 +160,7 @@ public sealed record DifferentialSolution
 
         if (Status == SolutionStatus.Unknown)
         {
-            return this with { Start = (x0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method", Exactly = (x0, [.. values]) };
+            return this with { Start = (x0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = DifferentialMethod.DormandPrince, Description = "Dormand-Prince method", Exactly = (x0, [.. values]) };
         }
 
         return Fix(values.Select((v, k) => (x0, k, v)).ToList());
@@ -694,7 +699,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     private DifferentialSolution? Parametric(Expression[] a, Expression right, bool euler, Expression? leading = null, Expression? rest = null)
     {
         Expression? Variation(Expression homogeneous) => _order == 2 ? Forced(homogeneous, leading ?? a[2], rest ?? right, null) : null;
-        var template = new DifferentialSolution { Equation = f, X = x, Y = [.. y], Method = euler ? "Cauchy-Euler equation" : "Linear equation with constant coefficients" };
+        var template = new DifferentialSolution { Equation = f, X = x, Y = [.. y], Method = euler ? DifferentialMethod.CauchyEuler : DifferentialMethod.LinearConstantCoefficients, Description = euler ? "Cauchy-Euler equation" : "Linear equation with constant coefficients" };
         if (ParametricLinearOde.Solve(a, right, x, template, euler, Variation) is not { } cases)
         {
             return null;
@@ -713,11 +718,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     private DifferentialSolution? Classic(Expression[] a, Expression rest)
     {
         Expression? general;
-        string method;
+        (DifferentialMethod Kind, string Text) method;
         if (_order == 1)
         {
             general = OrdinaryDifferentialEquations.SolveLinearFirstOrder((a[0] / a[1]).Tidy(), (rest / a[1]).Tidy(), _x).AnalyticalSolution;
-            method = "Linear equation, integrating factor";
+            method = (DifferentialMethod.IntegratingFactor, "Linear equation, integrating factor");
         }
         else if (a.All(c => c is ConstantExpression))
         {
@@ -729,7 +734,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             }
 
             general = (homogeneous + particular).Tidy();
-            method = "Linear equation with constant coefficients";
+            method = (DifferentialMethod.LinearConstantCoefficients, "Linear equation with constant coefficients");
         }
         else if (_order == 2 && CauchyEuler(a) is { } homogeneous)
         {
@@ -739,7 +744,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             }
 
             general = (homogeneous + particular).Tidy();
-            method = "Cauchy-Euler equation";
+            method = (DifferentialMethod.CauchyEuler, "Cauchy-Euler equation");
         }
         else
         {
@@ -752,7 +757,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         }
 
         Steps.Add("General solution, checked by substitution", general, "linear equation");
-        return new DifferentialSolution { Equation = f, Solutions = [general], Method = method, Status = SolutionStatus.Complete };
+        return new DifferentialSolution { Equation = f, Solutions = [general], Method = method.Kind, Description = method.Text, Status = SolutionStatus.Complete };
     }
 
     // a particular solution: undetermined coefficients term by term, otherwise variation of the constants
@@ -986,7 +991,8 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         {
             Equation = f,
             Solutions = all,
-            Method = "Bernoulli equation",
+            Method = DifferentialMethod.BernoulliSubstitution,
+            Description = "Bernoulli equation",
             Status = SolutionStatus.Partial,
             ConstantSolutions = n.IsPositive ? [Zero] : [],
         };
@@ -1014,7 +1020,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             }
         }
 
-        return FromImplicit(left - right, s, "Separation of variables") is { } r ? r with { ConstantSolutions = [.. constant] } : null;
+        return FromImplicit(left - right, s, (DifferentialMethod.SeparationOfVariables, "Separation of variables")) is { } r ? r with { ConstantSolutions = [.. constant] } : null;
     }
 
     private DifferentialSolution? Exact()
@@ -1041,7 +1047,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             return null;
         }
 
-        return FromImplicit(potential + g, s, "Exact equation");
+        return FromImplicit(potential + g, s, (DifferentialMethod.ExactEquation, "Exact equation"));
     }
 
     // y' = g(y/x): u = y/x gives x u' = g(u) - u
@@ -1069,11 +1075,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             return null;
         }
 
-        return FromImplicit(left.Substitute("u", y[0] / x) - Expression.Ln(x), s, "Homogeneous equation, substitution u = y/x");
+        return FromImplicit(left.Substitute("u", y[0] / x) - Expression.Ln(x), s, (DifferentialMethod.HomogeneousSubstitution, "Homogeneous equation, substitution u = y/x"));
     }
 
     // G(x, y) = C, checked by G_x + G_y y' = 0 and solved for y if possible
-    private DifferentialSolution? FromImplicit(Expression g, Expression slope, string method)
+    private DifferentialSolution? FromImplicit(Expression g, Expression slope, (DifferentialMethod Kind, string Text) method)
     {
         g = g.Tidy();
         if (HasIntegral(g) || !Vanishes(g.Differentiate(_x) + g.Differentiate(_y) * slope))
@@ -1097,7 +1103,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             Steps.Add("Solve for y", b, "checked by substitution");
         }
 
-        return new DifferentialSolution { Equation = f, Solutions = branches, Implicit = form, Method = method, Status = SolutionStatus.Partial };
+        return new DifferentialSolution { Equation = f, Solutions = branches, Implicit = form, Method = method.Kind, Description = method.Text, Status = SolutionStatus.Partial };
     }
 
     // ---- second order -----------------------------------------------------------------------------
@@ -1129,7 +1135,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             return null;
         }
 
-        return new DifferentialSolution { Equation = f, Solutions = [.. all], Method = "Reduction of the order", Status = SolutionStatus.Partial };
+        return new DifferentialSolution { Equation = f, Solutions = [.. all], Method = DifferentialMethod.ReductionOfOrder, Description = "Reduction of the order", Status = SolutionStatus.Partial };
     }
 
     // ---- numerics ---------------------------------------------------------------------------------
@@ -1168,52 +1174,8 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         }
     }
 
-    // v' = slope(t, v) from (at, value) to the argument "to", adaptive steps of order 5 with an error estimate of order 4
+    // v' = slope(t, v) from (at, value) to the argument "to" with the tolerances of ValueAt
     internal static double[] DormandPrince(Func<double, double[], double[]> slope, double at, double[] value, double to)
-    {
-        int n = value.Length;
-        double[][] b =
-        [
-            [], [1.0 / 5], [3.0 / 40, 9.0 / 40], [44.0 / 45, -56.0 / 15, 32.0 / 9],
-            [19372.0 / 6561, -25360.0 / 2187, 64448.0 / 6561, -212.0 / 729],
-            [9017.0 / 3168, -355.0 / 33, 46732.0 / 5247, 49.0 / 176, -5103.0 / 18656],
-            [35.0 / 384, 0, 500.0 / 1113, 125.0 / 192, -2187.0 / 6784, 11.0 / 84],
-        ];
-        double[] c = [0, 1.0 / 5, 3.0 / 10, 4.0 / 5, 8.0 / 9, 1, 1];
-        double[] e = [71.0 / 57600, 0, -71.0 / 16695, 71.0 / 1920, -17253.0 / 339200, 22.0 / 525, -1.0 / 40];
-        double h = (to - at) / 20;
-        for (int steps = 0; at != to; steps++)
-        {
-            if (steps > 20000 || Math.Abs(h) < 1e-13 * (1 + Math.Abs(at)))
-            {
-                throw new InvalidOperationException($"The numerical solution cannot be continued beyond {at:G6} (singularity or stiff equation).");
-            }
-
-            if ((to - at) * Math.Sign(h) < Math.Abs(h))
-            {
-                h = to - at;
-            }
-
-            double error = double.PositiveInfinity;
-            var next = value;
-            try
-            {
-                var k = new double[7][];
-                for (int s = 0; s < 7; s++)
-                {
-                    next = [.. value.Select((v, i) => v + h * b[s].Select((w, j) => w * k[j][i]).Sum())];
-                    k[s] = slope(at + c[s] * h, next);
-                }
-                error = Enumerable.Range(0, n).Max(i => Math.Abs(h * e.Select((w, j) => w * k[j][i]).Sum()) / (1e-12 + 1e-10 * Math.Max(Math.Abs(value[i]), Math.Abs(next[i]))));
-            }
-            catch (Exception ex) when (ex is ArithmeticException or ArgumentException) { }          // outside the domain: a smaller step
-            if (error <= 1)
-            {
-                bool last = h == to - at;
-                (at, value) = (last ? to : at + h, next);
-            }
-            h *= double.IsFinite(error) ? Math.Clamp(0.9 * Math.Pow(error + 1e-16, -0.2), 0.2, 5) : 0.2;
-        }
-        return value;
-    }
+        => AdaptiveIntegrator.Run<double>((t, v, rate) => slope(t, v.ToArray()).CopyTo(rate), at, value, to,
+            1e-10, 1e-12, double.PositiveInfinity, 20000, null);
 }

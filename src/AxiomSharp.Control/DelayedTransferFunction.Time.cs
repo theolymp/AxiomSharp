@@ -35,11 +35,19 @@ public sealed partial class DelayedTransferFunction
         return Shift(Rational.Response(input, t), t, Delay);
     }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public Expression ClosedLoopStepResponse(VariableExpression t, DurationValue until) =>
+        ClosedLoopStepResponse(t, until.Seconds);
+
     /// <summary>
     /// The unit step response of the closed loop $L/(1+L)$ (unity negative feedback), exact for $0 \le t \lt$ <paramref name="until"/>.
     /// See <see cref="ClosedLoopResponse"/>.
     /// </summary>
     public Expression ClosedLoopStepResponse(VariableExpression t, Rational until) => ClosedLoopResponse(1 / Expression.Variable("s"), t, until);
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public Expression ClosedLoopResponse(Expression input, VariableExpression t, DurationValue until) =>
+        ClosedLoopResponse(input, t, until.Seconds);
 
     /// <summary>
     /// The response of the closed loop $L/(1+L)$ (unity negative feedback) to an input with Laplace transform <paramref name="input"/>, exact for
@@ -151,6 +159,10 @@ public sealed partial class DelayedTransferFunction
         }
     }
 
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DelayedZeroOrderHold ZeroOrderHoldSymbolic(DurationValue sampleTime) =>
+        ZeroOrderHoldSymbolic(sampleTime.Seconds);
+
     /// <summary>
     /// The exact zero-order hold as a state-space model with symbolic entries, for a delay of any rational size: the controllable canonical
     /// realization of the rational part, see <see cref="StateSpace.ZeroOrderHoldSymbolic(Q, Q)"/>.
@@ -159,6 +171,10 @@ public sealed partial class DelayedTransferFunction
     /// <exception cref="NotSupportedException">The rational part is a constant.</exception>
     public DelayedZeroOrderHold ZeroOrderHoldSymbolic(Q sampleTime) =>
         StateSpace.FromTransferFunction(Rational).ZeroOrderHoldSymbolic(sampleTime, Delay);
+
+    /// <summary>The same with the times given with their unit, such as <c>100.Milliseconds()</c>.</summary>
+    public DiscreteTransferFunction ZeroOrderHold(DurationValue sampleTime, int digits) =>
+        ZeroOrderHold(sampleTime.Seconds, digits);
 
     /// <summary>
     /// The zero-order-hold discretisation of $G(s)\,e^{-sT}$ with every coefficient correct to <paramref name="digits"/> decimal places. The delay may be any

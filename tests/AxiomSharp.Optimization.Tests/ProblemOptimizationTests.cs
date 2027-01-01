@@ -71,7 +71,7 @@ public class ProblemOptimizationTests
         // textbook example: max 3x + 5y, x <= 4, 2y <= 12, 3x + 2y <= 18, x, y >= 0: (2, 6) with 36
         var s = Solver.Maximize(3 * x + 5 * y, [x, y], x <= 4, 2 * y <= 12, 3 * x + 2 * y <= 18, x >= 0, y >= 0);
         Assert.Equal("x = 2, y = 6 with the value 36", s.ToString());
-        Assert.Equal("Simplex method", s.Method);
+        Assert.Equal(SolutionMethod.SimplexMethod, s.Method);
         Assert.Equal(OptimumKind.Unbounded, Solver.Maximize(x + y, [x, y], x >= 0, y >= 0).Optimum);
         Assert.True(Solver.Maximize(x + y, [x, y], x >= 1, y >= 1, x + y <= 1).HasNoSolution);
         // negative values are allowed: min x + y with x >= -3, y >= -4 is -7

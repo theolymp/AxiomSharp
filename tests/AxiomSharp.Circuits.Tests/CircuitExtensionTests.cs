@@ -111,7 +111,7 @@ public partial class CircuitTests
         // two sources in series over 1 ohm: i = cos t + cos 2t, P = 1/2 + 1/2
         Circuit c =
         [
-            new VoltageSource("U1", "a", "0", 1) { Frequency = 1 }, new VoltageSource("U2", "in", "a", 1) { Frequency = 2 },
+            new VoltageSource("U1", "a", "0", 1) { AngularFrequency = 1 }, new VoltageSource("U2", "in", "a", 1) { AngularFrequency = 2 },
             new Resistor("R", "in", "0", 1),
         ];
         var ac = c.SolveAc(AmplitudeScale.Peak);

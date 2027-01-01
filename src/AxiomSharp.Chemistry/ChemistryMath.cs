@@ -60,6 +60,12 @@ internal static class ChemistryMath
             : value;
     }
 
+    // the number behind a value that cannot carry letters
+    public static Rational Number(Expression value, string name) =>
+        value.Tidy() is ConstantExpression { Value: var v }
+            ? v
+            : throw new ArgumentException($"A number is needed here, not {value}.", name);
+
     public static void Digits(int digits)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(digits, 1);

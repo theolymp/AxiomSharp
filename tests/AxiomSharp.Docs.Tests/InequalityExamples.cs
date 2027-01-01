@@ -90,4 +90,151 @@ public class InequalityExamples
         Assert.True(arc.IsExact);
         Assert.Equal((Expression.Pi / 6).Evaluate(30), arc.Solution.Intervals.Single().Lower!.Evaluate(30));
     }
+
+    [Fact]
+    public void AreaFunctionInequalities()
+    {
+        #region AreaFunctionInequalities
+        var x = Var.New();
+
+        var below = (Fn.Acosh(x) - 2 < 0).Solve(x);     // [1, cosh 2)
+        var inside = (Fn.Atanh(x) - 2 < 0).Solve(x);    // (-1, tanh 2)
+        #endregion
+
+        Assert.True(below.Contains(1));
+        Assert.False(below.Contains(4));
+        Assert.True(inside.Contains(new Rational(96, 100)));
+        Assert.False(inside.Contains(-1));
+    }
+
+    [Fact]
+    public void ExactAndApproximateEnds()
+    {
+        #region ExactAndApproximateEnds
+        var x = Var.New();
+
+        var point = Fn.Acosh(x).EqualTo(1).Solve(x);            // {cosh(1)}
+        var beyond = (Fn.Acos(x) > 1).Solve(x);                 // [-1, cos(1))
+        var never = Fn.Acos(x).EqualTo(4).Solve(x);             // no solution: arccos stays in [0, pi]
+        var rounded = (Fn.Erf(x) > new Rational(1, 2)).Solve(x); // (≈ 0.4769362762044699, ∞), not exact
+        #endregion
+
+        Assert.Equal("{cosh(1)}", point.ToString());
+        Assert.Equal("[-1, cos(1))", beyond.ToString());
+        Assert.True(never.Solution.IsEmpty);
+        Assert.False(rounded.IsExact);
+        Assert.Equal("(≈ 0.4769362762044699, ∞)", rounded.ToString());
+    }
+
+    [Fact]
+    public void DomainEndInequalities()
+    {
+        #region DomainEndInequalities
+        var x = Var.New();
+
+        var area = (Fn.Acosh(x) > 0).Solve(x);    // (1, oo): the domain starts at 1, where arcosh is 0
+        var angle = (Fn.Acos(x) > 0).Solve(x);    // [-1, 1)
+        #endregion
+
+        Assert.Equal("(1, ∞)", area.ToString());
+        Assert.Equal("[-1, 1)", angle.ToString());
+    }
+
+    [Fact]
+    public void ApproximateStaysApproximate()
+    {
+        #region ApproximateStaysApproximate
+        var x = Var.New();
+
+        var end = (Fn.Erf(x) > new Rational(1, 2)).Solve(x).Solution.Intervals[0].Lower!;   // ≈ 0.4769362762044699
+        var twice = (2 * end).Simplify();                                          // still marked
+        var none = (0 * end).Simplify();                                           // the exact 0
+        #endregion
+
+        Assert.True(Assert.IsType<ConstantExpression>(twice).IsApproximate);
+        Assert.False(Assert.IsType<ConstantExpression>(none).IsApproximate);
+        Assert.Equal("0", none.ToString());
+    }
+
+    [Fact]
+    public void PeriodicInequalities()
+    {
+        #region PeriodicInequalities
+        var x = Var.New();
+
+        var sine = (Fn.Sin(x) > new Rational(1, 2)).Solve(x);    // (π/6 + 2kπ, 5π/6 + 2kπ), k ∈ ℤ
+        var tangent = (Fn.Tan(x) >= 1).Solve(x);                 // [π/4 + kπ, π/2 + kπ), k ∈ ℤ
+
+        bool holds = sine.Contains(20);                          // true: sin 20 = 0.91
+        var low = sine.Periodic!.Complement();                   // sin x ≤ 1/2
+        var both = sine.Periodic.Intersect(tangent.Periodic!);   // period 2π
+        var window = sine.Periodic.Intersect(RealInterval.Closed(0, 10));   // two intervals
+        #endregion
+
+        Assert.True(holds);
+        Assert.False(low.Contains(20));
+        Assert.Equal("[1/4 * pi + k * pi, 1/2 * pi + k * pi), k ∈ ℤ", tangent.ToString());
+        Assert.Equal("[1/4 * pi + 2 * k * pi, 1/2 * pi + 2 * k * pi), k ∈ ℤ", both.ToString());
+        Assert.Equal("(1/6 * pi, 5/6 * pi) ∪ (13/6 * pi, 17/6 * pi)", window.ToString());
+    }
+
+    [Fact]
+    public void PeriodicEquation()
+    {
+        #region PeriodicEquation
+        var x = Var.New();
+
+        var all = Fn.Sin(x).EqualTo(new Rational(1, 2)).Solve(x);   // pi/6 + 2k pi and 5 pi/6 + 2k pi
+        var k = all.Families[0].GetVariables().Single();
+        var third = all.Families[0].Substitute(k, 1);               // pi/6 + 2 pi
+        #endregion
+
+        Assert.Equal(2, all.Families.Length);
+        Assert.Equal(13 * Math.PI / 6, third.Evaluate(30).ToDouble(), 1e-12);
+    }
+
+    [Fact]
+    public void LimitsAndJumps()
+    {
+        #region LimitsAndJumps
+        var x = Var.New();
+
+        var all = (Fn.Acot(x) > 0).Solve(x);      // all reals: 0 is only the limit
+        var steps = (Fn.Floor(x) > 2).Solve(x);   // [3, oo)
+        #endregion
+
+        Assert.Equal("(-∞, ∞)", all.ToString());
+        Assert.Equal("[3, ∞)", steps.ToString());
+    }
+
+    [Fact]
+    public void JumpFunctionRoots()
+    {
+        #region JumpFunctionRoots
+        var x = Var.New();
+
+        var teeth = CertifiedRoots.Find(Fn.Fraction(x) - new Rational(1, 4), x, 0, 3);    // 1/4, 5/4, 9/4 and possibly others: the jumps cross 1/4
+        var bell = CertifiedRoots.Find(Fn.Erf(x) - new Rational(1, 2), x);                 // one root, 0.4769...
+        #endregion
+
+        Assert.Equal(3, teeth.Roots.Length);
+        Assert.False(teeth.IsComplete);
+        Assert.Equal(0.476936276204, bell.Roots.Single().Value.ToDouble(), 10);
+    }
+
+    [Fact]
+    public void StepFunctionsAndCases()
+    {
+        #region StepsAndCases
+        var x = Var.New();
+        var two = Fn.Floor(x).EqualTo(2).Solve(x);              // [2, 3)
+        var nonNegative = Fn.Abs(x).EqualTo(x).Solve(x);        // [0, ∞)
+        var waves = Fn.Sin(1 / x).EqualTo(0).Solve(x);          // 1 / (k pi), k ≠ 0
+        #endregion
+
+        Assert.Equal("[2, 3)", two.Solution.ToString());
+        Assert.Equal("[0, ∞)", nonNegative.Solution.ToString());
+        Assert.Single(waves.Families);
+        Assert.Contains(waves.Requirements, r => r.Condition.ToString().Contains('≠'));
+    }
 }

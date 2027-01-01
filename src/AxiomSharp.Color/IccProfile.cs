@@ -22,7 +22,7 @@ public enum IccIntent : uint
 public readonly record struct IccXyz(Rational X, Rational Y, Rational Z);
 
 /// <summary>The type <c>XYZ </c>: one or more XYZ values.</summary>
-public sealed record IccXyzData(params ImmutableArray<IccXyz> Values) : IccTagData
+public sealed partial record IccXyzData(params ImmutableArray<IccXyz> Values) : IccTagData
 {
     /// <inheritdoc/>
     public override string TypeSignature => "XYZ ";
@@ -35,7 +35,7 @@ public sealed record IccXyzData(params ImmutableArray<IccXyz> Values) : IccTagDa
 }
 
 /// <summary>The type <c>sf32</c>, an array of s15Fixed16 numbers, used for the chromatic adaptation matrix <c>chad</c>.</summary>
-public sealed record IccFixedArrayData(params ImmutableArray<Rational> Values) : IccTagData
+public sealed partial record IccFixedArrayData(params ImmutableArray<Rational> Values) : IccTagData
 {
     /// <inheritdoc/>
     public override string TypeSignature => "sf32";
@@ -65,7 +65,7 @@ public sealed record IccDescriptionData(string Text, uint LanguageCode = 0, stri
 public sealed record IccLocalizedText(string Language, string Country, string Text);
 
 /// <summary>The version 4 type <c>mluc</c>: texts in several languages.</summary>
-public sealed record IccMultiLocalizedData(params ImmutableArray<IccLocalizedText> Records) : IccTagData
+public sealed partial record IccMultiLocalizedData(params ImmutableArray<IccLocalizedText> Records) : IccTagData
 {
     /// <inheritdoc/>
     public override string TypeSignature => "mluc";
@@ -77,8 +77,8 @@ public sealed record IccMultiLocalizedData(params ImmutableArray<IccLocalizedTex
     public override int GetHashCode() => Records.Length;
 }
 
-/// <summary>A tag of an unknown type, or a table type that is not interpreted: the whole block, type signature included.</summary>
-public sealed record IccRawData : IccTagData
+/// <summary>A tag of a type that is not interpreted: the whole block, type signature included.</summary>
+public sealed partial record IccRawData : IccTagData
 {
     /// <summary>Creates raw data from at least eight bytes (type signature and four reserved bytes).</summary>
     public IccRawData(params ImmutableArray<byte> bytes)

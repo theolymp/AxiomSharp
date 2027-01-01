@@ -11,7 +11,7 @@ namespace AxiomSharp.Geometry;
 /// For dimension $3$ the facets as polygons of point indices, counter-clockwise seen from outside, without collinear vertices; for
 /// dimension $2$ the single polygon; empty below.
 /// </param>
-public sealed record SpatialHull(int Dimension, IReadOnlyList<int> Vertices, IReadOnlyList<IReadOnlyList<int>> Faces);
+public sealed partial record SpatialHull(int Dimension, IReadOnlyList<int> Vertices, IReadOnlyList<IReadOnlyList<int>> Faces);
 
 /// <summary>
 /// Convex hulls with exact orientation tests: every decision is the sign of a rational determinant.

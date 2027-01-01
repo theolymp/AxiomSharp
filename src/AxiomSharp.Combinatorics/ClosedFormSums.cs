@@ -19,7 +19,7 @@ namespace AxiomSharp.Combinatorics;
 /// <param name="Exceptions">
 /// Cases in which parameter bases equal $1$ and <see cref="Value"/> is undefined, one for every non-empty set of the bases.
 /// </param>
-public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, int LowerBound, int ValidFrom,
+public sealed partial record ClosedSum(Expression Value, VariableExpression UpperBound, int LowerBound, int ValidFrom,
     IReadOnlyList<SumCase> Exceptions)
 {
     /// <summary>
@@ -49,7 +49,7 @@ public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, 
 /// Bases $q$ of factors $q^k$ of the summand. The case applies when exactly these bases, of all parameter bases, equal $1$.
 /// </param>
 /// <param name="Value">The sum in this case.</param>
-public sealed record SumCase(IReadOnlyList<Expression> Bases, Expression Value);
+public sealed partial record SumCase(IReadOnlyList<Expression> Bases, Expression Value);
 
 /// <summary>A case of a trigonometric sum in which the general formula of a <see cref="ClosedSum"/> does not apply.</summary>
 /// <param name="Frequencies">
@@ -57,7 +57,7 @@ public sealed record SumCase(IReadOnlyList<Expression> Bases, Expression Value);
 /// frequencies, are integer multiples of $2\pi$.
 /// </param>
 /// <param name="Value">The sum in this case.</param>
-public sealed record SumAngleCase(IReadOnlyList<Expression> Frequencies, Expression Value);
+public sealed partial record SumAngleCase(IReadOnlyList<Expression> Frequencies, Expression Value);
 
 public static partial class FiniteSums
 {

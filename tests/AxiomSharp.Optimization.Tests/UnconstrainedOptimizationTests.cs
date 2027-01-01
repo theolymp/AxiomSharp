@@ -276,7 +276,7 @@ public class UnconstrainedOptimizationTests
         var async = await UnconstrainedOptimization.BFGSAsync(f, Point(C(5), C(5)), 100, new Rational(1, 10000));
 
         Assert.Equal(sync.Point, async.Point);
-        Assert.Equal("BFGS (Async)", async.Method);
+        Assert.Equal("BFGS (Async)", async.Description);
     }
 
     [Fact]

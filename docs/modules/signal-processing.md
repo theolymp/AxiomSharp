@@ -187,9 +187,18 @@ $p_i = j\,\mathrm{cd}((u_i - j v_0)K, k)$ with $u_i = (2i - 1)/N$ and $v_0 = F/(
 integral of the first kind; the finite zeros are $\pm j/(k\,\mathrm{cd}(u_i K, k))$ for $i \le \lfloor N/2 \rfloor$. Jacobi functions with complex argument come from
 the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are accurate to `digits` decimals as
 for the Chebyshev designs. The finite zeros are irrational in general; their $\cos\omega$ is rounded to `digits` digits, and the numerator is built from the
-exact factors of the zeros as described under [Chebyshev filters](#chebyshev-filters). Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
+exact factors of the zeros as described under [Chebyshev filters](#chebyshev-filters). For the design by edges the orders are 1 to 8 (`EllipticFilter.MaxOrder`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
+
+**Design by order.** `EllipticFilter.LowPassOfOrder(N, Rp, As, fp)` and `HighPassOfOrder(N, Rp, As, fp)` take the order (1 to 12,
+`EllipticFilter.MaxChosenOrder`), ripple, attenuation and the passband edge. The stopband edge is not chosen: the degree equation gives
+$\tan(\pi f_s) = \tan(\pi f_p)/k$ (low-pass) or $k \tan(\pi f_p)$ (high-pass). `LowPassStopEdge` and `HighPassStopEdge` return it, rounded
+away from the passband, so `LowPassAt(Rp, As, fp, fs)` with this $f_s$ gives the same filter. The coefficients have at least `digits` decimals;
+poles close to the unit circle get more. For running the filter with `double` samples, `LowPassSections` and `HighPassSections` take the same
+arguments and give sections of first and second order.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#EllipticByOrder)]
 
 **Elliptic band-pass and band-stop** filters are specified by four edges: `EllipticFilter.BandPassAt(Rp, As, fp1, fp2, fs1, fs2)` with
 $f_{s1} < f_{p1} < f_{p2} < f_{s2}$ and `BandStopAt(Rp, As, fp1, fp2, fs1, fs2)` with $f_{p1} < f_{s1} < f_{s2} < f_{p2}$. Each stopband edge is mapped to the
@@ -627,7 +636,8 @@ range).
 
 `Dynamics.SmoothingCoefficient(tau, fs)` is $\alpha = e^{-1/(\tau f_s)}$ for attack and release, as an expression or to
 `digits`. `Apply(samples, fs, attack, release)` runs a peak envelope and the curve over samples: a `Sequence` to `digits`, or
-measured `double` samples in floating point.
+measured `double` samples in floating point. Sample rate and times may carry units
+(`Apply(samples, 48.Kilohertz(), 5.Milliseconds(), 100.Milliseconds())`); plain numbers are hertz and seconds.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Dynamics)]
 
@@ -758,6 +768,9 @@ Floating point only: the FFT, for long signals.
   (test `Cdf97FamilyDenominatorsStayBoundedAndAgreeWithCdf97Forward`); `BiorthogonalFamily.Cdf97` rounds instead. The frequency-domain form exists for block LMS only (no per-bin step normalisation, no unconstrained variant). The exact gradient lattice needs `digits` beyond short runs,
   because its rationals grow from sample to sample.
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
+* The elliptic design by order throws where the transition band cannot be resolved at `digits` (attenuation very close to the ripple) and,
+  for `double` arguments, where `double` coefficients cannot keep the poles inside the unit circle. `ResponseAt` computes in floating point
+  and is not reliable for high orders with narrow bands.
 * The frequencies of the unit-circle zeros of band-stop, Chebyshev II and elliptic numerators are approximate where their cosines are irrational
   In the designs with `Rational` edges and `digits` only the frequencies are approximate: every zero pair is a factor $1 - 2c\,z^{-1} + z^{-2}$ with a
   rational $|c| < 1$, and the numerator is their exact product, so the zeros lie exactly on the circle with their multiplicities (an $N$-fold

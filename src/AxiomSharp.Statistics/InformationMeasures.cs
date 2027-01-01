@@ -10,7 +10,7 @@ public sealed record Divergence(bool IsInfinite, Expression? Value);
 /// <summary>A prefix code over the symbols $0,\dots,n-1$.</summary>
 /// <param name="Words">The binary code word of every symbol.</param>
 /// <param name="ExpectedLength">$\sum_i p_i\,\lvert w_i\rvert$, exact.</param>
-public sealed record PrefixCode(IReadOnlyList<string> Words, Rational ExpectedLength);
+public sealed partial record PrefixCode(IReadOnlyList<string> Words, Rational ExpectedLength);
 
 /// <summary>
 /// Information measures of finite distributions as exact expressions $\sum_i c_i\log_b p_i$. The base $b$ is $2$ (bits)

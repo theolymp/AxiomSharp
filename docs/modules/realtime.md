@@ -10,6 +10,13 @@ The article [Real time](../articles/real-time.md) describes the runtime and oper
 using AxiomSharp.Realtime;
 ```
 
+## Units
+
+The sample rate of `RealtimeDriver<T>`, `SimulatedRealtimeDevice<T>` and `BlockClock` can carry its unit; times stay
+`TimeSpan`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealtimeExamples.cs#Units)]
+
 ## Driver
 
 `RealtimeDriver<T>` takes one processor per channel. `Process(input, output)` handles one planar block: with $C$ channels

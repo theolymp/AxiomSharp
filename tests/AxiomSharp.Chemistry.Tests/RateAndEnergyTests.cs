@@ -79,14 +79,14 @@ public class RateAndEnergyTests
         // C + O2 -> CO2 (-394), CO + 1/2 O2 -> CO2 (-283) give C + 1/2 O2 -> CO (-111)
         var result = Thermochemistry.Hess("2 C + O2 -> 2 CO",
             ("C + O2 -> CO2", -394), ("2 CO + O2 -> 2 CO2", -566));
-        Assert.Equal("-222", result.Value.ToString());
+        Assert.Equal("-222 J/mol", result.Value.ToString());
         Assert.Equal((R(2), R(-1)), (result.Factors[0], result.Factors[1]));
         Assert.Throws<InvalidOperationException>(() => Thermochemistry.Hess("H2 + O2 -> H2O2", ("C + O2 -> CO2", -394)));
         Assert.Throws<InvalidOperationException>(() => Thermochemistry.Hess("C + O2 -> CO2",
             ("C + O2 -> CO2", -394), ("2 C + 2 O2 -> 2 CO2", -700)));
         Assert.Equal("-572", Thermochemistry.OfReaction("H2 + O2 -> H2O", ("H2", 0), ("O2", 0), ("H2O", -286)).ToString());
-        Assert.Equal("700", Thermochemistry.Gibbs(1000, 300, 1).ToString());
-        Assert.Equal("500", Thermochemistry.SwitchTemperature(1000, 2).ToString());
+        Assert.Equal("700 J/mol", Thermochemistry.Gibbs(1000, 300, 1).ToString());
+        Assert.Equal("500 K", Thermochemistry.SwitchTemperature(1000, 2).ToString());
         Assert.Throws<InvalidOperationException>(() => Thermochemistry.SwitchTemperature(-1000, 2));
         var k = Thermochemistry.EquilibriumConstant(-5000, 300);
         Close(Math.Exp(5000 / (8.31446261815324 * 300)), k);
@@ -101,9 +101,9 @@ public class RateAndEnergyTests
     {
         // 1 mol at 273.15 K and 101325 Pa fills 22.414 L
         Close(0.022413969545, IdealGas.Volume(1, R(27315, 100), 101325), 1e-11);
-        Assert.Equal("300", IdealGas.Temperature(IdealGas.Pressure(2, 300, 1), 1, 2).ToString());
+        Assert.Equal("300 K", IdealGas.Temperature(IdealGas.Pressure(2, 300, 1), 1, 2).ToString());
         Close(2, IdealGas.Moles(IdealGas.Pressure(2, 300, 1), 1, 300));
-        Assert.Equal("25", IdealGas.PartialPressures(100, 1, 3)[0].ToString());
+        Assert.Equal("25 Pa", IdealGas.PartialPressures(100, 1, 3)[0].ToString());
     }
 
     [Fact]
@@ -114,11 +114,11 @@ public class RateAndEnergyTests
         // Daniell type: standard 1.10 V, Q = [Zn]/[Cu] = 100 lowers it by (RT/2F) ln 100
         var e = Electrochemistry.Nernst(R(11, 10), 2, 100, R(29815, 100));
         Close(1.1 - gas * 298.15 / (2 * f) * Math.Log(100), e);
-        Assert.Equal("11/10", Electrochemistry.CellVoltage(R(34, 100), R(-76, 100)).ToString());
+        Assert.Equal("11/10 V", Electrochemistry.CellVoltage(R(34, 100), R(-76, 100)).ToString());
         Close(-2 * f * 1.1, Electrochemistry.Gibbs(R(11, 10), 2), 1e-6);
         Assert.True(Electrochemistry.EquilibriumConstant(R(11, 10), 2, 298).Evaluate(10) > R(1_000_000_000_000));
         // 1 A for 96485 s is very nearly one mole of electrons: half a mole of copper
-        Close(63.546 / 2 * 96485 / f, Electrochemistry.Mass("Cu", 2, 1, 96485), 1e-9);
+        Close(63.546 / 2 * 96485 / f / 1000, Electrochemistry.Mass("Cu", 2, 1, 96485), 1e-9);
 
         static Expression ChemistryNumber(Rational r) => Expression.Constant(r);
     }

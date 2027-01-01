@@ -65,6 +65,9 @@ public abstract record PredicateExpression : BooleanExpression
 /// <param name="Argument">The argument term $t$.</param>
 public record UnaryPredicateExpression(string PredicateName, Expression Argument) : PredicateExpression
 {
+    /// <summary>The symbol object of an atom built with <c>P[x]</c>; <c>null</c> for an atom identified by its name.</summary>
+    public Predicate? Symbol { get; internal init; }
+
     /// <inheritdoc/>
     public override bool Evaluate(IReadOnlyDictionary<string, bool> variables)
     {
@@ -98,8 +101,11 @@ public record UnaryPredicateExpression(string PredicateName, Expression Argument
 /// </summary>
 /// <param name="PredicateName">Name of the predicate symbol $P$.</param>
 /// <param name="Arguments">The argument terms $t_1, \dots, t_n$.</param>
-public record NaryPredicateExpression(string PredicateName, IReadOnlyList<Expression> Arguments) : PredicateExpression
+public partial record NaryPredicateExpression(string PredicateName, IReadOnlyList<Expression> Arguments) : PredicateExpression
 {
+    /// <summary>The symbol object of an atom built with <c>P[x, y]</c>; <c>null</c> for an atom identified by its name.</summary>
+    public Predicate? Symbol { get; internal init; }
+
     /// <summary>Creates the predicate $P(t_1, \dots, t_n)$ from its name and the argument terms.</summary>
     public NaryPredicateExpression(string predicateName, params Expression[] arguments)
         : this(predicateName, arguments.ToList().AsReadOnly()) { }
@@ -128,13 +134,14 @@ public record NaryPredicateExpression(string PredicateName, IReadOnlyList<Expres
 
     /// <summary>Structural equality: same predicate name and equal argument terms.</summary>
     public virtual bool Equals(NaryPredicateExpression? other)
-        => other is not null && PredicateName == other.PredicateName && Arguments.SequenceEqual(other.Arguments);
+        => other is not null && PredicateName == other.PredicateName && ReferenceEquals(Symbol, other.Symbol) && Arguments.SequenceEqual(other.Arguments);
 
     /// <inheritdoc/>
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(PredicateName);
+        hash.Add(Symbol);
         foreach (var a in Arguments)
         {
             hash.Add(a);
@@ -398,6 +405,7 @@ public class FiniteDomain<T> : IDomain<T>
     private readonly HashSet<T> _elements;
     private readonly Dictionary<string, Func<T, bool>> _unaryPredicates;
     private readonly Dictionary<string, Func<T[], bool>> _naryPredicates;
+    private readonly Dictionary<Predicate, Func<T[], bool>> _symbols = [];
 
     /// <summary>Creates a finite domain $D$ from <paramref name="elements"/>; duplicates are removed.</summary>
     public FiniteDomain(IEnumerable<T> elements)
@@ -420,6 +428,43 @@ public class FiniteDomain<T> : IDomain<T>
     /// <summary>Registers (or replaces) the n-ary predicate <paramref name="name"/> as a relation on $D^n$.</summary>
     public void AddPredicate(string name, Func<T[], bool> predicate)
         => _naryPredicates[name] = predicate;
+
+    /// <summary>Registers (or replaces) the interpretation of the unary predicate symbol <paramref name="predicate"/>.</summary>
+    /// <exception cref="ArgumentException">The symbol does not take one argument.</exception>
+    public void AddPredicate(Predicate predicate, Func<T, bool> holds)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(holds);
+        if (predicate.Arity != 1)
+        {
+            throw new ArgumentException($"{predicate} takes {predicate.Arity} arguments, the relation takes one.", nameof(holds));
+        }
+
+        _symbols[predicate] = a => holds(a[0]);
+    }
+
+    /// <summary>Registers (or replaces) the interpretation of the predicate symbol <paramref name="predicate"/> of any arity.</summary>
+    public void AddPredicate(Predicate predicate, Func<T[], bool> holds)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(holds);
+        _symbols[predicate] = holds;
+    }
+
+    /// <summary>Evaluates the predicate symbol <paramref name="predicate"/> at <paramref name="arguments"/>.</summary>
+    /// <exception cref="ArgumentException">The number of arguments differs from the arity.</exception>
+    /// <exception cref="InvalidOperationException">The symbol has no interpretation.</exception>
+    public bool EvaluatePredicate(Predicate predicate, params T[] arguments)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        if (arguments.Length != predicate.Arity)
+        {
+            throw new ArgumentException($"{predicate} takes {predicate.Arity} argument(s), but {arguments.Length} were given.", nameof(arguments));
+        }
+
+        return _symbols.TryGetValue(predicate, out var holds) ? holds(arguments)
+            : throw new InvalidOperationException($"The predicate symbol {predicate} has no interpretation in this domain.");
+    }
 
     /// <summary>Evaluates the unary predicate <paramref name="predicateName"/> at <paramref name="element"/>; an unregistered name yields <c>false</c>.</summary>
     public bool EvaluatePredicate(string predicateName, T element)
@@ -446,6 +491,11 @@ public class FiniteDomain<T> : IDomain<T>
             result = result.WithPredicate(name, p);
         }
 
+        foreach (var (symbol, p) in _symbols)
+        {
+            result = result.With(symbol, a => p([.. a]));
+        }
+
         return result;
     }
 }
@@ -469,6 +519,14 @@ public static class QuantifierEvaluator
     /// </summary>
     public static bool EvaluateExists<T>(IDomain<T> domain, string predicateName)
         => domain.Elements.Any(element => domain.EvaluatePredicate(predicateName, element));
+
+    /// <summary>$\forall x \in D: P(x)$ for a unary predicate symbol.</summary>
+    public static bool EvaluateForAll<T>(FiniteDomain<T> domain, Predicate predicate)
+        => domain.Elements.All(element => domain.EvaluatePredicate(predicate, element));
+
+    /// <summary>$\exists x \in D: P(x)$ for a unary predicate symbol.</summary>
+    public static bool EvaluateExists<T>(FiniteDomain<T> domain, Predicate predicate)
+        => domain.Elements.Any(element => domain.EvaluatePredicate(predicate, element));
 
     /// <summary>
     /// Evaluates an arbitrary sentence, e.g. $\forall x\,(P(x) \Rightarrow Q(x))$, over the domain and its registered

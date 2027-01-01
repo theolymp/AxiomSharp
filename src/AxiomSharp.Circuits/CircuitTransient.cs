@@ -149,7 +149,7 @@ public sealed partial class TransientSolution
             {
                 if (monomial[i] > 0)
                 {
-                    term *= ring.TryFromExpression(Expression.Variable(ring.Variables[i]))!.Power(monomial[i]);
+                    term *= ring.Variable(i).Power(monomial[i]);
                 }
             }
 

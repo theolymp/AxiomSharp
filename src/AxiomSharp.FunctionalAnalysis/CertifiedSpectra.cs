@@ -43,7 +43,7 @@ public readonly record struct RationalInterval(Rational Lower, Rational Upper)
 /// $[-R, R]$. For non-symmetric kernels every eigenvalue satisfies $|\lambda| \le$ the upper bound of <paramref name="OperatorNorm"/>, and this is that bound.</param>
 /// <param name="SingularValues">Certified enclosures of the largest singular values $s_1 \ge s_2 \ge \dots$ of $T$ (those that are certified to be non-zero).</param>
 /// <param name="OperatorNorm">Enclosure of $\|T\| = s_1$ on $L^2(a, b)$.</param>
-public sealed record SpectralEnclosure(string Method, bool IsSymmetric, Expression ApproximatingKernel, Rational ErrorBound,
+public sealed partial record SpectralEnclosure(SpectralMethod Method, bool IsSymmetric, Expression ApproximatingKernel, Rational ErrorBound,
     ImmutableArray<RationalInterval> Eigenvalues, Rational RemainingBound,
     ImmutableArray<RationalInterval> SingularValues, RationalInterval OperatorNorm);
 
@@ -491,7 +491,7 @@ internal static class KernelSpectrumCertifier
     /// $\|T - T_n\| \le \varepsilon$: Weyl's inequality $|\lambda_k^\pm(T) - \lambda_k^\pm(T_n)| \le \varepsilon$ (self-adjoint) and
     /// $|s_k(T) - s_k(T_n)| \le \varepsilon$ (any compact operator).
     /// </summary>
-    internal static SpectralEnclosure Certify(string method, Rational[,] c, Rational a, Rational b, Rational eps, bool symmetric, int digits)
+    internal static SpectralEnclosure Certify(SpectralMethod method, Rational[,] c, Rational a, Rational b, Rational eps, bool symmetric, int digits)
     {
         int n = c.GetLength(0);
         var m = Moments(a, b, n);
@@ -855,7 +855,7 @@ internal static class KernelSpectrumCertifier
     internal static bool IsSymmetric(Expression kernel)
     {
         var swapped = kernel.Substitute("x", Expression.Variable("__swap")).Substitute("y", Expression.Variable("x")).Substitute("__swap", Expression.Variable("y"));
-        if (Canonical(swapped).ToString() == Canonical(kernel).ToString())
+        if (ExpressionText.Key(Canonical(swapped)) == ExpressionText.Key(Canonical(kernel)))
         {
             return true;
         }
@@ -883,7 +883,7 @@ internal static class KernelSpectrumCertifier
             return n.Operand;
         }
 
-        if (arg is SubtractExpression s && string.CompareOrdinal(s.Left.ToString(), s.Right.ToString()) > 0)
+        if (arg is SubtractExpression s && string.CompareOrdinal(ExpressionText.Key(s.Left), ExpressionText.Key(s.Right)) > 0)
         {
             return new SubtractExpression(s.Right, s.Left);
         }
@@ -915,7 +915,7 @@ internal static class KernelSpectrumCertifier
 
                         parts = flipped;
                     }
-                    parts.Sort((u, v) => string.CompareOrdinal(u.ToString(), v.ToString()));
+                    parts.Sort((u, v) => string.CompareOrdinal(ExpressionText.Key(u), ExpressionText.Key(v)));
                     var product = parts.Skip(1).Aggregate(parts[0], (acc, t) => sum ? new AddExpression(acc, t) : new MultiplyExpression(acc, t));
                     return negative ? new NegateExpression(product) : product;
                 }

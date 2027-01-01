@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -61,6 +62,12 @@ public sealed class RoomReverb<T> : AudioEffect<T>
     private Rational _th;
     private Rational _preDelay;
 
+    /// <summary>The same with the times given with their unit, such as <c>250.Milliseconds()</c>.</summary>
+    public RoomReverb(SamplingRate sampleRate, DurationValue seconds, DurationValue? highSeconds = null, DurationValue? preDelay = null)
+        : this(sampleRate.Hertz, seconds.Seconds, highSeconds?.Seconds, preDelay?.Seconds)
+    {
+    }
+
     /// <summary>
     /// A reverberator with decay time <paramref name="seconds"/> at 0 Hz and <paramref name="highSeconds"/> at half the sample
     /// rate.
@@ -69,6 +76,7 @@ public sealed class RoomReverb<T> : AudioEffect<T>
     /// <param name="seconds">The decay time $T$ (60 dB) at 0 Hz, above 0 and at most 1000 s.</param>
     /// <param name="highSeconds">The decay time $T_h$ at $f_s/2$, above 0 and at most <paramref name="seconds"/>; default $T/3$.</param>
     /// <param name="preDelay">The time before the reverberation starts, 0 to 1 s, rounded to whole frames; default 0.01 s.</param>
+    [OverloadResolutionPriority(1)]   // plain numbers and default mean this one
     public RoomReverb(Rational sampleRate, Rational seconds, Rational? highSeconds = null, Rational? preDelay = null)
         : base(sampleRate, 1, 2)
     {

@@ -77,7 +77,8 @@ $$
 
 with a particular solution $x_p$ and a basis $v_1, \dots, v_{n-r}$ of the null space $\{x : Ax = 0\}$; it is unique iff
 $r = n$. This holds for under-determined ($m < n$) and over-determined ($m > n$) systems alike. `LinearSystems.Solve`
-returns both ranks (`Rank`, `AugmentedRank`), and `GeneralSolution("t")` writes the solution set with free parameters.
+returns both ranks (`Rank`, `AugmentedRank`), and `GeneralSolution(t)` writes the solution set with the free parameter in your variable `t`
+(`var t = Var.New();`; names as strings are the emergency exit).
 The free variables are the columns without pivot; setting one of them to $1$ and the others to $0$ gives a null-space
 vector. The rank criterion is reported as a step together with the elimination tableau of every row operation.
 
@@ -117,7 +118,7 @@ otherwise.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#ParameterCases)]
 
 For **several parameters** the factorisation of pivots is not enough (the exceptional sets are varieties, not finitely many
-values); `ParametricLinearAlgebra.RankCases(A, "a", "b")` and `SolveCases` in the
+values); `ParametricLinearAlgebra.RankCases(A, a, b)` and `SolveCases` in the
 [AlgebraicStructures](algebraic-structures.md) module decompose the parameter space with
 determinantal ideals and Gröbner bases (that module depends on this one). `Rank` and `Solve` of a symbolic matrix give the
 generic result.
@@ -231,6 +232,11 @@ assumed real, gets the same closed formula with $\sigma=\det A/|\det A|$; `Condi
 
 A `Matrix` offers `A.Eigenvalues()` (with algebraic multiplicities), `A.CharacteristicPolynomial()` (an expression in `lambda`)
 and `A.Eigen()` (multiplicities and eigenspaces); `Decompositions.Eigenvalues(A)` also returns the eigenvectors as columns.
+`A.CharacteristicPolynomial(t)` writes the polynomial in your own variable, so it can be compared directly with your expressions;
+`Spectral.PrincipalAxes(q, [x, y])` takes the variables of a quadratic form the same way. Variable names as strings are the
+emergency exit for input read from a file or typed by a user.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#CharacteristicPolynomialInOwnVariable)]
 
 A number $\lambda \in \mathbb{C}$ is an **eigenvalue** of the $n\times n$ matrix $A$ with **eigenvector** $v \ne 0$ if
 $Av = \lambda v$, i.e. $(A - \lambda I)v = 0$ has a non-trivial solution, i.e. $\det(\lambda I - A) = 0$. For a matrix with
@@ -273,6 +279,10 @@ $\deg f$ conjugate roots, all of the same dimension, so $g = (n - \operatorname{
 values are available as `EigenvalueInfo.Exact` and `ExactEigenvectors`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#ComplexEigenvalues)]
+
+For a symbolic 2x2 matrix with trace 0 the eigenvalues are written as $\pm\sqrt{-\det A}$:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#TracelessEigenvalues)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#CubicEigenvalues)]
 

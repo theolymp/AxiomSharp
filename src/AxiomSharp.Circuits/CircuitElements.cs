@@ -1,3 +1,5 @@
+using AxiomSharp.Units.Quantities;
+
 namespace AxiomSharp.Circuits;
 
 /// <summary>
@@ -15,7 +17,12 @@ public abstract record CircuitElement(string Name, CircuitNode First, CircuitNod
 /// <param name="First">The first terminal.</param>
 /// <param name="Second">The second terminal.</param>
 /// <param name="Resistance">$R$, a rational function of letters; not identically zero.</param>
-public sealed record Resistor(string Name, CircuitNode First, CircuitNode Second, Expression Resistance) : CircuitElement(Name, First, Second);
+public sealed record Resistor(string Name, CircuitNode First, CircuitNode Second, Expression Resistance) : CircuitElement(Name, First, Second)
+{
+    /// <summary>Resistor with its value given as a quantity with a unit.</summary>
+    public Resistor(string name, CircuitNode first, CircuitNode second, Si<ElectricResistance> resistance)
+        : this(name, first, second, resistance.Value) { }
+}
 
 /// <summary>A capacitor, $I(s) = sC V(s)$; open in DC.</summary>
 /// <param name="Name">The unique name of the element.</param>
@@ -24,8 +31,12 @@ public sealed record Resistor(string Name, CircuitNode First, CircuitNode Second
 /// <param name="Capacitance">$C$.</param>
 public sealed record Capacitor(string Name, CircuitNode First, CircuitNode Second, Expression Capacitance) : CircuitElement(Name, First, Second)
 {
+    /// <summary>Capacitor with its value given as a quantity with a unit.</summary>
+    public Capacitor(string name, CircuitNode first, CircuitNode second, Si<Capacitance> capacitance)
+        : this(name, first, second, capacitance.Value) { }
+
     /// <summary>$v(\text{First}) - v(\text{Second})$ at $0^-$, read by the s-domain and transient analyses; <c>null</c> is zero.</summary>
-    public Expression? InitialVoltage { get; init; }
+    public Si<ElectricPotential> InitialVoltage { get; init; }
 }
 
 /// <summary>An inductor, $V(s) = sL I(s)$; a short in DC.</summary>
@@ -35,8 +46,12 @@ public sealed record Capacitor(string Name, CircuitNode First, CircuitNode Secon
 /// <param name="Inductance">$L$.</param>
 public sealed record Inductor(string Name, CircuitNode First, CircuitNode Second, Expression Inductance) : CircuitElement(Name, First, Second)
 {
+    /// <summary>Inductor with its value given as a quantity with a unit.</summary>
+    public Inductor(string name, CircuitNode first, CircuitNode second, Si<Inductance> inductance)
+        : this(name, first, second, inductance.Value) { }
+
     /// <summary>The current from <c>First</c> to <c>Second</c> at $0^-$, read by the s-domain and transient analyses; <c>null</c> is zero.</summary>
-    public Expression? InitialCurrent { get; init; }
+    public Si<ElectricCurrent> InitialCurrent { get; init; }
 }
 
 /// <summary>An independent voltage source: $v(\text{First}) - v(\text{Second}) = U$.</summary>
@@ -46,14 +61,18 @@ public sealed record Inductor(string Name, CircuitNode First, CircuitNode Second
 /// <param name="Voltage">$U$; in the s-domain its Laplace transform (for steps and signals in time see <c>SolveTransient</c>).</param>
 public sealed record VoltageSource(string Name, CircuitNode First, CircuitNode Second, Expression Voltage) : CircuitElement(Name, First, Second)
 {
+    /// <summary>VoltageSource with its value given as a quantity with a unit.</summary>
+    public VoltageSource(string name, CircuitNode first, CircuitNode second, Si<ElectricPotential> voltage)
+        : this(name, first, second, voltage.Value) { }
+
     /// <summary>
-    /// For <see cref="Circuit.SolveAc(Expression, AmplitudeScale)"/>: the phase $\varphi$ in radians against $\cos\omega t$; the value is then the
+    /// For <see cref="Circuit.SolveAc(Si{AngularFrequency}, AmplitudeScale)"/>: the phase $\varphi$ in radians against $\cos\omega t$; the value is then the
     /// amplitude. <c>null</c> is zero.
     /// </summary>
-    public Expression? Phase { get; init; }
+    public Si<Angle> Phase { get; init; }
 
     /// <summary>The angular frequency $\omega \gt 0$ of this source, for <see cref="Circuit.SolveAc(AmplitudeScale)"/>.</summary>
-    public Expression? Frequency { get; init; }
+    public Si<AngularFrequency> AngularFrequency { get; init; }
 }
 
 /// <summary>An independent current source that drives the current $J$ from <c>First</c> through itself to <c>Second</c>.</summary>
@@ -63,14 +82,18 @@ public sealed record VoltageSource(string Name, CircuitNode First, CircuitNode S
 /// <param name="Current">$J$; in the s-domain its Laplace transform.</param>
 public sealed record CurrentSource(string Name, CircuitNode First, CircuitNode Second, Expression Current) : CircuitElement(Name, First, Second)
 {
+    /// <summary>CurrentSource with its value given as a quantity with a unit.</summary>
+    public CurrentSource(string name, CircuitNode first, CircuitNode second, Si<ElectricCurrent> current)
+        : this(name, first, second, current.Value) { }
+
     /// <summary>
-    /// For <see cref="Circuit.SolveAc(Expression, AmplitudeScale)"/>: the phase $\varphi$ in radians against $\cos\omega t$; the value is then the
+    /// For <see cref="Circuit.SolveAc(Si{AngularFrequency}, AmplitudeScale)"/>: the phase $\varphi$ in radians against $\cos\omega t$; the value is then the
     /// amplitude. <c>null</c> is zero.
     /// </summary>
-    public Expression? Phase { get; init; }
+    public Si<Angle> Phase { get; init; }
 
     /// <summary>The angular frequency $\omega \gt 0$ of this source, for <see cref="Circuit.SolveAc(AmplitudeScale)"/>.</summary>
-    public Expression? Frequency { get; init; }
+    public Si<AngularFrequency> AngularFrequency { get; init; }
 }
 
 /// <summary>A voltage-controlled voltage source: $v(\text{First}) - v(\text{Second}) = \mu (v(c_+) - v(c_-))$.</summary>
@@ -93,7 +116,13 @@ public sealed record VoltageControlledVoltageSource(
 /// <param name="Transconductance">$g$.</param>
 public sealed record VoltageControlledCurrentSource(
     string Name, CircuitNode First, CircuitNode Second, CircuitNode ControlPositive, CircuitNode ControlNegative, Expression Transconductance)
-    : CircuitElement(Name, First, Second);
+    : CircuitElement(Name, First, Second)
+{
+    /// <summary>The source with its transconductance given as a quantity in siemens.</summary>
+    public VoltageControlledCurrentSource(string name, CircuitNode first, CircuitNode second, CircuitNode controlPositive,
+        CircuitNode controlNegative, Si<ElectricConductance> transconductance)
+        : this(name, first, second, controlPositive, controlNegative, transconductance.Value) { }
+}
 
 /// <summary>A current-controlled voltage source: $v(\text{First}) - v(\text{Second}) = r i_c$.</summary>
 /// <param name="Name">The unique name of the element.</param>
@@ -102,7 +131,12 @@ public sealed record VoltageControlledCurrentSource(
 /// <param name="Control">The name of the element whose current $i_c$ controls the source.</param>
 /// <param name="Transresistance">$r$.</param>
 public sealed record CurrentControlledVoltageSource(string Name, CircuitNode First, CircuitNode Second, string Control, Expression Transresistance)
-    : CircuitElement(Name, First, Second);
+    : CircuitElement(Name, First, Second)
+{
+    /// <summary>The source with its transresistance given as a quantity in ohms.</summary>
+    public CurrentControlledVoltageSource(string name, CircuitNode first, CircuitNode second, string control, Si<ElectricResistance> transresistance)
+        : this(name, first, second, control, transresistance.Value) { }
+}
 
 /// <summary>A current-controlled current source: the current from <c>First</c> to <c>Second</c> is $\beta i_c$.</summary>
 /// <param name="Name">The unique name of the element.</param>
@@ -138,7 +172,12 @@ public sealed record IdealOpAmp(string Name, CircuitNode NonInverting, CircuitNo
 /// <param name="SecondInductor">The name of the second inductor.</param>
 /// <param name="Mutual">$M = k\sqrt{L_1 L_2}$.</param>
 public sealed record MutualInductance(string Name, string FirstInductor, string SecondInductor, Expression Mutual)
-    : CircuitElement(Name, CircuitNode.Ground, CircuitNode.Ground);
+    : CircuitElement(Name, CircuitNode.Ground, CircuitNode.Ground)
+{
+    /// <summary>The coupling with its mutual inductance given as a quantity in henries.</summary>
+    public MutualInductance(string name, string firstInductor, string secondInductor, Si<Inductance> mutual)
+        : this(name, firstInductor, secondInductor, mutual.Value) { }
+}
 
 /// <summary>
 /// An ideal transformer with $n = N_1/N_2$: $v_1 = n v_2$ and $i_2 = -n i_1$, both currents counted into the first terminal of their winding

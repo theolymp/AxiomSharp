@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Chemistry.Tests;
 
@@ -7,6 +8,8 @@ namespace AxiomSharp.Chemistry.Tests;
 public class ReviewTests
 {
     private static Rational R(long n, long d = 1) => new(n, d);
+
+    private static Concentration<Rational> M(long n, long d = 1) => R(n, d).MolesPerLiter();
 
     [Theory]
     [InlineData("NaBH4", "H -1, B +3, Na +1")]
@@ -49,13 +52,13 @@ public class ReviewTests
     {
         var water = AqueousSolution.Water(R(1, 100_000_000_000_000));
         // carbonate with acid: hydrogencarbonate after c V0 / ct, carbonic acid after twice that
-        var soda = water.Acid(R(1, 10), R(1, 1_000_000), R(1, 100_000_000_000)).StrongBase(R(2, 10));
-        Assert.Equal("10, 20", string.Join(", ", new Titration(soda, 10, R(1, 10), false).EquivalenceVolumes()));
+        var soda = water.Acid(M(1, 10), R(1, 1_000_000), R(1, 100_000_000_000)).StrongBase(M(2, 10));
+        Assert.Equal("10, 20", string.Join(", ", new Titration(soda, 10, M(1, 10), false).EquivalenceVolumes().Select(v => v.Value)));
         // ammonium chloride plus excess acid, then base: the excess first, the ammonium second
-        var salt = water.Base(R(1, 10), R(1, 100_000)).StrongAcid(R(2, 10));
-        Assert.Equal("10, 20", string.Join(", ", new Titration(salt, 10, R(1, 10), true).EquivalenceVolumes()));
+        var salt = water.Base(M(1, 10), R(1, 100_000)).StrongAcid(M(2, 10));
+        Assert.Equal("10, 20", string.Join(", ", new Titration(salt, 10, M(1, 10), true).EquivalenceVolumes().Select(v => v.Value)));
         var c = Expression.Variable("c");
-        var letters = new Titration(water.Acid(c, c).StrongBase(Expression.Variable("b")), 10, 1, true);
+        var letters = new Titration(water.Acid(c, c).StrongBase(Expression.Variable("b")), 10, M(1), true);
         Assert.Throws<NotSupportedException>(() => letters.EquivalenceVolumes());
     }
 
@@ -63,11 +66,11 @@ public class ReviewTests
     public void RefusalsInsteadOfNegativeValues()
     {
         var root = Fn.Sqrt(2) / 10;
-        Assert.Throws<InvalidOperationException>(() => Solubility.Molar(R(1, 10_000_000_000), 1, 1, root, R(1, 10)));
+        Assert.Throws<InvalidOperationException>(() => Solubility.Molar(R(1, 10_000_000_000), 1, 1, 1000 * root, M(1, 10)));
         var k = Expression.Variable("K");
         Assert.Throws<InvalidOperationException>(() => AqueousSolution.Water(0).Acid(0, k).HydrogenIons());
         Assert.Throws<ArgumentOutOfRangeException>(() => Stoichiometry.Concentration(-k, 1));
-        Assert.Throws<ArgumentException>(() => Reaction.Parse("CaCO3(s) <=> CaO(s) + CO2(g)").Equilibrium(10, ("CaCO3(s)", 1)));
+        Assert.Throws<ArgumentException>(() => Reaction.Parse("CaCO3(s) <=> CaO(s) + CO2(g)").Equilibrium(10, ("CaCO3(s)", M(1))));
         Assert.Throws<ArgumentException>(() => Thermochemistry.Hess("H2 + O2 -> H2O", ("H2 + O2 -> H2O", -286)));
         Assert.Throws<ArgumentOutOfRangeException>(() => AqueousSolution.Water(0).Diluted(10, 5));
     }

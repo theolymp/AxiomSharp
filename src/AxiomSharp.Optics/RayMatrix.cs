@@ -18,61 +18,58 @@ namespace AxiomSharp.Optics;
 /// <param name="B">Height per angle.</param>
 /// <param name="C">Angle per height; $-1/f'$ for a system.</param>
 /// <param name="D">Angle per angle.</param>
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain length is in metres and a plain angle is in radians.</remarks>
 public sealed record RayMatrix(Expression A, Expression B, Expression C, Expression D)
 {
     /// <summary>The identity.</summary>
     public static RayMatrix Identity { get; } = new(1, 0, 0, 1);
 
     /// <summary>Free travel over the distance $d$ (negative to go back to a virtual plane).</summary>
-    public static RayMatrix Free(Expression distance)
+    public static RayMatrix Free(Si<LengthKind> distance)
     {
-        ArgumentNullException.ThrowIfNull(distance);
-        return new(1, distance, 0, 1);
+        return new(1, OpticsMath.Given(distance, nameof(distance)), 0, 1);
     }
 
     /// <summary>A thin lens with the focal length $f \ne 0$, the same medium on both sides.</summary>
-    public static RayMatrix ThinLens(Expression focalLength) =>
+    public static RayMatrix ThinLens(Si<LengthKind> focalLength) =>
         new(1, 0, (-1 / OpticsMath.NotZero(focalLength, nameof(focalLength))).Tidy(), 1);
-
-    /// <summary>A thin lens with a focal length given as a length; the matrix then works in metres.</summary>
-    public static RayMatrix ThinLens(Quantity focalLength) => ThinLens(OpticsMath.Metres(focalLength, nameof(focalLength)));
 
     /// <summary>A plane interface from the index $n_1$ to $n_2$.</summary>
     public static RayMatrix Interface(Expression n1, Expression n2) =>
         new(1, 0, 0, (OpticsMath.Positive(n1, nameof(n1)) / OpticsMath.Positive(n2, nameof(n2))).Tidy());
 
     /// <summary>A spherical surface of radius $R \ne 0$ from $n_1$ to $n_2$: $C = -(n_2 - n_1)/(n_2 R)$.</summary>
-    public static RayMatrix Surface(Expression n1, Expression n2, Expression radius)
+    public static RayMatrix Surface(Expression n1, Expression n2, Si<LengthKind> radius)
     {
         OpticsMath.Positive(n1, nameof(n1));
         OpticsMath.Positive(n2, nameof(n2));
-        OpticsMath.NotZero(radius, nameof(radius));
-        return new(1, 0, ((n1 - n2) / (n2 * radius)).Tidy(), (n1 / n2).Tidy());
+        var r = OpticsMath.NotZero(radius, nameof(radius));
+        return new(1, 0, ((n1 - n2) / (n2 * r)).Tidy(), (n1 / n2).Tidy());
     }
 
     /// <summary>Reflection at a spherical mirror of radius $R \ne 0$, positive when concave ($f = R/2$); the axis is unfolded.</summary>
-    public static RayMatrix CurvedMirror(Expression radius) =>
+    public static RayMatrix CurvedMirror(Si<LengthKind> radius) =>
         new(1, 0, (-2 / OpticsMath.NotZero(radius, nameof(radius))).Tidy(), 1);
 
     /// <summary>A plane-parallel slab of index $n$ and thickness $d$ in a medium of index $m$: it acts like the distance $d\,m/n$.</summary>
-    public static RayMatrix Slab(Expression n, Expression thickness, Expression? medium = null)
+    public static RayMatrix Slab(Expression n, Si<LengthKind> thickness, Expression? medium = null)
     {
         OpticsMath.Positive(n, nameof(n));
-        OpticsMath.NotNegative(thickness, nameof(thickness));
+        var d = OpticsMath.NotNegative(thickness, nameof(thickness));
         var m = medium is null ? 1 : OpticsMath.Positive(medium, nameof(medium));
-        return Free((thickness * m / n).Tidy());
+        return Free((Expression)(d * m / n).Tidy());
     }
 
     /// <summary>
     /// A thick lens of index $n$ and centre thickness $d$ in a medium of index $m$, from vertex to vertex.
     /// A radius that is null stands for a plane face.
     /// </summary>
-    public static RayMatrix ThickLens(Expression n, Expression? radius1, Expression? radius2, Expression thickness, Expression? medium = null)
+    public static RayMatrix ThickLens(Expression n, Si<LengthKind>? radius1, Si<LengthKind>? radius2, Si<LengthKind> thickness, Expression? medium = null)
     {
         var m = medium ?? 1;
         OpticsMath.NotNegative(thickness, nameof(thickness));
-        var first = radius1 is null ? Interface(m, n) : Surface(m, n, radius1);
-        var second = radius2 is null ? Interface(n, m) : Surface(n, m, radius2);
+        var first = radius1?.ValueOrNull is { } r1 ? Surface(m, n, (Expression)r1) : Interface(m, n);
+        var second = radius2?.ValueOrNull is { } r2 ? Surface(n, m, (Expression)r2) : Interface(n, m);
         return first.Then(Free(thickness)).Then(second);
     }
 
@@ -102,11 +99,11 @@ public sealed record RayMatrix(Expression A, Expression B, Expression C, Express
     public Matrix ToMatrix() => new(new[,] { { A, B }, { C, D } });
 
     /// <summary>The ray $(y, \theta)$ behind the system.</summary>
-    public (Expression Height, Expression Angle) Trace(Expression height, Expression angle)
+    public (SiResult<LengthKind> Height, SiResult<AngleKind> Angle) Trace(Si<LengthKind> height, Si<AngleKind> angle)
     {
-        ArgumentNullException.ThrowIfNull(height);
-        ArgumentNullException.ThrowIfNull(angle);
-        return ((A * height + B * angle).Tidy(), (C * height + D * angle).Tidy());
+        var y = OpticsMath.Given(height, nameof(height));
+        var theta = OpticsMath.Given(angle, nameof(angle));
+        return (new((A * y + B * theta).Tidy()), new((C * y + D * theta).Tidy()));
     }
 
     /// <summary>Focal lengths, focal, principal and nodal points of the system.</summary>
@@ -119,16 +116,16 @@ public sealed record RayMatrix(Expression A, Expression B, Expression C, Express
         }
 
         var det = Determinant;
-        var back = (-1 / C).Tidy();
+        SiResult<LengthKind> back = new((-1 / C).Tidy());
         var points = new CardinalPoints(
-            FrontFocalLength: (-det / C).Tidy(),
+            FrontFocalLength: new((-det / C).Tidy()),
             BackFocalLength: back,
-            FrontFocalDistance: (-D / C).Tidy(),
-            BackFocalDistance: (-A / C).Tidy(),
-            FrontPrincipalPlane: ((D - det) / C).Tidy(),
-            BackPrincipalPlane: ((1 - A) / C).Tidy(),
-            FrontNodalPoint: ((D - 1) / C).Tidy(),
-            BackNodalPoint: ((det - A) / C).Tidy())
+            FrontFocalDistance: new((-D / C).Tidy()),
+            BackFocalDistance: new((-A / C).Tidy()),
+            FrontPrincipalPlane: new(((D - det) / C).Tidy()),
+            BackPrincipalPlane: new(((1 - A) / C).Tidy()),
+            FrontNodalPoint: new(((D - 1) / C).Tidy()),
+            BackNodalPoint: new(((det - A) / C).Tidy()))
         {
             Conditions = C.Tidy() is ConstantExpression ? [] : [C.NotEqualTo(0)],
         };
@@ -141,16 +138,16 @@ public sealed record RayMatrix(Expression A, Expression B, Expression C, Express
     /// makes the total matrix independent of the angle, $b = -(Ag + B)/(Cg + D)$, and the magnification is $A + bC$.
     /// </summary>
     /// <exception cref="InvalidOperationException">$Cg + D = 0$: the object is in the front focal plane, the image is at infinity.</exception>
-    public ImageResult Image(Expression objectDistance)
+    public ImageResult Image(Si<LengthKind> objectDistance)
     {
-        ArgumentNullException.ThrowIfNull(objectDistance);
-        var denominator = (C * objectDistance + D).Tidy();
+        var g = OpticsMath.Given(objectDistance, nameof(objectDistance));
+        var denominator = (C * g + D).Tidy();
         if (OpticsMath.IsZero(denominator))
         {
             throw new InvalidOperationException("The object is in the front focal plane: the rays leave parallel, there is no image at a finite distance.");
         }
 
-        var distance = (-(A * objectDistance + B) / denominator).Tidy();
+        SiResult<LengthKind> distance = new((-(A * g + B) / denominator).Tidy());
         var magnification = (Determinant / denominator).Tidy();
         Steps.Add("Image distance", distance, rule: "total B = 0");
         return new(distance, magnification)
@@ -158,9 +155,6 @@ public sealed record RayMatrix(Expression A, Expression B, Expression C, Express
             Conditions = denominator is ConstantExpression ? [] : [denominator.NotEqualTo(0)],
         };
     }
-
-    /// <summary><see cref="Image(Expression)"/> for a length; the matrix must work in metres.</summary>
-    public ImageResult Image(Quantity objectDistance) => Image(OpticsMath.Metres(objectDistance, nameof(objectDistance)));
 
     /// <inheritdoc/>
     public override string ToString() => $"[[{A}, {B}], [{C}, {D}]]";
@@ -178,15 +172,15 @@ public sealed record RayMatrix(Expression A, Expression B, Expression C, Express
 /// <param name="BackPrincipalPlane">$(1 - A)/C$.</param>
 /// <param name="FrontNodalPoint">$(D - 1)/C$.</param>
 /// <param name="BackNodalPoint">$(\det M - A)/C$.</param>
-public sealed record CardinalPoints(
-    Expression FrontFocalLength,
-    Expression BackFocalLength,
-    Expression FrontFocalDistance,
-    Expression BackFocalDistance,
-    Expression FrontPrincipalPlane,
-    Expression BackPrincipalPlane,
-    Expression FrontNodalPoint,
-    Expression BackNodalPoint)
+public sealed partial record CardinalPoints(
+    SiResult<LengthKind> FrontFocalLength,
+    SiResult<LengthKind> BackFocalLength,
+    SiResult<LengthKind> FrontFocalDistance,
+    SiResult<LengthKind> BackFocalDistance,
+    SiResult<LengthKind> FrontPrincipalPlane,
+    SiResult<LengthKind> BackPrincipalPlane,
+    SiResult<LengthKind> FrontNodalPoint,
+    SiResult<LengthKind> BackNodalPoint)
 {
     /// <summary>What letters have to satisfy.</summary>
     public ImmutableArray<Condition> Conditions { get; init; } = [];
@@ -195,7 +189,7 @@ public sealed record CardinalPoints(
 /// <summary>An image: distance behind the output plane (negative: virtual) and lateral magnification (negative: inverted).</summary>
 /// <param name="Distance">The image distance $b$.</param>
 /// <param name="Magnification">The magnification $m$.</param>
-public sealed record ImageResult(Expression Distance, Expression Magnification)
+public sealed partial record ImageResult(SiResult<LengthKind> Distance, Expression Magnification)
 {
     /// <summary>What letters have to satisfy.</summary>
     public ImmutableArray<Condition> Conditions { get; init; } = [];

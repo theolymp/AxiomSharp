@@ -1,6 +1,7 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.SignalProcessing;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.SignalProcessing.Tests;
 
@@ -105,5 +106,18 @@ public class DynamicsTests
         {
             Assert.Equal(fast[i], exact[i].ToDouble(), 1e-9);
         }
+    }
+
+    [Fact]
+    public void TypedSampleRateAndTimesGiveTheSameSamples()
+    {
+        var curve = DynamicsCurve.Compressor(-20, 4);
+        double[] samples = [0.5, -0.25, 0.8, 0.1];
+        var x = Sequence.Of(1, 0, -1);
+
+        Assert.Equal(curve.Apply(samples, 48000, 0.005, 0.1), curve.Apply(samples, 48.Kilohertz(), 5.Milliseconds(), 100.Milliseconds()));
+        Assert.Equal(curve.Apply(x, 48000, new Rational(1, 200), new Rational(1, 10), 20).ToArray(),
+            curve.Apply(x, 48000, 5.Milliseconds(), 100.Milliseconds(), 20).ToArray());
+        Assert.Throws<InvalidOperationException>(() => curve.Apply(x, 48.Kilohertz(), default(DurationValue), 1.Seconds()));
     }
 }

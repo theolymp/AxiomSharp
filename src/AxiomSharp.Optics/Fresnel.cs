@@ -21,7 +21,8 @@ public enum Polarisation
 /// critical angle $c_2 = i\sqrt{(n_1\sin\theta/n_2)^2 - 1}$, $|r| = 1$ and the transmitted wave is evanescent. An absorbing
 /// second medium is supported at normal incidence.
 /// </remarks>
-public sealed record FresnelCoefficients
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain angle is in radians.</remarks>
+public sealed partial record FresnelCoefficients
 {
     private readonly Expression _n1;
     private readonly RefractiveIndex _n2;
@@ -38,16 +39,16 @@ public sealed record FresnelCoefficients
     public ImmutableArray<Condition> Conditions { get; }
 
     /// <summary>The coefficients at normal incidence (<paramref name="incidence"/> null) or at an angle in radians.</summary>
-    public static FresnelCoefficients At(Expression n1, RefractiveIndex n2, Expression? incidence = null)
+    public static FresnelCoefficients At(Expression n1, RefractiveIndex n2, Si<AngleKind>? incidence = null)
     {
         OpticsMath.Positive(n1, nameof(n1));
-        if (incidence is null || OpticsMath.IsZero(incidence))
+        if (incidence?.ValueOrNull is not { } angle || OpticsMath.IsZero(angle))
         {
             return new(n1, n2, 1, 1, false, []);
         }
 
-        OpticsMath.NotNegative(incidence, nameof(incidence));
-        if (OpticsMath.Sign((incidence - Fn.Pi / 2).Tidy()) >= 0)
+        OpticsMath.NotNegative(angle, nameof(incidence));
+        if (OpticsMath.Sign((angle - Fn.Pi / 2).Tidy()) >= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(incidence), "The angle of incidence lies below pi/2.");
         }
@@ -57,16 +58,16 @@ public sealed record FresnelCoefficients
             throw new NotSupportedException("An absorbing medium is supported at normal incidence only.");
         }
 
-        var (cosine, sineIncidence) = OpticsMath.CosSin(incidence);
+        var (cosine, sineIncidence) = OpticsMath.CosSin(angle);
         var sine = (n1 * sineIncidence / n2.N).Tidy();
         var radicand = (1 - OpticsMath.Square(sine)).Tidy();
         var sign = OpticsMath.Decided(radicand);
         var total = sign < 0;
         var c2 = Expression.Sqrt(total ? (-radicand).Tidy() : radicand).Tidy();
         ImmutableArray<Condition> conditions = sign is null ? [radicand > 0] : [];
-        if (incidence.GetVariables().Count > 0)
+        if (angle.GetVariables().Count > 0)
         {
-            conditions = [.. conditions, incidence >= 0, incidence < (Fn.Pi / 2).Tidy()];
+            conditions = [.. conditions, angle >= 0, angle < (Fn.Pi / 2).Tidy()];
         }
 
         return new(n1, n2, cosine, c2, total, conditions);
@@ -121,7 +122,7 @@ public sealed record FresnelCoefficients
     /// $-2\arctan(n_1|c_2|/(n_2c_1))$ for p.
     /// </summary>
     /// <exception cref="InvalidOperationException">No total reflection: take the argument of <see cref="Reflection"/>.</exception>
-    public Expression TotalReflectionPhase(Polarisation polarisation)
+    public SiResult<AngleKind> TotalReflectionPhase(Polarisation polarisation)
     {
         if (!IsTotalReflection)
         {
@@ -129,6 +130,6 @@ public sealed record FresnelCoefficients
         }
 
         var ratio = polarisation == Polarisation.S ? _n2.N * _c2 / (_n1 * _c1) : _n1 * _c2 / (_n2.N * _c1);
-        return (-2 * Fn.Atan(ratio.Tidy())).Tidy();
+        return new((-2 * Fn.Atan(ratio.Tidy())).Tidy());
     }
 }

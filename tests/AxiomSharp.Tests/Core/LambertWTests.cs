@@ -277,4 +277,31 @@ public class LambertWTests
         var numerical = new EquationSolver().Solve(Expression.Exp(X) + X - 2, "x", EquationSolver.SolutionGoal.NumericalSolution);
         Assert.False(numerical.IsExact);
     }
+
+    [Fact]
+    public void Inequalities_WithLettersAtTheBranchPoint()
+    {
+        var a = Expression.Variable("a");
+        Expression u = a;
+        // W_-1 maps [-1/e, 0) onto (-inf, -1]: it is negative on the whole domain
+        foreach (var condition in new[] { Fn.LambertWm1(u) < 0, Fn.LambertWm1(u).NotEqualTo(0), 1 / Fn.LambertWm1(u) < 0 })
+        {
+            var set = condition.Solve(a).Solution;
+            Assert.False(set.IsEmpty);
+            Assert.True(set.Contains(new Rational(-1, 10)) && set.Contains(new Rational(-9, 25)));   // -0.36 > -1/e = -0.3678...
+            Assert.False(set.Contains(new Rational(-37, 100)) || set.Contains(Rational.Zero));
+        }
+
+        // W_-1(u) < -2 holds for u in (-2 e^-2, 0), -2 e^-2 = -0.2706...
+        var below = (Fn.LambertWm1(u) < -2).Solve(a).Solution;
+        Assert.True(below.Contains(new Rational(-27, 100)));
+        Assert.False(below.Contains(new Rational(-28, 100)));
+        // W_0(u) < -1/2 holds from the branch point to -e^(-1/2)/2 = -0.3032...
+        var principal = (Fn.LambertW(u) < -new Rational(1, 2)).Solve(a).Solution;
+        Assert.True(principal.Contains(new Rational(-31, 100)));
+        Assert.False(principal.Contains(new Rational(-30, 100)));
+        // never true: W_-1 <= -1 and W_0 >= -1
+        Assert.True((Fn.LambertWm1(u) > 0).Solve(a).Solution.IsEmpty);
+        Assert.True((Fn.LambertW(u) < -2).Solve(a).Solution.IsEmpty);
+    }
 }

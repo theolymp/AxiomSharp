@@ -124,4 +124,16 @@ public class PhysicsVectorExamples
         Assert.Equal(new Rational(3_313_035_075, BigInteger.Pow(10, 28)), e);
         Assert.All(PhysicsFormulas.All, f => Assert.True(f.IsDimensionallyConsistent(), f.Name));
     }
+
+    [Fact]
+    public void MagnitudeAndAngle()
+    {
+        var push = VectorQuantity.Of(10.Newtons().ToQuantity(), 30.Degrees());
+        // cos 30 deg = sqrt(3)/2 is rounded, sin 30 deg = 1/2 is exact
+        Assert.Equal(5 * Math.Sqrt(3), push[0].ToDouble(), 1e-12);
+        Assert.Equal(new Rational(5, 1), push[1]);
+        Assert.Equal(push.Dimensions, VectorQuantity.Of("N", 0, 0).Dimensions);
+        Assert.Equal(VectorQuantity.Of("m", 3, 4), VectorQuantity.Of("m", Expression.Sqrt(9), Expression.Constant(4)));
+        Assert.Equal(Math.Sqrt(2), VectorQuantity.Of("m", Expression.Sqrt(2), 0)[0].ToDouble(), 1e-12);
+    }
 }

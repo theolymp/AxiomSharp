@@ -92,7 +92,7 @@ public sealed record ScalarExpression<R>(R Value, ICoefficientRing<R> Domain) : 
             }
 
             factors.RemoveAll(f => f.Exponent.IsZero);
-            factors.Sort(static (a, b) => string.CompareOrdinal(a.Base.ToString("G", null), b.Base.ToString("G", null)));
+            factors.Sort(static (a, b) => string.CompareOrdinal(ExpressionText.PlainKey(a.Base), ExpressionText.PlainKey(b.Base)));
             Expression monomial = new ConstantExpression(Rational.One);
             foreach (var (b, exponent) in factors)
             {

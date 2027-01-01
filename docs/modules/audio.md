@@ -8,6 +8,20 @@ integer samples are exact. It builds on [Streaming](streaming.md) and [SignalPro
 using AxiomSharp.Audio;
 ```
 
+## Units
+
+Sample rates, frequencies and times can carry their unit. A time is in seconds only when it is a plain number; milliseconds
+are said by the unit. The quantity is read once when the object is made (a `double` with 15 significant digits), nothing
+happens per sample, and the numbers give exactly the same output.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Units)]
+
+- `SamplingRate` takes a number of frames per second or a frequency; `DurationValue` and `HertzValue` take quantities only.
+- A frequency in rad/s does not fit a parameter in Hz (it does not compile; an untyped quantity throws).
+- Members whose only physical parameter is the sample rate (buffer factories, drive, bit crusher, convolution, panner,
+  width), properties such as `Rate` and `DelaySamples`, decibels, ratios and sample counts stay numbers.
+  `Resample` also takes the new rate with its unit.
+
 ## Buffers
 
 `AudioBuffer<T>` stores one array per channel. The sample rate is a `Rational`, so `Duration` is exact. `Slice` returns a

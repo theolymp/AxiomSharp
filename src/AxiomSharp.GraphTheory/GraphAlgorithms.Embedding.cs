@@ -18,7 +18,7 @@ public enum KuratowskiType
 /// component; an isolated vertex has the one face made of itself); otherwise <c>null</c>.</param>
 /// <param name="KuratowskiSubgraph">For a non-planar graph: the edges of a subdivision of $K_5$ or $K_{3,3}$; otherwise <c>null</c>.</param>
 /// <param name="Type">Which of the two it is.</param>
-public sealed record PlanarityResult<TVertex>(
+public sealed partial record PlanarityResult<TVertex>(
     Dictionary<TVertex, List<TVertex>>? Rotation,
     List<List<TVertex>>? Faces,
     List<Graph<TVertex>.Edge<TVertex>>? KuratowskiSubgraph,

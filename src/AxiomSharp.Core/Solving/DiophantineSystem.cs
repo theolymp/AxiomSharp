@@ -221,7 +221,7 @@ internal static class DiophantineSystem
                     return null;
                 }
 
-                try { allowed = allowed.Intersect(s.Solve(t).Solution); }
+                try { allowed = allowed.Intersect(s.Solve(t).FiniteSolution); }
                 catch (NotSupportedException) { return null; }
             }
         }

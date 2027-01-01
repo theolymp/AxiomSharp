@@ -29,7 +29,7 @@ public readonly record struct SignedRoot(int Sign, Rational Square)
 }
 
 /// <summary>A coupled state $|J,M\rangle=\sum C\,|j_1m_1\rangle|j_2m_2\rangle$.</summary>
-public sealed record CoupledState(Rational J, Rational M, IReadOnlyList<(Rational M1, Rational M2, SignedRoot Coefficient)> Terms);
+public sealed partial record CoupledState(Rational J, Rational M, IReadOnlyList<(Rational M1, Rational M2, SignedRoot Coefficient)> Terms);
 
 /// <summary>
 /// Clebsch–Gordan coefficients, Wigner $3j$ and $6j$ symbols and spin matrices, exact, in the Condon–Shortley phase convention

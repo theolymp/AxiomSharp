@@ -40,6 +40,7 @@ public static class ParametricLinearSystems
     public static ImmutableArray<RankCase> RankCases(Matrix a, Expression parameter)
     {
         var t = Name(parameter);
+        SymbolIsolation.RequireDistinctNames(Entries(a).Prepend(parameter));
         var m = ToPolynomials(a, t);
         var (generic, candidates) = Analyse(m);
         Steps.Add($"Generic rank over Q({t}): {generic}; exceptional values are roots of {candidates.Count} irreducible factor(s)", rule: "fraction-free elimination");
@@ -69,6 +70,7 @@ public static class ParametricLinearSystems
         }
 
         var t = Name(parameter);
+        SymbolIsolation.RequireDistinctNames(Entries(a).Concat(Enumerable.Range(0, b.Dimension).Select(i => b[i])).Prepend(parameter));
         var ma = ToPolynomials(a, t);
         var aug = new Polynomial<Rational>[a.Rows, a.Columns + 1];
         for (int i = 0; i < a.Rows; i++)
@@ -100,6 +102,9 @@ public static class ParametricLinearSystems
         Steps.Add($"Otherwise: rank A = {generic.RankA}, rank (A|b) = {generic.RankAugmented}: {generic.Kind}", rule: "Kronecker-Capelli");
         return [.. cases];
     }
+
+    private static IEnumerable<Expression> Entries(Matrix a) =>
+        Enumerable.Range(0, a.Rows).SelectMany(i => Enumerable.Range(0, a.Columns).Select(j => a[i, j]));
 
     private static string Name(Expression parameter) =>
         parameter is VariableExpression v ? v.Name : throw new ArgumentException("The parameter must be a variable.", nameof(parameter));

@@ -17,6 +17,12 @@ public sealed partial record HamiltonianSystem
     /// <summary>The Hamiltonian.</summary>
     public required Expression Hamiltonian { get; init; }
 
+    internal bool ByObjects { get; init; }
+
+    /// <summary>The momentum variable of a coordinate: <c>system.Momentum(a)</c>.</summary>
+    /// <exception cref="ArgumentException">The variable is not a coordinate of this system.</exception>
+    public VariableExpression Momentum(VariableExpression coordinate) => Momenta[CoordinateVariables.IndexOf(Coordinates, coordinate)];
+
     /// <summary>The canonical equations: $\dot q_i = \partial H/\partial p_i$ for all $i$, then $\dot p_i = -\partial H/\partial q_i$.</summary>
     public ImmutableArray<Expression> CanonicalEquations()
         => [.. Momenta.Select(p => MechanicalSystem.Simple(MechanicalSystem.Partial(Hamiltonian, p))),
@@ -27,6 +33,11 @@ public sealed partial record HamiltonianSystem
     {
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(g);
+        if (ByObjects)
+        {
+            Mechanics.RequireDistinct([Time, .. Coordinates, .. Momenta], [Hamiltonian, f, g]);
+        }
+
         Expression sum = MechanicalSystem.Zero;
         for (int i = 0; i < Coordinates.Length; i++)
         {

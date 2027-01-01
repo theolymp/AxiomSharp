@@ -369,7 +369,12 @@ public abstract partial record Expression
         var result = this;
         foreach (var b in bindings)
         {
-            result = result.Substitute(b.Name, new ConstantExpression(b.Value));
+            var value = new ConstantExpression(b.Value);
+            // the binding knows its variable: where the name fits several, the variable itself decides
+            result = b.Symbol is { } symbol && Symbol.HasHomonyms && result.GetSymbols().Count(s => s.ToString() == b.Name) > 1
+                ? SymbolIsolation.Distinct<Expression>([result], [new VariableExpression(symbol)], (e, v) => e[0].Substitute(v[0].Name, value),
+                    static (r, back) => back(r))
+                : result.Substitute(b.Name, value);
         }
 
         return result;
@@ -399,7 +404,8 @@ public abstract partial record Expression
     /// Compiles with typed parameters and a context: <c>f.Compile(context, x, y)</c>. It computes with exact fractions;
     /// <see cref="Compile{T}(EvaluationContext, Expression[])"/> is the much faster rounded form.
     /// </summary>
-    public CompiledExpression Compile(EvaluationContext context, params VariableList parameters) => Compile(context, parameters.Names);
+    public CompiledExpression Compile(EvaluationContext context, params VariableList parameters) =>
+        new(this, [.. parameters.Names], context, [.. parameters.Symbols]);
 
     /// <summary>
     /// Compiles into a fast function of the type <typeparamref name="T"/>: <c>var f = expr.Compile&lt;double&gt;(x);</c>.
@@ -595,6 +601,13 @@ public sealed class CompiledExpression
         _cacheFunctions = cacheFunctions;
         Expression = expression;
         Parameters = parameters;
+        if (parameterSymbols.IsDefault && Symbol.HasUnshared)
+        {
+            // a parameter name means the only variable of that name, or the shared one
+            var occurring = expression.GetSymbols();
+            parameterSymbols = [.. parameters.Select(n => SymbolIsolation.Meant(occurring, n).Symbol)];
+        }
+
         if (!parameterSymbols.IsDefault)
         {
             _symbolIndex = [];

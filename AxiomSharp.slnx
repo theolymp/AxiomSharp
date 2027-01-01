@@ -14,9 +14,15 @@
     <Project Path="src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
     <Project Path="src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <Project Path="src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <Project Path="src/AxiomSharp.Finance/AxiomSharp.Finance.csproj" />
+    <Project Path="src/AxiomSharp.Astronomy/AxiomSharp.Astronomy.csproj" />
+    <Project Path="src/AxiomSharp.Biology/AxiomSharp.Biology.csproj" />
+    <Project Path="src/AxiomSharp.Dynamics/AxiomSharp.Dynamics.csproj" />
+    <Project Path="src/AxiomSharp.Earth/AxiomSharp.Earth.csproj" />
     <Project Path="src/AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
     <Project Path="src/AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
     <Project Path="src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
+    <Project Path="src/AxiomSharp.Languages/AxiomSharp.Languages.csproj" />
     <Project Path="src/AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
     <Project Path="src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
     <Project Path="src/AxiomSharp.Control/AxiomSharp.Control.csproj" />
@@ -43,6 +49,7 @@
     <Project Path="tests/AxiomSharp.Optics.Tests/AxiomSharp.Optics.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Analyzers.Tests/AxiomSharp.Analyzers.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Geometry.Tests/AxiomSharp.Geometry.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Languages.Tests/AxiomSharp.Languages.Tests.csproj" />
     <Project Path="tests/AxiomSharp.LinearAlgebra.Tests/AxiomSharp.LinearAlgebra.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Quantum.Tests/AxiomSharp.Quantum.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Control.Tests/AxiomSharp.Control.Tests.csproj" />
@@ -57,6 +64,11 @@
     <Project Path="tests/AxiomSharp.Circuits.Tests/AxiomSharp.Circuits.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Chemistry.Tests/AxiomSharp.Chemistry.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Color.Tests/AxiomSharp.Color.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Finance.Tests/AxiomSharp.Finance.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Astronomy.Tests/AxiomSharp.Astronomy.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Biology.Tests/AxiomSharp.Biology.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Dynamics.Tests/AxiomSharp.Dynamics.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Earth.Tests/AxiomSharp.Earth.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Combinatorics.Tests/AxiomSharp.Combinatorics.Tests.csproj" />
     <Project Path="tests/AxiomSharp.GraphTheory.Tests/AxiomSharp.GraphTheory.Tests.csproj" />
     <Project Path="tests/AxiomSharp.IntegrationTests/AxiomSharp.IntegrationTests.csproj" />

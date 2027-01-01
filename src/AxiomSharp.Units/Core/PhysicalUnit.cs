@@ -22,7 +22,8 @@ namespace AxiomSharp.Units.Core;
 /// </para>
 /// <para>
 /// Two extensions keep every unit exact. A unit may carry a power of $\pi$ in its factor, $f\cdot\pi^{k}$
-/// (<see cref="PiPower"/>): the degree of angle is $\tfrac{1}{180}\pi\ \mathrm{rad}$. Conversions between units with the same
+/// (<see cref="PiPower"/>): the degree of angle is $\tfrac{1}{180}\pi\ \mathrm{rad}$, the parsec
+/// $\tfrac{648000}{\pi}$ astronomical units. Conversions between units with the same
 /// power of $\pi$ (degree, arc minute, gon, turn) stay exact rational numbers; only a conversion that changes the power of
 /// $\pi$ (degree to radian) is approximated to <see cref="EvaluationContext.Digits"/> digits, and
 /// <see cref="ConversionFactorExpression"/> returns it exactly as an <see cref="Expression"/>. An affine unit has an
@@ -40,9 +41,13 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
 
     /// <summary>
     /// The power $k$ of $\pi$ in the factor: one unit equals $f\,\pi^{k}$ coherent SI units (1 for the degree of angle,
-    /// $1^\circ = \tfrac{1}{180}\pi\ \mathrm{rad}$; 0 for all other units).
+    /// $1^\circ = \tfrac{1}{180}\pi\ \mathrm{rad}$, $-1$ for the parsec; 0 for units without a $\pi$). A power of $\pi$
+    /// alone does not say that the unit is angular: <c>km/s/Mpc</c> is a rate per time with $k = 1$.
     /// </summary>
     public int PiPower { get; init; }
+
+    // the part of -PiPower that comes from the parsec, so that PiPower + ParsecPower counts the angle units only
+    internal int ParsecPower { get; init; }
 
     /// <summary>
     /// The offset $o$ of an affine scale: a value $x$ in this unit is $(x + o)\,f$ in the coherent SI unit
@@ -108,30 +113,30 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     /// <summary>Product of two units: factors multiply, dimension exponents add.</summary>
     public static PhysicalUnit operator *(PhysicalUnit a, PhysicalUnit b)
     {
-        int pi = a.PiPower + b.PiPower;
+        int pi = a.PiPower + b.PiPower, parsecs = a.ParsecPower + b.ParsecPower;
         if (a.IsOneSymbol && !a.IsAffine)
         {
-            return b with { Factor = a.Factor * b.Factor, PiPower = pi };
+            return b with { Factor = a.Factor * b.Factor, PiPower = pi, ParsecPower = parsecs };
         }
 
         if (b.IsOneSymbol && !b.IsAffine)
         {
-            return a with { Factor = a.Factor * b.Factor, PiPower = pi };
+            return a with { Factor = a.Factor * b.Factor, PiPower = pi, ParsecPower = parsecs };
         }
 
-        return new(CombineSymbols($"{WrapProduct(a.Symbol)}·{WrapProduct(b.Symbol)}"), a.Factor * b.Factor, a.Dimensions * b.Dimensions) { PiPower = pi };
+        return new(CombineSymbols($"{WrapProduct(a.Symbol)}·{WrapProduct(b.Symbol)}"), a.Factor * b.Factor, a.Dimensions * b.Dimensions) { PiPower = pi, ParsecPower = parsecs };
     }
 
     /// <summary>Quotient of two units: factors divide, dimension exponents subtract.</summary>
     public static PhysicalUnit operator /(PhysicalUnit a, PhysicalUnit b)
     {
-        int pi = a.PiPower - b.PiPower;
+        int pi = a.PiPower - b.PiPower, parsecs = a.ParsecPower - b.ParsecPower;
         if (b.IsOneSymbol && !b.IsAffine)
         {
-            return a with { Factor = a.Factor / b.Factor, PiPower = pi };
+            return a with { Factor = a.Factor / b.Factor, PiPower = pi, ParsecPower = parsecs };
         }
 
-        return new(CombineSymbols($"{(a.IsOneSymbol ? "1" : WrapProduct(a.Symbol))}/{WrapQuotient(b.Symbol)}"), a.Factor / b.Factor, a.Dimensions / b.Dimensions) { PiPower = pi };
+        return new(CombineSymbols($"{(a.IsOneSymbol ? "1" : WrapProduct(a.Symbol))}/{WrapQuotient(b.Symbol)}"), a.Factor / b.Factor, a.Dimensions / b.Dimensions) { PiPower = pi, ParsecPower = parsecs };
     }
 
     /// <summary>Integer power $u^k$: factor $f^k$, exponents times $k$.</summary>
@@ -147,7 +152,7 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
             return One;
         }
 
-        return new(CombineSymbols($"{WrapPower(Symbol)}^{k}"), Rational.Pow(Factor, k), Dimensions.Power(k)) { PiPower = PiPower * k };
+        return new(CombineSymbols($"{WrapPower(Symbol)}^{k}"), Rational.Pow(Factor, k), Dimensions.Power(k)) { PiPower = PiPower * k, ParsecPower = ParsecPower * k };
     }
 
     /// <summary>
@@ -170,14 +175,14 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
 
         int q = (int)k.Denominator, p = (int)k.Numerator;
         var root = RationalMath.Root(Factor, q);
-        if (Rational.Pow(root, q) != Factor || PiPower * p % q != 0)
+        if (Rational.Pow(root, q) != Factor || PiPower * p % q != 0 || ParsecPower * p % q != 0)
         {
             throw new DimensionalAnalysisException(
                 $"({Symbol})^({k}) has an irrational factor; convert to the coherent SI unit first (Quantity.Pow does this).");
         }
 
         return new(CombineSymbols($"{WrapPower(Symbol)}^{ExponentText(k)}"), Rational.Pow(root, p), Dimensions.Power(k))
-        { PiPower = PiPower * p / q };
+        { PiPower = PiPower * p / q, ParsecPower = ParsecPower * p / q };
     }
 
     /// <summary>An exponent as written in a unit symbol: <c>2</c>, <c>-1</c>, <c>(1/2)</c>, <c>(-3/2)</c>.</summary>
@@ -496,6 +501,11 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
         Add("hp", 550 * lbf * R(3048, 10000), Dimensions.PowerDimension);
         Add("e", new Rational(1_602_176_634, BigInteger.Pow(10, 28)), Dimensions.ElectricChargeDimension);
         Add("%", R(1, 100), none);
+        // astronomy: the astronomical unit, the light year of one Julian year and the parsec (648000/pi au)
+        var au = new Rational(149_597_870_700);
+        var julian = new Rational(31_557_600);
+        Add("au", au, L); Add("yr", julian, T, true); Add("ly", 299_792_458 * julian, L, true);
+        u["pc"] = (648000 * au, L, true, -1, Rational.Zero);
         // angles: factor times pi (1° = pi/180 rad)
         void AddAngle(string s, Rational f) => u[s] = (f, none, false, 1, Rational.Zero);
         AddAngle("°", R(1, 180)); AddAngle("deg", R(1, 180)); AddAngle("′", R(1, 10800)); AddAngle("arcmin", R(1, 10800));
@@ -525,7 +535,8 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     {
         if (Units.TryGetValue(symbol, out var e))
         {
-            unit = new(symbol, e.Factor, e.Dims) { PiPower = e.PiPower, Offset = e.Offset };
+            // the parsec is the only unit with a negative power of pi, and it is not an angle
+            unit = new(symbol, e.Factor, e.Dims) { PiPower = e.PiPower, ParsecPower = Math.Max(0, -e.PiPower), Offset = e.Offset };
             return true;
         }
         foreach (var (p, exp) in Prefixes)
@@ -533,7 +544,7 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
             if (symbol.Length > p.Length && symbol.StartsWith(p, StringComparison.Ordinal)
                 && Units.TryGetValue(symbol[p.Length..], out var b) && b.Prefixable)
             {
-                unit = new(symbol, Pow10(exp) * b.Factor, b.Dims) { PiPower = b.PiPower };
+                unit = new(symbol, Pow10(exp) * b.Factor, b.Dims) { PiPower = b.PiPower, ParsecPower = Math.Max(0, -b.PiPower) };
                 return true;
             }
         }
@@ -804,6 +815,184 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
         }
 
         return new(sb.ToString(), Rational.One, dimensions);
+    }
+
+    #endregion
+
+    #region Further named units
+
+    /// <summary>The unit <c>mm</c>.</summary>
+    public static PhysicalUnit Millimeter => field ??= Parse("mm");
+    /// <summary>The unit <c>cm</c>.</summary>
+    public static PhysicalUnit Centimeter => field ??= Parse("cm");
+    /// <summary>The unit <c>µm</c>.</summary>
+    public static PhysicalUnit Micrometer => field ??= Parse("µm");
+    /// <summary>The unit <c>nm</c>.</summary>
+    public static PhysicalUnit Nanometer => field ??= Parse("nm");
+    /// <summary>The unit <c>km</c>.</summary>
+    public static PhysicalUnit Kilometer => field ??= Parse("km");
+    /// <summary>The unit <c>in</c>.</summary>
+    public static PhysicalUnit Inch => field ??= Parse("in");
+    /// <summary>The unit <c>ft</c>.</summary>
+    public static PhysicalUnit Foot => field ??= Parse("ft");
+    /// <summary>The unit <c>yd</c>.</summary>
+    public static PhysicalUnit Yard => field ??= Parse("yd");
+    /// <summary>The unit <c>mi</c>.</summary>
+    public static PhysicalUnit Mile => field ??= Parse("mi");
+    /// <summary>The unit <c>nmi</c>.</summary>
+    public static PhysicalUnit NauticalMile => field ??= Parse("nmi");
+    /// <summary>The unit <c>g</c>.</summary>
+    public static PhysicalUnit Gram => field ??= Parse("g");
+    /// <summary>The unit <c>mg</c>.</summary>
+    public static PhysicalUnit Milligram => field ??= Parse("mg");
+    /// <summary>The unit <c>t</c>.</summary>
+    public static PhysicalUnit Tonne => field ??= Parse("t");
+    /// <summary>The unit <c>lb</c>.</summary>
+    public static PhysicalUnit Pound => field ??= Parse("lb");
+    /// <summary>The unit <c>oz</c>.</summary>
+    public static PhysicalUnit Ounce => field ??= Parse("oz");
+    /// <summary>The unit <c>ms</c>.</summary>
+    public static PhysicalUnit Millisecond => field ??= Parse("ms");
+    /// <summary>The unit <c>µs</c>.</summary>
+    public static PhysicalUnit Microsecond => field ??= Parse("µs");
+    /// <summary>The unit <c>ns</c>.</summary>
+    public static PhysicalUnit Nanosecond => field ??= Parse("ns");
+    /// <summary>The unit <c>min</c>.</summary>
+    public static PhysicalUnit Minute => field ??= Parse("min");
+    /// <summary>The unit <c>h</c>.</summary>
+    public static PhysicalUnit Hour => field ??= Parse("h");
+    /// <summary>The unit <c>d</c>.</summary>
+    public static PhysicalUnit Day => field ??= Parse("d");
+    /// <summary>The unit <c>wk</c>.</summary>
+    public static PhysicalUnit Week => field ??= Parse("wk");
+    /// <summary>The Julian year <c>yr</c> of 365.25 days.</summary>
+    public static PhysicalUnit JulianYear => field ??= Parse("yr");
+    /// <summary>The astronomical unit <c>au</c>, 149597870700 m.</summary>
+    public static PhysicalUnit AstronomicalUnit => field ??= Parse("au");
+    /// <summary>The light year <c>ly</c>: the way of light in one Julian year.</summary>
+    public static PhysicalUnit LightYear => field ??= Parse("ly");
+    /// <summary>The parsec <c>pc</c>, $648000/\pi$ astronomical units.</summary>
+    public static PhysicalUnit Parsec => field ??= Parse("pc");
+    /// <summary>The unit <c>m^2</c>.</summary>
+    public static PhysicalUnit SquareMeter => field ??= Parse("m^2");
+    /// <summary>The unit <c>m^3</c>.</summary>
+    public static PhysicalUnit CubicMeter => field ??= Parse("m^3");
+    /// <summary>The unit <c>ha</c>.</summary>
+    public static PhysicalUnit Hectare => field ??= Parse("ha");
+    /// <summary>The unit <c>L</c>.</summary>
+    public static PhysicalUnit Liter => field ??= Parse("L");
+    /// <summary>The unit <c>mL</c>.</summary>
+    public static PhysicalUnit Milliliter => field ??= Parse("mL");
+    /// <summary>The unit <c>m/s</c>.</summary>
+    public static PhysicalUnit MeterPerSecond => field ??= Parse("m/s");
+    /// <summary>The unit <c>m/s^2</c>.</summary>
+    public static PhysicalUnit MeterPerSecondSquared => field ??= Parse("m/s^2");
+    /// <summary>The unit <c>km/h</c>.</summary>
+    public static PhysicalUnit KilometerPerHour => field ??= Parse("km/h");
+    /// <summary>The unit <c>mi/h</c>.</summary>
+    public static PhysicalUnit MilePerHour => field ??= Parse("mi/h");
+    /// <summary>The unit <c>kn</c>.</summary>
+    public static PhysicalUnit Knot => field ??= Parse("kn");
+    /// <summary>The unit <c>kN</c>.</summary>
+    public static PhysicalUnit Kilonewton => field ??= Parse("kN");
+    /// <summary>The unit <c>N*m</c>.</summary>
+    public static PhysicalUnit NewtonMeter => field ??= Parse("N*m");
+    /// <summary>The unit <c>kPa</c>.</summary>
+    public static PhysicalUnit Kilopascal => field ??= Parse("kPa");
+    /// <summary>The unit <c>MPa</c>.</summary>
+    public static PhysicalUnit Megapascal => field ??= Parse("MPa");
+    /// <summary>The unit <c>bar</c>.</summary>
+    public static PhysicalUnit Bar => field ??= Parse("bar");
+    /// <summary>The unit <c>atm</c>.</summary>
+    public static PhysicalUnit Atmosphere => field ??= Parse("atm");
+    /// <summary>The unit <c>psi</c>.</summary>
+    public static PhysicalUnit PoundPerSquareInch => field ??= Parse("psi");
+    /// <summary>The unit <c>kJ</c>.</summary>
+    public static PhysicalUnit Kilojoule => field ??= Parse("kJ");
+    /// <summary>The unit <c>MJ</c>.</summary>
+    public static PhysicalUnit Megajoule => field ??= Parse("MJ");
+    /// <summary>The unit <c>Wh</c>.</summary>
+    public static PhysicalUnit WattHour => field ??= Parse("Wh");
+    /// <summary>The unit <c>kWh</c>.</summary>
+    public static PhysicalUnit KilowattHour => field ??= Parse("kWh");
+    /// <summary>The unit <c>cal</c>.</summary>
+    public static PhysicalUnit Calorie => field ??= Parse("cal");
+    /// <summary>The unit <c>kcal</c>.</summary>
+    public static PhysicalUnit Kilocalorie => field ??= Parse("kcal");
+    /// <summary>The unit <c>eV</c>.</summary>
+    public static PhysicalUnit ElectronVolt => field ??= Parse("eV");
+    /// <summary>The unit <c>mW</c>.</summary>
+    public static PhysicalUnit Milliwatt => field ??= Parse("mW");
+    /// <summary>The unit <c>kW</c>.</summary>
+    public static PhysicalUnit Kilowatt => field ??= Parse("kW");
+    /// <summary>The unit <c>MW</c>.</summary>
+    public static PhysicalUnit Megawatt => field ??= Parse("MW");
+    /// <summary>The unit <c>hp</c>.</summary>
+    public static PhysicalUnit Horsepower => field ??= Parse("hp");
+    /// <summary>The unit <c>kHz</c>.</summary>
+    public static PhysicalUnit Kilohertz => field ??= Parse("kHz");
+    /// <summary>The unit <c>MHz</c>.</summary>
+    public static PhysicalUnit Megahertz => field ??= Parse("MHz");
+    /// <summary>The unit <c>GHz</c>.</summary>
+    public static PhysicalUnit Gigahertz => field ??= Parse("GHz");
+    /// <summary>The unit <c>THz</c>.</summary>
+    public static PhysicalUnit Terahertz => field ??= Parse("THz");
+    /// <summary>The unit <c>mA</c>.</summary>
+    public static PhysicalUnit Milliampere => field ??= Parse("mA");
+    /// <summary>The unit <c>µA</c>.</summary>
+    public static PhysicalUnit Microampere => field ??= Parse("µA");
+    /// <summary>The unit <c>mV</c>.</summary>
+    public static PhysicalUnit Millivolt => field ??= Parse("mV");
+    /// <summary>The unit <c>kV</c>.</summary>
+    public static PhysicalUnit Kilovolt => field ??= Parse("kV");
+    /// <summary>The unit <c>mΩ</c>.</summary>
+    public static PhysicalUnit Milliohm => field ??= Parse("mΩ");
+    /// <summary>The unit <c>kΩ</c>.</summary>
+    public static PhysicalUnit Kiloohm => field ??= Parse("kΩ");
+    /// <summary>The unit <c>MΩ</c>.</summary>
+    public static PhysicalUnit Megaohm => field ??= Parse("MΩ");
+    /// <summary>The unit <c>S</c>.</summary>
+    public static PhysicalUnit Siemens => field ??= Parse("S");
+    /// <summary>The unit <c>mF</c>.</summary>
+    public static PhysicalUnit Millifarad => field ??= Parse("mF");
+    /// <summary>The unit <c>µF</c>.</summary>
+    public static PhysicalUnit Microfarad => field ??= Parse("µF");
+    /// <summary>The unit <c>nF</c>.</summary>
+    public static PhysicalUnit Nanofarad => field ??= Parse("nF");
+    /// <summary>The unit <c>pF</c>.</summary>
+    public static PhysicalUnit Picofarad => field ??= Parse("pF");
+    /// <summary>The unit <c>H</c>.</summary>
+    public static PhysicalUnit Henry => field ??= Parse("H");
+    /// <summary>The unit <c>mH</c>.</summary>
+    public static PhysicalUnit Millihenry => field ??= Parse("mH");
+    /// <summary>The unit <c>µH</c>.</summary>
+    public static PhysicalUnit Microhenry => field ??= Parse("µH");
+    /// <summary>The unit <c>Wb</c>.</summary>
+    public static PhysicalUnit Weber => field ??= Parse("Wb");
+    /// <summary>The unit <c>A*h</c>.</summary>
+    public static PhysicalUnit AmpereHour => field ??= Parse("A*h");
+    /// <summary>The unit <c>mA*h</c>.</summary>
+    public static PhysicalUnit MilliampereHour => field ??= Parse("mA*h");
+    /// <summary>The unit <c>rad</c>.</summary>
+    public static PhysicalUnit Radian => field ??= Parse("rad");
+    /// <summary>The unit <c>sr</c>.</summary>
+    public static PhysicalUnit Steradian => field ??= Parse("sr");
+    /// <summary>The unit <c>°</c>.</summary>
+    public static PhysicalUnit Degree => field ??= Parse("°");
+    /// <summary>The unit <c>rev</c>.</summary>
+    public static PhysicalUnit Revolution => field ??= Parse("rev");
+    /// <summary>The unit <c>%</c>.</summary>
+    public static PhysicalUnit Percent => field ??= Parse("%");
+    /// <summary>The unit <c>°C</c>.</summary>
+    public static PhysicalUnit DegreeCelsius => field ??= Parse("°C");
+    /// <summary>The unit <c>°F</c>.</summary>
+    public static PhysicalUnit DegreeFahrenheit => field ??= Parse("°F");
+
+    /// <summary>A quantity of <paramref name="value"/> in <paramref name="unit"/>: <c>100 * PhysicalUnit.Millimeter</c>.</summary>
+    public static Quantity operator *(Rational value, PhysicalUnit unit)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        return new(value, unit);
     }
 
     #endregion

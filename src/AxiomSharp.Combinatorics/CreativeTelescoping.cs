@@ -21,7 +21,7 @@ namespace AxiomSharp.Combinatorics;
 /// <param name="Bound">The variable $n$.</param>
 /// <param name="Index">The variable $k$.</param>
 /// <param name="ValidFrom">The recurrence holds for every integer $n \ge$ this number.</param>
-public sealed record SumRecurrence(IReadOnlyList<Poly> Coefficients, Expression Certificate, VariableExpression Bound,
+public sealed partial record SumRecurrence(IReadOnlyList<Poly> Coefficients, Expression Certificate, VariableExpression Bound,
     VariableExpression Index, int ValidFrom)
 {
     /// <summary>The variables of the summand other than $n$ and $k$, in ordinal order of their names.</summary>
@@ -104,6 +104,8 @@ public static partial class FiniteSums
 
         ArgumentOutOfRangeException.ThrowIfLessThan(maxOrder, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxOrder, MaxTelescopingOrder);
+        // the recurrence names its parameters by strings
+        SymbolIsolation.RequireDistinctNames([f, k, n]);
 
         using (Steps.Section("Creative telescoping"))
         {

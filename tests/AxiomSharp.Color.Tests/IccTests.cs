@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using AxiomSharp.Colors;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.TestSupport;
 
 namespace AxiomSharp.Color.Tests;
 
@@ -379,18 +380,20 @@ public class IccTests
         t.Convert(f, f.ToArray());
         t.Convert(d, d.ToArray());
         var (b2, w2, f2, d2) = (new byte[3000], new ushort[3000], new float[3000], new double[3000]);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        t.Convert(b, b2);
-        t.Convert(w, w2);
-        t.Convert(f, f2);
-        t.Convert(d, d2);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocated.Bytes(() =>
+        {
+            t.Convert(b, b2);
+            t.Convert(w, w2);
+            t.Convert(f, f2);
+            t.Convert(d, d2);
+        }));
     }
 
     [Fact]
     public void TableProfilesAreListedAndRefused()
     {
-        var table = new IccRawData([.. "mft2"u8.ToArray(), .. new byte[44]]);
+        var table = new IccLut16Data(
+            [new IccTableCurve(0, 65535)], new IccColorTable([2], 1, [0, 65535]), [new IccTableCurve(0, 65535)]);
         var printer = new IccProfile
         {
             Header = new IccHeader { DeviceClass = "prtr", ColorSpace = "CMYK", ConnectionSpace = "Lab " },
@@ -399,8 +402,8 @@ public class IccTests
         var read = IccProfile.Read(printer.Write());
         Assert.Equal(printer, read);
         Assert.Equal(["mft2", "mft2"], read.Tags.Select(t => t.Data.TypeSignature));
-        Assert.Contains("A2B0, B2A0", IccDevice.Refusal(read));
-        Assert.Contains("tables", Assert.Throws<NotSupportedException>(() => read.ToDevice()).Message);
+        Assert.Contains("'A2B0' converts 1 to 1 channels", IccDevice.Refusal(read));
+        Assert.Contains("channels", Assert.Throws<NotSupportedException>(() => read.ToDevice()).Message);
 
         // tables win over a matrix, so a profile with both is refused too
         var both = Srgb() with { Tags = [.. Srgb().Tags, new("A2B0", table)] };

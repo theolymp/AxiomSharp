@@ -101,8 +101,8 @@ public static class PredicateLogic
         {
             switch (f)
             {
-                case UnaryPredicateExpression u: return new UnaryPredicateExpression(u.PredicateName, u.Argument.Substitute(variable, term));
-                case NaryPredicateExpression n: return new NaryPredicateExpression(n.PredicateName, n.Arguments.Select(a => a.Substitute(variable, term)).ToList());
+                case UnaryPredicateExpression u: return u with { Argument = u.Argument.Substitute(variable, term) };
+                case NaryPredicateExpression n: return n with { Arguments = n.Arguments.Select(a => a.Substitute(variable, term)).ToList() };
             }
             if (Quantifier.TryMatch(f, out var q))
             {
@@ -610,7 +610,7 @@ public static class PredicateLogic
         _ => [],
     };
 
-    private static BooleanExpression MapChildren(BooleanExpression f, Func<BooleanExpression, BooleanExpression> map) => f switch
+    internal static BooleanExpression MapChildren(BooleanExpression f, Func<BooleanExpression, BooleanExpression> map) => f switch
     {
         NotExpression n => new NotExpression(map(n.Operand)),
         AndExpression a => new AndExpression(map(a.Left), map(a.Right)),

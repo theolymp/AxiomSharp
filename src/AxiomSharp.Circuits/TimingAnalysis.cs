@@ -50,7 +50,7 @@ internal sealed record Arrival(LinearTime Time, string Net, bool Rising, Arrival
 
 /// <summary>
 /// Static timing analysis of a gate network without feedback: longest and shortest paths, required times and slack. It looks at
-/// the structure only; <see cref="GateNetwork.TrueDelay"/> tells whether the longest path can be exercised.
+/// the structure only; <see cref="GateNetwork.TrueDelay(IReadOnlyDictionary{string, Expression}?)"/> tells whether the longest path can be exercised.
 /// </summary>
 public sealed class TimingReport
 {
@@ -88,6 +88,18 @@ public sealed class TimingReport
 
     /// <summary>The latest time at which the net can change.</summary>
     /// <exception cref="InvalidOperationException">No input reaches the net.</exception>
+    public DelayBound Arrival(BooleanVariable net) => Arrival(_network.NameOf(net));
+
+    /// <summary>The earliest arrival time at the net.</summary>
+    public DelayBound EarliestArrival(BooleanVariable net) => EarliestArrival(_network.NameOf(net));
+
+    /// <summary>The time by which the net must be stable.</summary>
+    public DelayBound Required(BooleanVariable net) => Required(_network.NameOf(net));
+
+    /// <summary>Required time minus arrival time at the net.</summary>
+    public DelayBound Slack(BooleanVariable net) => Slack(_network.NameOf(net));
+
+    /// <summary>The latest arrival time at the net.</summary>
     public DelayBound Arrival(string net) => new(BoundKind.Maximum, Reached(_latest, net).Select(a => a.Time));
 
     /// <summary>The earliest time at which the net can change.</summary>
@@ -131,6 +143,30 @@ public sealed class TimingReport
 public sealed partial class GateNetwork
 {
     private const int MaxGateInputs = 10;
+
+    /// <summary><see cref="AnalyzeTiming(Expression?, IReadOnlyDictionary{string, Expression}?)"/> with durations and net objects.</summary>
+    /// <param name="arrivals">The arrival times of inputs, <c>[(a, 3.Nanoseconds())]</c>; 0 where not given.</param>
+    /// <param name="required">The time by which every output must be stable.</param>
+    public TimingReport AnalyzeTiming(IEnumerable<(BooleanVariable Net, TimeValue Time)> arrivals, TimeValue? required = null) =>
+        AnalyzeTiming(required?.Seconds, ArrivalTimes(arrivals));
+
+    /// <summary>The analysis with a required time as a duration.</summary>
+    public TimingReport AnalyzeTiming(TimeValue required) => AnalyzeTiming(required.Seconds);
+
+    private Dictionary<string, Expression> ArrivalTimes(IEnumerable<(BooleanVariable Net, TimeValue Time)> arrivals)
+    {
+        ArgumentNullException.ThrowIfNull(arrivals);
+        var times = new Dictionary<string, Expression>(StringComparer.Ordinal);
+        foreach (var (net, time) in arrivals)
+        {
+            if (!times.TryAdd(NameOf(net), time.Seconds))
+            {
+                throw new ArgumentException($"Two arrival times for the net {net.Name}.", nameof(arrivals));
+            }
+        }
+
+        return times;
+    }
 
     /// <summary>
     /// Longest and shortest paths with exact delays. A rising input can only cause the output edges that the function of the gate

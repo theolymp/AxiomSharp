@@ -34,7 +34,32 @@ A <xref:AxiomSharp.Physics.PhysicalFormula> is a law $L = R$:
 All values are SI base or derived units (m, kg, s, A, K, mol, N, J, W, Pa). Convert other units first with
 [Units](units.md), then bind the numbers.
 
+### Solving with variables and quantities
+
+The variables of the catalogue are objects in `PhysicsVariables`. `variable.Is(value)` pairs a variable with its value, and
+`Solve` returns a typed result (`SiResult<TKind>`) in the coherent SI unit:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#TypedSolve)]
+
+- A value is a typed quantity (`3.Amperes()`, `2.Kilometers()`), or a plain number or expression in the unit of the variable.
+  A mass that is certainly negative is refused; an expression with letters is taken.
+  A quantity of another kind does not compile. Variables without a unit (`PhysicsVariables.FrictionCoefficient`,
+  refractive indices, efficiency) are `DimensionlessVariable` and take an `Expression`.
+- The result is exact: the values are inserted into the rearranged law, so $\pi$ and roots stay symbolic and letters are
+  allowed. Constants such as $g$ take their exact default unless a value is given.
+- Without letters the result is checked in the law itself: a value without a real solution throws `ArgumentException`.
+- A variable that is not one of the formula is refused, also when it has the same letter (`GasConstant` and `Resistance`
+  are both $R$).
+- `SolveAll` returns every real root, `SolveFor(variable)` the rearranged expression:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#TypedRoots)]
+
+Inside `Steps.Capture` the typed forms record the same four steps as the string forms, with the unit of the result.
+
 ### Solving for an unknown
+
+The string forms name variables by their letter. They are the way out for formulas whose variables you do not have as
+objects; values are plain numbers in SI units.
 
 `Solve(unknown, bindings)` rearranges the law, inserts the known values and evaluates. All arithmetic is
 exact `Rational` arithmetic; results with roots, $\pi$ or trigonometric functions are approximated to the number of
@@ -242,7 +267,7 @@ Two examples: an optical image and a resistor network, both exact.
 
 Forces, velocities, momenta, torques and fields are vectors. A <xref:AxiomSharp.Physics.VectorQuantity> holds exact
 `Rational` components in the coherent SI unit of one dimension, stored as a LinearAlgebra
-<xref:AxiomSharp.LinearAlgebra.Vector>; `VectorQuantity.Of("km/h", 36, 72, 0)` converts the components exactly. Pure numbers scale a vector from either side (`2 * v`, `v * 2`, `v / 2`), and `var (x, y, z) = v` deconstructs a two- or three-component vector into its SI components.
+<xref:AxiomSharp.LinearAlgebra.Vector>; `VectorQuantity.Of(PhysicalUnit.KilometerPerHour, 36, 72, 0)` converts the components exactly. Components may also be expressions (`Of("m", 3, Expression.Sqrt(3))`), and `VectorQuantity.Of(10.Newtons().ToQuantity(), 30.Degrees())` is the vector in the plane with that magnitude and angle; irrational components are rounded to 30 digits (`RationalMath.DefaultDigits`). Pure numbers scale a vector from either side (`2 * v`, `v * 2`, `v / 2`), and `var (x, y, z) = v` deconstructs a two- or three-component vector into its SI components.
 Sums require equal dimensions; the scalar product $\vec a\cdot\vec b = \sum_i a_i b_i$, the vector product
 
 $$
@@ -296,16 +321,24 @@ dimension is rejected.
 
 ## Analytical mechanics
 
-`Mechanics.Lagrangian` takes $L = T - V$ in generalised coordinates (`q` has the velocity `dq`, the acceleration `d2q` and the
-momentum `p_q`); `Mechanics.Particles` builds it from point masses whose Cartesian positions are given in those coordinates.
+`Mechanics.Lagrangian` takes $L = T - V$ in generalised coordinates; `Mechanics.Particles` builds it from point masses whose
+Cartesian positions are given in those coordinates. The coordinates are variables and the formulas use them directly. With one
+coordinate the parameter of the Lagrangian is its velocity, `Mechanics.Lagrangian(y, v => v * v / 2 - g * y)`; with several it
+gives the velocity of a coordinate, `v => (v[x] * v[x] + v[z] * v[z]) / 2 - g * z`. A time that occurs explicitly is a variable
+too, passed as `time:`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#AnalyticalMechanics)]
 
-* `EquationsOfMotion()` (with steps), `MassMatrix`, `Solve()` for the accelerations. `WithForces` adds generalised forces,
-  `WithDissipation` a Rayleigh function $R$ (force $-\partial R/\partial\dot q$), `WithConstraint` holonomic constraints with
-  multipliers $\lambda$. The accelerations come with the `Determinant` that must not be zero.
+* Everything is read by coordinate: `Velocity(a)`, `Acceleration(a)`, `Momentum(a)`, `EquationOfMotion(a)`, `Solve()[a]`,
+  `run[a]`, `run[system.Velocity(a)]`, `mode.Amplitude(a)`. `Start` takes pairs, `.Start((a, 2.0), (b, 0.5))`: every coordinate
+  needs a value, a velocity (momentum) that is not given is zero. `IsEquilibrium`, `Linearize` and `NormalModes` take pairs too.
+* `EquationsOfMotion()` (with steps), `MassMatrix`, `Solve()` for the accelerations. `WithForce(x, v => -c * v[x])` adds a
+  generalised force, `WithDissipation(v => c * v[x] * v[x] / 2)` a Rayleigh function $R$ (force $-\partial R/\partial\dot q$),
+  `WithConstraint(x * x + y * y - 1)` a holonomic constraint with a multiplier $\lambda$. The accelerations come with the
+  `Determinant` that must not be zero.
 * `Hamiltonian()` is the Legendre transform for $L$ quadratic in the velocities; a `HamiltonianSystem` (also from
-  `Mechanics.Hamiltonian`) has `CanonicalEquations`, `PoissonBracket`, `IsConserved`.
+  `Mechanics.Hamiltonian(x, p => p * p / 2 + x * x / 2)`) has `Momentum(x)`, `CanonicalEquations`, `PoissonBracket`,
+  `IsConserved`.
 * `ConservedQuantities()` finds momenta of cyclic coordinates and the energy function; `IsConserved` tests any other quantity.
 * `Equilibria()`, `IsEquilibrium`, `Linearize` ($M\ddot x + C\dot x + Kx = 0$) and `NormalModes` with exact $\omega^2$ (radicals
   or `RootOf`); a negative $\omega^2$ is an unstable direction.
@@ -313,7 +346,83 @@ momentum `p_q`); `Mechanics.Particles` builds it from point masses whose Cartesi
   integrates with adaptive error control.
 * `Simulate(step, ...)` compiles a fixed-step symplectic integrator (Störmer-Verlet where $T$ and $V$ separate, else the implicit
   midpoint rule) for `double`, `float` or `decimal`. `Step()` does not allocate; `EnergyDrift` and `ConstraintViolation` report
-  the quality. Simulated values are approximations, unlike the symbolic results.
+  the quality. Simulated values are approximations, unlike the symbolic results. The step is a duration,
+  `Simulate(1.Milliseconds(), ...)`, or a number of seconds; `StepSize` gives it back, so a display can follow real time.
+  `Method` names the integrator (<xref:AxiomSharp.Physics.SymplecticMethod>).
+
+**Units.** Masses and the step take quantities (`new PointMass(200.Grams(), ...)`); a plain number is in the coherent SI unit
+(kg, s, m, J, N). A generalised coordinate has no fixed unit: it is an angle, a length or anything else, as the formulas use it,
+so coordinates, velocities, start values and the values of letters are plain numbers in coherent SI units (radians for angles).
+
+**Names.** Coordinates may also be given by names (`Mechanics.Lagrangian("x", (x, v) => ...)`, velocity `dx`, acceleration
+`d2x`, momentum `p_x`), for names that come from a file or from user input.
+
+## Collisions and impulse
+
+`MovingBody` is a mass with a velocity on a line. `Collision.Elastic`, `Inelastic` and `Between` (coefficient of restitution
+$e \in [0,1]$) use conservation of momentum and Newton's law $v_2' - v_1' = e\,(v_1 - v_2)$:
+
+$$v_1' = \frac{m_1 v_1 + m_2 v_2 - m_2 e\,(v_1 - v_2)}{m_1 + m_2}, \qquad
+\Delta E = \frac{m_1 m_2}{2(m_1+m_2)}(1-e^2)(v_1-v_2)^2$$
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CollisionExamples.cs#CartCollision)]
+
+Any letter of the data can be found from an observed velocity after the impact.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CollisionExamples.cs#UnknownMass)]
+
+Discs, spheres, rings and shells (`ContactBody`) collide in two or three dimensions along the line of their centres. Smooth
+bodies exchange only the normal components:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CollisionExamples.cs#SmoothDiscs)]
+
+With a friction coefficient the contact point either sticks (the friction impulse stops the sliding and stays within
+$\mu J_n$) or slips ($J_t = \mu J_n$). The decision is made without rounding and reported as `ContactRegime`; speeds that
+involve a root stay exact expressions.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CollisionExamples.cs#RoughDiscs)]
+
+`Impulse` gives $F\,\Delta t$, $\int F\,dt$, $\Delta p$, the average force and angular impulse. A ballistic pendulum is an
+inelastic collision followed by energy conservation: `Impulse.Of(force, time, from, to)` integrates only where the force is known to be continuous:
+a pole in the interval throws, and if continuity cannot be decided (letter bounds with a force that is not entire, further
+letters) the result is the unevaluated integral. Numeric bounds in the wrong order throw.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CollisionExamples.cs#Impulse)]
+
+## Lever and statics
+
+`Lever` is a rigid horizontal lever with a pivot, loads, forces at angles and optionally its own weight. It balances forces
+and positions, gives the bearing reaction and the mechanical advantage, and solves for letters.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LeverExamples.cs#Lever)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LeverExamples.cs#LeverOwnWeight)]
+
+A blow on a pivoted rod gives $\omega = J\,(x-p)/I$; at the centre of percussion $x = p + I/(m d)$ the bearing feels nothing.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LeverExamples.cs#CentreOfPercussion)]
+
+## Contacts in the simulator
+
+A `Contact` is a gap $g(t,q) \ge 0$ with a restitution. `Simulate` locates each instant where a gap closes by bisection
+inside the step, applies the impulse $\Delta p = \lambda \nabla g$ with $\dot g^+ = -e\,\dot g^-$, and continues. `Impacts`
+lists time, approach speed, impulse and energy lost; `EnergyLostToImpacts` plus `Energy` equals `InitialEnergy` for otherwise
+conservative systems. A gap that depends on time is a moving wall: a ball meeting a wall of speed $u$ elastically leaves
+with $v' = 2u - v$, and both `EnergyLost` and `EnergyLostToImpacts` are negative when the wall gives energy. Contacts do not
+change a run in which no gap closes.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ContactExamples.cs#BouncingBall)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ContactExamples.cs#BallsBetweenWalls)]
+
+* **Simultaneous impacts** (Newton's cradle) are resolved as a sequence of single impacts, in the order in which the contacts
+  were added, repeated until no closed contact is approaching. Other orders can give other results for unequal masses.
+* **Infinitely many impacts** (a ball with $e<1$ comes to rest after finitely long time) end the run with an exception unless
+  the contact has a `restSpeed`: a slower rebound makes it rest until forces open it again.
+* **Resting contacts** are held together: their impulses are solved at once, only pushing, so stacks of unequal masses
+  neither sink nor jitter. An elastic body without `restSpeed` on such a stack is a case of infinitely many impacts.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ContactExamples.cs#NewtonsCradle)]
 
 ## Exact vs. approximate
 
@@ -329,7 +438,13 @@ $|\vec r|$ in the Coulomb laws and `Magnitude` when the squared length is not a 
 
 ## Limitations and known issues
 
-* **Mechanics:** units are not checked. Constraints must be holonomic; `Hamiltonian`, `Equilibria`, `Linearize` and `NormalModes`
+* **Collisions:** rigid impacts of two bodies only; friction needs numbers and applies to discs, spheres, rings and shells.
+  `Lever` is horizontal and rigid; its impact treats it as a uniform rod of its own mass.
+* **Contacts:** simulated in floating point or `decimal`; frictionless; not for Hamiltonian or constrained systems. A gap that
+  closes and reopens within one step is missed, so keep the step below the shortest flight. Other analyses ignore contacts.
+* **Mechanics:** the dimensions of formulas and of letter values are not checked; letters take plain numbers only. Two different
+  variables of one name are refused (coordinates, `d...`, `p_...`, time and letters must differ). `FirstOrder()` needs a letter
+  named `t` to be passed as `time:`. Constraints must be holonomic; `Hamiltonian`, `Equilibria`, `Linearize` and `NormalModes`
   refuse constrained systems, and there is no projection back onto the constraints during a simulation. `Hamiltonian` and
   unconstrained simulation need $L$ quadratic in the velocities. `Equilibria` is only as complete as the equation solver says in
   `Status`. `NormalModes` needs symmetric $M$, $K$ and no velocity terms; with letters only where the eigenvalues have closed
@@ -338,6 +453,11 @@ $|\vec r|$ in the Coulomb laws and `Magnitude` when the squared length is not a 
 Design facts: symbolic isolation (`SolveFor` without a stored rearrangement) requires the unknown to
 occur exactly once and returns the principal branch; `SolveAll` finds all real solutions of algebraic laws (polynomials,
 quotients, radicals), while for an unknown inside a transcendental function it returns the principal solution only.
+- Typed `SolveAll` handles equations of degree two or less in the unknown (all catalogue laws); higher degrees need the
+  string form. With letters, an unknown under a root that would have two candidate roots is refused.
+- With letters as values, a result holds where the law and its rearrangement are defined (principal branch of roots);
+  conditions such as a non-negative radicand are not reported.
+- Typed values are not checked for physical sign: a negative mass is computed with as given.
 
 ## See also
 

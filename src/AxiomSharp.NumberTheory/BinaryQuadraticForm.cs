@@ -538,7 +538,7 @@ public sealed record BinaryQuadraticForm(BigInteger A, BigInteger B, BigInteger 
 /// <param name="Discriminant">$D&lt;0$.</param>
 /// <param name="Forms">The reduced primitive forms, one per class.</param>
 /// <param name="Invariants">Orders $d_1,d_2,\dots$ with $d_{i+1}\mid d_i$ and group $\cong\prod \mathbb{Z}/d_i$ (empty for $h=1$).</param>
-public sealed record ClassGroup(BigInteger Discriminant, IReadOnlyList<BinaryQuadraticForm> Forms, IReadOnlyList<long> Invariants)
+public sealed partial record ClassGroup(BigInteger Discriminant, IReadOnlyList<BinaryQuadraticForm> Forms, IReadOnlyList<long> Invariants)
 {
     /// <summary>The class number $h(D)$.</summary>
     public int ClassNumber => Forms.Count;

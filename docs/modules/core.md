@@ -493,7 +493,7 @@ imported, and the original factories (`SetExpression.FiniteSet`, `Matrix.Identit
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionBuildEvaluate)]
 
-`ToString()` (equal to `ToString("G")`) prints the expression fully parenthesised, `ToLatex()` gives LaTeX.
+`ToString()` (equal to `ToString("G")`) prints the expression with only the brackets it needs (see [Printing](#printing)), `ToLatex()` gives LaTeX.
 
 ### All functions of Fn
 
@@ -506,6 +506,9 @@ names it. The names of the nodes are the constants of `KnownFunctions` (`KnownFu
 also accepts the spelling `arctan`). `Log(x, b)`, `Sqrt`, `Root` and `Pow` build quotients and powers, not function
 nodes. `Polygamma(0, x)` is `Digamma(x)`; `BesselJ/Y/I/K` with a number $0 \le n \le 20$ and `Polygamma` with
 $1 \le m \le 20$ build functions of $x$ alone (`besselj0`, `polygamma1`).
+
+`Simplify` replaces `atan2(y, x)` of constants by a multiple of $\pi$ when $x=0$ or $(y/x)^2$ is $0$, $\frac13$, $1$ or $3$
+(with $x$ and $y$ having rational squares): $\operatorname{atan2}(\sqrt3,-1)=\frac{2\pi}3$; $\operatorname{atan2}(0,0)$ stays.
 
 `Differentiate` has a rule for every member of `Fn` in its arguments, except `Zeta` and `Kronecker`; a derivative in an order
 or parameter (`BesselJ(x, t)` by $x$, the $a, b, c$ of $_2F_1$) throws `NotSupportedException`.
@@ -600,6 +603,19 @@ the following product up to the next function: `sin 2x cos x` is $\sin(2x)\cos(x
 to base 2, `|x - 1|` the absolute value, `e^x` the exponential function. Decimals are exact. Errors raise a `FormatException` that names the position; `TryParse` returns false instead.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionParse)]
+
+### Printing
+
+`ToString()` writes only the brackets that the formula needs, by precedence and associativity: `x - (y + z)`,
+`x / (y * z)`, `(-x)^2` and `-x^2`, `(1/2)^x`. A product by $-1$ prints as a sign (`-x`), the exponent $\tfrac12$ as
+`sqrt(...)`, Euler's number as `e`, an approximate constant inside a formula as `(≈ 0.47)`. For the reader, an exponent
+that has a sign or is a power keeps its brackets (`x^(-1)`, `2^(x^y)`), and so does a second sign (`-(-x)`).
+A term with a negative factor is written with a minus (`x + -3 * k` prints as `x - 3 * k`).
+`Expression.Parse` reads the text back as the same formula; only the grouping of sums and products may differ, so
+`a + (b + c)` comes back as `(a + b) + c`. Approximate constants (`≈`) and nodes without input syntax, such as
+integrals and derivatives, cannot be read back.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionPrinting)]
 
 ### LaTeX, Typst and MathML
 
@@ -753,7 +769,7 @@ For systems, conditions and an automatic choice of the method use `Solver.Solve`
 [Solving problems](../articles/solving.md). This section describes the solver for one equation.
 
 `EquationSolver.Solve(f, "x")` takes an expression $f$ meaning $f(x) = 0$ and returns a `SolutionResult`: the solutions
-as expressions, the name of the method, an exactness flag and the transformation steps (text). If $f$ is a polynomial in $x$
+as expressions, the method (`SolutionMethod`, with its readable text in `Description`), an exactness flag and the transformation steps (text). If $f$ is a polynomial in $x$
 the solution is exact; the coefficients are collected with exact arithmetic (they may contain other variables, then
 only linear and quadratic equations are solved).
 
@@ -932,6 +948,51 @@ at most quadratic in $x$, and a negative discriminant means no real solution. Ro
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEqualSides)]
 
+**One logarithm of a product.** Logarithms with a base ($\log_b u = \ln u/\ln b$, bases that are powers of one rational,
+`Fn.Log2` and `Fn.Log10` included), several logarithms and a common constant factor are combined first. The arguments may be quotients of polynomials,
+$\log_2((1-x)/x) = 0$ gives $1/2$, and $\log_b u = c$ gives $u = b^c$. Every candidate is checked against the arguments of
+the original equation; rejected ones are listed in the steps. A logarithm of a number that is not positive makes the
+equation nowhere defined over the reals. If both sides become equal ($\ln x^2 = 2 \ln x$), the method is `Identity`: no
+single values are listed, and `Requirements` holds the conditions that every solution satisfies, without those that
+another one implies (for $\ln x^2 = 2 \ln x$ only $x > 0$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmsWithBase)]
+
+**Conditions of the equation as written.** A part that simplification removes still restricts the roots: with
+$(x+3)(x-1) + \ln x - \ln x = 0$ the root $-3$ is listed under `Discarded`, and $x/x - 1 = 0$ is an `Identity` for
+$x \ne 0$. This covers denominators, even roots, logarithms, the trigonometric and inverse functions with gaps and
+$W$, in equations, inequalities and systems.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveAsWritten)]
+
+**Logarithms of quotients in inequalities and systems.** Since $\ln$ increases, $a \ln u + c > 0$ with $a > 0$ is
+$u > e^{-c/a}$ where $u > 0$, also for $\log_2$ and $\log_{10}$; an irrational end that is not a number like $e$ alone is
+given as a rational approximation and `IsExact` is false. A system of two equations is solved by substitution through
+whichever equation and unknown can be isolated.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmOfQuotient)]
+
+**Polynomials in one logarithm.** With degree two or more in $t = \log_b u$, the polynomial is solved for $t$ and
+$u = b^{t}$, so $\log_2^2 x = 4$ gives $4$ and $\frac14$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveSquaredLogarithm)]
+
+**A logarithm next to a linear term.** $\ln x + m x = c$ is $w e^w = m e^c$ with $w = m x$, so
+$\ln x + x = 3$ gives $W(e^3)$. Where no closed form exists but the real roots can be isolated by interval arithmetic,
+the method is `Roots isolated, no closed form`: no values are listed, the steps give the intervals, and
+`SolutionGoal.NumericalSolution` returns the approximations. `No solution found` means undecided, not that there is none.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmPlusLinear)]
+
+**Sums of logarithms of numbers.** `Simplify` decides whether $\sum r_i \ln q_i$ (rational $r_i$, rational $q_i > 0$, also
+over $\ln b$) is zero: the numbers are split by greatest common divisors into pairwise coprime integers, whose logarithms
+are linearly independent over the rationals. Over $\ln b$ the sum is compared with $\ln b$ itself and replaced by its value
+if that is rational: $\log_2 8 = 3$, $\log_4 8 = 3/2$, $\log_6 4 + \log_6 9 = 2$. A zero sum becomes $0$, $\ln 8 + \ln 3 - 3 \ln 2$ becomes $\ln 3$; a sum that
+would not get shorter stays as written. Quotients that differ only in numeric factors are like terms:
+$\frac{5/6}{\frac12 \ln 2} - \frac{5/3}{\ln 2} = 0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SimplifyLogarithms)]
+
 **Logarithm identities.** If every logarithm has a monomial argument $c x^n$, then on each sign of $x$ on which all $c x^n$
 are positive $\ln(c x^n) = \ln|c| + n t$ with $t = \ln|x|$, so $\ln x^2 = 2 \ln |x|$ and $x = \pm e^{t}$. Otherwise a
 linear combination of logarithms of polynomials with rational coefficients becomes one logarithm,
@@ -1006,6 +1067,30 @@ same expression ($u \gt 0$ replaces $u \ne 0$), or keeps one that always holds (
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveParameterFamilies)]
 
+**Products, ranges and reciprocals.** A product with a factor $a\sin(px+q)+b$ or $a\cos(px+q)+b$ is $0$ where one of its
+factors is, provided every factor is defined for all real $x$ (other factors: polynomials and $a e^{px+q}+b$); a single
+root that a family contains is not listed twice. $\operatorname{erf} g$ and $\tanh g$ lie strictly between $-1$ and $1$, so a
+value outside has no solution. $e^{g} = c$ with a quotient $g$ of polynomials means $g = \ln c$, which $\frac1x = 0$ never is.
+$\sin \frac{r}{x^2} = c$ gives $x = \pm\sqrt{r/u}$ for the values $u$ of the sign of $r$, so $k \ge 0$. $\sqrt{u^2}$ is $|u|$,
+so $\sqrt{x^2} = x$ is the condition $x \ge 0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveProductsAndRanges)]
+
+### Periodic inequalities
+
+If $x$ occurs in all inequalities of a system only inside $\sin$, $\cos$, $\tan$, $\cot$, $\sec$ or $\csc$ of $px+q$, both the
+inequalities and their domain repeat with a common period $T$. They are solved on a window around $[0, T)$, and the part
+in $[0, T)$ is the whole answer, a `PeriodicIntervalSet` $\bigcup_{k \in \mathbb{Z}} (C + kT)$ with the smallest period of the
+set. So $\sin x > \tfrac12$ is $(\frac\pi6 + 2k\pi, \frac{5\pi}6 + 2k\pi)$, and $\sin^2 x > \tfrac14$ has the period $\pi$. If the
+set is empty or $\mathbb{R}$, the result is an ordinary `Solution`. A domain of the variable that is bounded cuts the set to
+finitely many intervals.
+
+Bounds such as $0 < x < 10$ together with a periodic inequality give finitely many intervals, and a bound may lie on a zero:
+$\sin x > 0$ there is $(0, \pi) \cup (2\pi, 3\pi)$. A bounded domain of the variable serves as such a bound. A bound on one side
+only is refused.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicInequalities)]
+
 ### Mixed transcendental equations
 
 Equations that mix a function with the bare variable ($\sin x = x$, $e^x + x = 1$) have no closed form in general. The solver finds
@@ -1036,6 +1121,11 @@ The method computes with intervals whose ends are always rounded outwards, so th
 * **Poles.** $f = \frac ND$ is searched through $N$; a root of $N$ counts only where $f$ is defined.
 
 A box that is not settled is divided. $\sin x = 0$ has infinitely many roots, so a search on the whole line stays incomplete; give a range then.
+
+`erf` is enclosed by its monotony. The step functions `sign`, `floor`, `ceil`, `round`, `frac` and `heaviside` are enclosed by
+their hull where a jump lies inside a box, without a derivative, so a jump is never taken for a root and never hides one.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#JumpFunctionRoots)]
 
 Systems $f_1 = \dots = f_n = 0$ with as many equations as unknowns: `CertifiedSystems.Find(equations, unknowns, a, b)` returns every
 solution in the cube $[a, b]^n$, each with a box that proves it. A box without a solution is excluded when some $f_i(X)$ misses $0$; the
@@ -1088,6 +1178,10 @@ or an exact constant.
 
 For $x^x = c$ the result has `IsComplete = false`, because a negative integer $x$ can solve it too
 ($(-2)^{-2} = \frac14$). Without letters, a simple exact value is preferred to a $W$ form ($x e^x = e$ gives $1$).
+
+Inequalities with `lambertw` or `lambertwm` cut the line at the ends of the domain, $u = -\frac1e$ (and $u = 0$ for $W_{-1}$), so
+`Fn.LambertWm1(a) < 0` gives $[-\frac1e, 0)$. An end that has no exact form is a certified approximation, and `ToIntervals` then returns
+`null` instead of a set.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#LambertW)]
 
@@ -1193,7 +1287,7 @@ Each `PolynomialRoot` carries its centre `Real + i Imaginary`, the radius `Error
 
 `InequalitySolver.Solve(lhs, kind, rhs, x)` solves an inequality $f(x) \mathrel{R} g(x)$ in one real variable with
 $R \in \{<, \le, >, \ge, \ne\}$ (`InequalityKind`) and returns an `InequalityResult`: the solution set as an
-`IntervalSet`, an exactness flag, the methods used and the steps as text. `SolveSystem` solves several inequalities
+`IntervalSet`, an exactness flag, the methods used (`InequalityMethod` flags, listed in `Description`) and the steps as text. `SolveSystem` solves several inequalities
 (`Inequality` records) at once; its solution set is the intersection $L = L_1 \cap L_2 \cap \dots \cap L_n$ of the
 individual solution sets.
 
@@ -1305,6 +1399,26 @@ are infinitely many roots, bound the variable by another inequality.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#TranscendentalInequalities)]
 
+The area functions $\operatorname{arsinh}$, $\operatorname{arcosh}$, $\operatorname{artanh}$, $\operatorname{arcoth}$, $\operatorname{arsech}$ and
+$\operatorname{arcsch}$, the hyperbolic $\coth$, $\operatorname{sech}$, $\operatorname{csch}$, the inverses $\operatorname{arcsec}$,
+$\operatorname{arccsc}$, $\operatorname{arccot}$ and the cube root are handled in the same way, with the ends of their domains:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#AreaFunctionInequalities)]
+
+A bounded or half-bounded domain belongs to the answer, so no bounding inequality has to be added. At an end of the domain
+where the slope is unbounded no enclosure can prove a zero, so the equivalent equation in the argument is solved instead:
+$\operatorname{arcosh} u = 0$, $\operatorname{arsech} u = 0$ and $\arccos u = 0$ exactly if $u = 1$, $\arccos u = \pi$ if
+$u = -1$, and $\arcsin u = \pm\tfrac{\pi}{2}$ if $u = \pm 1$. Likewise $\operatorname{arcsch} u = c$ exactly if
+$u = \operatorname{csch} c$ for $c \ne 0$, and never for $c = 0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#DomainEndInequalities)]
+
+An arc or area function compared with a number is undone by its inverse after checking that the number lies in the range,
+so the ends are closed forms. Where no closed form is known, a root is proved to exist in an interval and written with `≈`;
+such a result is not exact, and `ConstantExpression.IsApproximate` tells the number apart from a fraction.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#ExactAndApproximateEnds)]
+
 ### Exactness and steps
 
 All decisions use exact rational arithmetic: test points and isolating intervals are rational, and the symbolic
@@ -1355,6 +1469,62 @@ multidimensional point sets, not scalar `Domain`s.
 | `InequalitySolver`: sign charts, endpoints in radicals or `RootOf` | roots of factors of degree $\gt 16$ not proven irreducible (`IsExact = false`) |
 
 ## Limitations and known issues
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#ApproximateStaysApproximate)]
+
+* **Approximations.** A number marked `≈` (`ConstantExpression.IsApproximate`) stays marked through `+ - * /`, powers,
+  `Simplify`, `Expand`, `Substitute`, differentiation, integration and LaTeX, Typst and MathML output; `0 * x` with an exact
+  zero is the exact $0$. Exact algorithms refuse such input (`PolynomialRoots`, `Expression<R>.Over`, Gröbner bases) or answer
+  with `IsExact = false` and marked values (`EquationSolver`, `InequalitySolver`). The mark does not survive leaving the
+  expression tree: `ConstantExpression.Value`, `Evaluate` and `ToReal` give a plain `Rational`. Equality ignores the mark,
+  so expression caches skip terms that carry it.
+* **Limits and jumps.** A limit that is not attained is no root, so $\operatorname{arccot} x > 0$ holds for every $x$.
+  `floor`, `ceil` and `sgn` compared with a number are turned into the condition for their argument
+  ($\lfloor x\rfloor > 2$ is $[3, \infty)$, $\lfloor x\rfloor = 2$ is $[2, 3)$); inside a longer term, such as
+  $\lfloor x\rfloor + x > 2$ or $\lfloor x\rfloor = x$, they are not supported. $\tanh$ and $\operatorname{erf}$ of a polynomial
+  are compared with numbers outside $(-1, 1)$ by their range.
+* **The empty set only with a proof.** `Condition.Solve` throws `NotSupportedException` when no method decides an equation,
+  because nothing found is not the same as no solution. An absolute value of which one case holds identically gives whole
+  intervals ($|x| = x$ is $[0, \infty)$), and $\sin$, $\cos$, $\tan$ of $\frac{n}{ax + b}$ with numbers $n$, $a$, $b$ give
+  families such as $x = \frac{1}{k\pi}$, $k \ne 0$; other arguments of this kind, such as $\sin\frac{1}{x^3}$, are not solved.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#StepsAndCases)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#LimitsAndJumps)]
+
+* **Products and ranges.** A product is solved only if every factor is defined everywhere: $\ln x \sin x = 0$ is refused.
+  $\sqrt{x^2} = x$ is decided by `Condition.Solve`; `EquationSolver` has no result type for a half line and finds no solution
+  (`IsExact` is `false`).
+* **Periodic conditions.** An equation with infinitely many solutions, such as $\sin x = \tfrac12$, gives families with an
+  integer parameter in `InequalityResult.Families` (with their `Requirements`); `Solution` and `Contains` then throw.
+  Inequalities with infinitely many sign changes that do not [repeat with a period](#periodic-inequalities), such as
+  $x \sin x > \tfrac12$, $\sin x^2 > 0$ or $\sin x > \tfrac12$ together with $x > 0$, throw `NotSupportedException`.
+* **Periodic sets.** The arguments must be $px+q$ with all $p$ rational, or all $p$ rational multiples of $\pi$, and the common
+  period at most 64 of the shortest ones. The work is bounded by the degree in the sine and cosine of the period: above 64
+  (`cos(x)^100`) the inequality is refused, and above 8 in one factor (`sin x + sin 10x`) the ends are not searched for
+  closed forms. Alternatives (`|`) of periodic conditions are not solved; solve each and use
+  `Union`. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
+  to the smallest period are then not reliable.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicEquation)]
+
+- [`SolverOptions.WorkLimit`](../articles/solving.md#options-for-production-code) counts the work of the built-in exact and numerical methods; it does not interrupt registered methods, custom optimizers or one single large arithmetic operation. A reached limit can lose solutions that were found before it.
+* **Inequalities with functions.** A zero at an end of the domain with an unbounded slope is proved only where the inverse
+  function stands alone, possibly times a constant and plus a constant; in a sum or product of several functions, such as
+  $\arccos x + \operatorname{arcosh}(x + 2) - 2 > 0$, a zero at such an end throws `NotSupportedException`. `gamma` has no interval arithmetic (no enclosure with a proven error
+  bound yet) and throws `UnknownFunctionException`.
+* **Step functions.** A box around a jump of `sign`, `floor`, `ceil`, `round`, `frac` or `heaviside` across zero is never
+  decided: the certified search reports "and possibly others" and an inequality throws `NotSupportedException`, also where
+  the answer is obvious, as for $\lfloor x \rfloor > 2$. The same holds for a jump at an end of the searched range.
+* **Logarithmic equations.** Combining logarithms needs one unknown and no other letters, numerators of coefficients up to
+  16 after clearing their denominators, one common constant factor and bases that are powers of one rational; $\ln x + \log_2 x = 3$
+  or $\ln x + \ln(x+y) = 0$ are not combined. With constants such as $e^K$ on the right the polynomial may be at most
+  quadratic. $\ln x = \ln y$ with a letter $y$ of undeclared domain lists the condition $y \ne 0$ of the complex logarithm,
+  not $y > 0$.
+* **Conditions that cannot be decided.** Where it cannot be proved whether a condition holds, the solution is listed with
+  that condition in `Requirements`, such as $\cos s \ne 0$ for a root $s$ written with radicals.
+* **Sums of logarithms of numbers.** Only numbers of at most 4096 bits and at most 64 logarithms per sum are compared; larger
+  ones stay as written. Logarithms over different bases, $\ln 2/\ln 3 + \dots$, are not related to each other.
 
 * **Compiled floating-point functions.** Only `double`, `float` and `Half`. Functions without a floating-point version
   (for example `gamma`, `erf`, `lambertw` unless registered with `RegisterNumeric<T>`) and nodes other than arithmetic, powers and functions are rejected when

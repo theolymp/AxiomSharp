@@ -1,7 +1,7 @@
 namespace AxiomSharp.Circuits;
 
 /// <summary>Node voltages and element currents of a solved circuit, all in the passive sign convention of <see cref="CircuitElement"/>.</summary>
-public abstract class CircuitResult
+public abstract partial class CircuitResult
 {
     private readonly CircuitSystem _system;
 
@@ -38,10 +38,13 @@ public abstract class CircuitResult
     /// <summary>LaTeX: all node voltages and element currents.</summary>
     public string ToLatex()
     {
-        var lines = _system.Nodes.Select(n => $"V_{{\\mathrm{{{n.Name}}}}} &= {Voltage(n).ToLatex()}")
-            .Concat(_system.Circuit.Elements.Select(e => $"I_{{\\mathrm{{{e.Name}}}}} &= {Current(e).ToLatex()}"));
+        var lines = _system.Nodes.Select(n => $"V_{{\\mathrm{{{Subscript(n.Name)}}}}} &= {Voltage(n).ToLatex()}")
+            .Concat(_system.Circuit.Elements.Select(e => $"I_{{\\mathrm{{{Subscript(e.Name)}}}}} &= {Current(e).ToLatex()}"));
         return $"\\begin{{aligned}}{string.Join(" \\\\ ", lines)}\\end{{aligned}}";
     }
+
+    // a second underscore, as in the names inside blocks, would be a double subscript
+    private static string Subscript(string name) => name.Count(c => c == '_') > 1 ? name.Replace("_", @"\_") : name;
 
     /// <summary>The current through the secondary of an ideal transformer, into its <c>SecondaryFirst</c> terminal: $-n i_1$.</summary>
     /// <exception cref="ArgumentException">There is no ideal transformer of that name.</exception>
@@ -53,7 +56,7 @@ public abstract class CircuitResult
 }
 
 /// <summary>The DC operating point of a circuit: capacitors open, inductors shorted.</summary>
-public sealed class DcOperatingPoint : CircuitResult
+public sealed partial class DcOperatingPoint : CircuitResult
 {
     internal DcOperatingPoint(CircuitSystem system)
         : base(system)

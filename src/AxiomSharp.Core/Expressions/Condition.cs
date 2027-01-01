@@ -257,13 +257,52 @@ public abstract record Condition : IMathFormattable
         {
             case Relation { Kind: RelationKind.Equal } eq:
                 {
-                    var r = new EquationSolver().Solve(eq.Left - eq.Right, variable);
-                    if (!r.IsComplete && !SystemDispatch.IsDecided(eq.Left - eq.Right, variable.Name) && Proved(eq.Left - eq.Right, variable) is { } found)
+                    if (PiecewiseConditions.Solve(eq.Left - eq.Right, variable) is { } pieces)
                     {
-                        return new InequalityResult(IntervalSet.Points(found.Roots.Select(p => p.ToExpression())), found.Roots.All(p => p.Exact is not null), "Interval Newton method", []);
+                        return pieces;
                     }
 
-                    return new InequalityResult(IntervalSet.Points(r.Solutions), r.IsExact, r.Method, r.TransformationSteps);
+                    var r = new EquationSolver().Solve(eq.Left - eq.Right, variable);
+                    if (r.Method == SolutionMethod.Identity)
+                    {
+                        // both sides agree wherever they are defined; "at least" gives exactly that set
+                        return InequalitySolver.Solve(eq.Left, InequalityKind.GreaterOrEqual, eq.Right, variable);
+                    }
+
+                    var given = (eq.Left - eq.Right).GetVariables();
+                    // the solver also lists complex roots; only real ones belong to the solution set
+                    ImmutableArray<Expression> real = [.. r.Solutions.Where(s => SystemDispatch.IsReal(s, eq.Left - eq.Right))];
+                    if (real.Length < r.Solutions.Length
+                        && r.Solutions.Except(real).Any(s => s.GetVariables().Any(v => v != "i" && v != variable.Name)))
+                    {
+                        throw new NotSupportedException($"Whether the solutions of '{eq}' are real depends on the letters in it.");
+                    }
+
+                    if (real.Any(s => !s.GetVariables().Except(given).IsEmpty))
+                    {
+                        // an integer parameter: infinitely many solutions, which are no union of finitely many intervals
+                        return new InequalityResult(IntervalSet.Empty, r.IsExact, InequalityMethod.EquationSolver, r.TransformationSteps)
+                        {
+                            Description = r.Description,
+                            Families = real,
+                            Requirements = r.Requirements,
+                        };
+                    }
+
+                    if (!r.IsComplete && !SystemDispatch.IsDecided(eq.Left - eq.Right, variable.Name) && Proved(eq.Left - eq.Right, variable) is { } found)
+                    {
+                        // a proved root that an inverse function gives exactly is written that way
+                        var roots = found.Roots.Select(p => p.Exact is null && RealRoot.Match(r.Solutions, p) is { } e ? p with { Exact = e } : p).ToList();
+                        return new InequalityResult(IntervalSet.Points(roots.Select(p => p.ToExpression())), roots.All(p => p.Exact is not null), InequalityMethod.IntervalNewton, []);
+                    }
+
+                    // the empty set only with a proof: a solver that found nothing does not show that there is nothing
+                    if (r.Solutions.IsEmpty && !r.IsExact)
+                    {
+                        throw new NotSupportedException($"The solutions of '{eq}' are not known: no method decided the equation (there may be infinitely many).");
+                    }
+
+                    return new InequalityResult(IntervalSet.Points(real), r.IsExact, InequalityMethod.EquationSolver, r.TransformationSteps) { Description = r.Description };
                 }
             case Relation rel:
                 return InequalitySolver.Solve(rel.Left, rel.Inequality, rel.Right, variable);
@@ -277,7 +316,7 @@ public abstract record Condition : IMathFormattable
 
                 return new InequalityResult(
                     ToIntervals(variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}."),
-                    true, "combination of conditions", []);
+                    true, InequalityMethod.ConditionCombination, []);
 
                 bool Flatten(Condition c)
                 {
@@ -385,20 +424,32 @@ public abstract record Condition : IMathFormattable
             {
                 using (Steps.Suppress())
                 {
+                    if (PiecewiseConditions.Solve(Left - Right, variable) is { } pieces)
+                    {
+                        return pieces.Families.IsDefaultOrEmpty ? pieces.Solution : null;
+                    }
+
                     var sol = new EquationSolver().Solve(Left - Right, variable.Name);
+                    if (sol.Method == SolutionMethod.Identity)
+                    {
+                        var everywhere = InequalitySolver.Solve(Left, InequalityKind.GreaterOrEqual, Right, Binding.NameOf(variable));
+                        return everywhere.Periodic is null ? everywhere.Solution : null;
+                    }
+
                     if (!sol.IsComplete && !SystemDispatch.IsDecided(Left - Right, variable.Name))
                     {
                         return Proved(Left - Right, variable) is { } found ? IntervalSet.Points(found.Roots.Select(p => p.ToExpression())) : null;
                     }
 
-                    return sol.Solutions.All(s => s.IsConstant) ? IntervalSet.Points(sol.Solutions) : null;
+                    return sol.Solutions.All(s => s.IsConstant) && (!sol.Solutions.IsEmpty || sol.IsExact) ? IntervalSet.Points(sol.Solutions) : null;
                 }
             }
             // By name: the symbol-based overload restricts the result to the domain of the variable, which is computed
             // from its guards through this method again (endless recursion while the guard cache is still empty).
             using (Steps.Suppress())
             {
-                return InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable)).Solution;
+                var solved = InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable));
+                return solved.Periodic is null ? solved.Solution : null;
             }
         }
     }

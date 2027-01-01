@@ -4,13 +4,13 @@ namespace AxiomSharp.Circuits;
 /// <param name="Voltage">The open-circuit voltage $v_a - v_b$.</param>
 /// <param name="Impedance">$Z$ with all independent sources off; zero for an ideal voltage source.</param>
 /// <param name="Conditions">The conditions of the solutions used.</param>
-public sealed record TheveninEquivalent(Expression Voltage, Expression Impedance, ImmutableArray<Condition> Conditions);
+public sealed partial record TheveninEquivalent(Expression Voltage, Expression Impedance, ImmutableArray<Condition> Conditions);
 
 /// <summary>A current source in parallel with an admittance that behaves at two nodes like the circuit.</summary>
 /// <param name="Current">The short-circuit current from $a$ to $b$.</param>
 /// <param name="Admittance">$Y$ with all independent sources off; zero for an ideal current source.</param>
 /// <param name="Conditions">The conditions of the solutions used.</param>
-public sealed record NortonEquivalent(Expression Current, Expression Admittance, ImmutableArray<Condition> Conditions);
+public sealed partial record NortonEquivalent(Expression Current, Expression Admittance, ImmutableArray<Condition> Conditions);
 
 public sealed partial record Circuit
 {
@@ -34,6 +34,7 @@ public sealed partial record Circuit
 
     private TheveninEquivalent Thevenin(CircuitNode a, CircuitNode b, bool dc)
     {
+        (a, b) = (NodeOf(a), NodeOf(b));
         CheckPort(a, b);
         const string none = "There is no Thevenin equivalent: ";
         var open = Try(() => CircuitSystem.Solve(this, dc, excited: null), none + "the circuit has no solution with the two nodes open.");
@@ -47,6 +48,7 @@ public sealed partial record Circuit
 
     private NortonEquivalent Norton(CircuitNode a, CircuitNode b, bool dc)
     {
+        (a, b) = (NodeOf(a), NodeOf(b));
         CheckPort(a, b);
         const string none = "There is no Norton equivalent: ";
         var test = new VoltageSource(TestSource, a, b, 0);

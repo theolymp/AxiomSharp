@@ -58,6 +58,14 @@ using (Steps.Suppress()) { ... }   // helpers whose inner steps would only clutt
 * Algorithms that record their own steps wrap internal helper calls (for example `PolyMath.Gcd` inside the Risch
   integrator) in `Steps.Suppress()`; recording resumes when the scope is disposed.
 
+**Readable results.** A result prints what a user would write, never a type name. A record generates its text from its
+members, and a list or dictionary there would print as `` ImmutableArray`1[...] ``. Declare such a record `partial` (and the
+types around it): the source generator then prints the entries, the first eight of a long list with the count, and
+dictionaries and sets sorted by their text, so that the output does not depend on string hashes. Write a `ToString` of its
+own where a formula says more. `RecordTextTests` fails for a public record that still prints a type name.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RecordTextExamples.cs#RecordText)]
+
 ## 4. Variables without dictionaries
 
 Public APIs that need variable values accept `params ReadOnlySpan<Binding>` or an `EvaluationContext`,

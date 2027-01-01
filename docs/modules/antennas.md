@@ -3,7 +3,16 @@
 Antennas and arrays as exact mathematics: patterns as expressions, resistances and directivities as closed forms in sine and
 cosine integrals, values with any number of `digits`. Namespace `AxiomSharp.Antennas`.
 
-All lengths are given in wavelengths, so no frequency is needed and letters work. The elements lie on the $z$ axis (the loop
+Lengths carry their unit together with the wavelength or the frequency; a plain number or expression is a multiple of the
+wavelength, so no frequency is needed and letters work. Angles, impedances, voltages, powers and frequencies are
+`Si<TKind>` parameters (a typed quantity or a number in the SI unit), results with a dimension are `SiResult<TKind>`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AntennaExamples.cs#Units)]
+
+A length without a wavelength does not compile. A frequency means $\lambda = c/f$ in vacuum, so such an antenna refuses
+`InMedium`; give the wavelength in the medium instead. An angular frequency is refused.
+
+The elements lie on the $z$ axis (the loop
 has its axis there), $\theta$ is the angle from that axis, and element patterns do not depend on the azimuth.
 
 ## Elements
@@ -95,6 +104,9 @@ wavelengths; results are double precision values of a discretised model, not exa
   $X = \eta\,\mathrm{Si}(2\pi)/(4\pi) \approx 42.5$ ohms for a vanishing radius (`TwoSegmentsGiveTheInducedEmfValue`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AntennaExamples.cs#Numerical)]
+
+Where a factory takes a wavelength or a frequency, a plain number needs the parameter's type, but a `Quantity` is read by
+its unit: `Antenna.Dipole(new Quantity(150, "cm"), new Quantity(100, "MHz"))`.
 
 ## Limitations and known issues
 

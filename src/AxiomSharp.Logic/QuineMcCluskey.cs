@@ -9,7 +9,7 @@ namespace AxiomSharp.Logic;
 /// <param name="Value">Bit pattern of the fixed variables (the first variable is the most significant bit).</param>
 /// <param name="Mask">Bits that are eliminated (dashes).</param>
 /// <param name="Minterms">The minterm indices (truth table rows) the implicant covers.</param>
-public sealed record Implicant(int Value, int Mask, IReadOnlyList<int> Minterms)
+public sealed partial record Implicant(int Value, int Mask, IReadOnlyList<int> Minterms)
 {
     /// <summary>Number of literals of the term.</summary>
     public int LiteralCount(int variableCount) => variableCount - System.Numerics.BitOperations.PopCount((uint)Mask);
@@ -35,7 +35,7 @@ public sealed record Implicant(int Value, int Mask, IReadOnlyList<int> Minterms)
 /// <param name="Essential">Prime implicants that are the only cover of some minterm.</param>
 /// <param name="Cover">A minimal cover (fewest terms, then fewest literals).</param>
 /// <param name="Expression">The minimal sum of products (or product of sums for <see cref="QuineMcCluskey.MinimalCNF"/>).</param>
-public sealed record MinimizationResult(
+public sealed partial record MinimizationResult(
     IReadOnlyList<string> Variables,
     IReadOnlyList<int> MinTerms,
     IReadOnlyList<int> DontCares,
@@ -104,6 +104,10 @@ public static class QuineMcCluskey
     /// Minimizes the function over <paramref name="variables"/> that is 1 on <paramref name="minterms"/>, free on
     /// <paramref name="dontCares"/> and 0 elsewhere. Rows are numbered with the first variable as the most significant bit.
     /// </summary>
+    public static MinimizationResult Minimize(IReadOnlyList<BooleanExpression> variables, IEnumerable<int> minterms, IEnumerable<int> dontCares)
+        => Minimize(BooleanExpression.NamesOf(variables), minterms, dontCares, negateLiterals: false);
+
+    /// <summary>The same with the variables given by name; prefer the variables themselves.</summary>
     public static MinimizationResult Minimize(IReadOnlyList<string> variables, IEnumerable<int> minterms, IEnumerable<int> dontCares)
         => Minimize(variables, minterms, dontCares, negateLiterals: false);
 

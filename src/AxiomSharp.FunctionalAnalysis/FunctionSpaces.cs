@@ -444,7 +444,7 @@ public sealed class ExpressionInnerProduct : InnerProduct<Expression>
         }
 
         Steps.Add($"lim F({Variable}) for {Variable} -> {(sign > 0 ? "+" : "-")}infinity = {limit}", rule: "improper integral");
-        return limit.Symbolic ?? Expression.Constant(limit.Value!.Value);
+        return limit.ToExpression();
     }
 
     /// <inheritdoc/>

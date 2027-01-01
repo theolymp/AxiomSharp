@@ -225,6 +225,8 @@ accept a number of decimal places and then return `Rational` values (Jacobi rota
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/QuantumExtensionExamples.cs#EntanglementMeasures)]
 
+`ShorResult.Method` is a <xref:AxiomSharp.Quantum.ShorMethod> that says how the factor was found.
+
 ## Limitations and known issues
 
 Size limits of the circuit simulation and the deliberately excluded algorithms are described under

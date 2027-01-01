@@ -54,6 +54,9 @@ public sealed class ChemicalFormula : IEquatable<ChemicalFormula>
     /// <summary>The elements contained, by atomic number.</summary>
     public IEnumerable<Element> Elements => Counts.Keys.Select(Element.Of);
 
+    /// <summary>The number of atoms of an element in one formula unit.</summary>
+    public int Count(Element element) => Counts.GetValueOrDefault((element ?? throw new ArgumentNullException(nameof(element))).AtomicNumber);
+
     /// <summary>The number of atoms of an element.</summary>
     public int Count(string element) => Counts.GetValueOrDefault(Element.Of(element).AtomicNumber);
 
@@ -208,20 +211,27 @@ public sealed class ChemicalFormula : IEquatable<ChemicalFormula>
     // ---- masses -------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The molar mass in g/mol, $M = \sum_i n_i A_i$, exact in the atomic weights used. The mass of the electrons gained
-    /// or lost by an ion is neglected.
+    /// The molar mass $M = \sum_i n_i A_i$, exact in the atomic weights used and reported in kg/mol. The mass of the
+    /// electrons gained or lost by an ion is neglected.
     /// </summary>
-    /// <param name="weights">Atomic weights of the caller: for isotopes, other data, or elements without a standard one.</param>
+    /// <param name="weights">
+    /// Atomic weights of the caller (for isotopes, other data, or elements without a standard one):
+    /// <c>(Element.Of("Tc"), 97.GramsPerMole())</c>; a plain number means kg/mol.
+    /// </param>
     /// <exception cref="InvalidOperationException">An element has no standard atomic weight and none is given.</exception>
-    public Quantity MolarMass(params (string Element, Rational Weight)[] weights)
+    public SiResult<MolarMass> MolarMass(params (Element Element, Si<MolarMass> Weight)[] weights)
     {
-        var sum = Parts(weights).Aggregate(Rational.Zero, (s, p) => s + p.Mass);
+        var sum = Parts(weights).Aggregate(Rational.Zero, (s, p) => s + p.Mass) / 1000;
         Steps.AddValue($"Molar mass of {ToString()}", "M", sum);
-        return new(sum, PhysicalUnit.Parse("g/mol"));
+        return new(Expression.Constant(sum));
     }
 
+    /// <summary>The molar mass with the elements of the atomic weights named by symbol.</summary>
+    public SiResult<MolarMass> MolarMass((string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        MolarMass(Named(first, others));
+
     /// <summary>The share of each element in the mass.</summary>
-    public IReadOnlyDictionary<Element, Rational> MassFractions(params (string Element, Rational Weight)[] weights)
+    public IReadOnlyDictionary<Element, Rational> MassFractions(params (Element Element, Si<MolarMass> Weight)[] weights)
     {
         var parts = Parts(weights);
         var sum = parts.Aggregate(Rational.Zero, (s, p) => s + p.Mass);
@@ -230,9 +240,20 @@ public sealed class ChemicalFormula : IEquatable<ChemicalFormula>
             : parts.ToDictionary(p => p.Element, p => p.Mass / sum);
     }
 
-    private List<(Element Element, Rational Mass)> Parts((string Element, Rational Weight)[] weights)
+    /// <summary>The mass fractions with the elements of the atomic weights named by symbol.</summary>
+    public IReadOnlyDictionary<Element, Rational> MassFractions((string Element, Si<MolarMass> Weight) first, params (string Element, Si<MolarMass> Weight)[] others) =>
+        MassFractions(Named(first, others));
+
+    internal static (Element Element, Si<MolarMass> Weight)[] Named(
+        (string Element, Si<MolarMass> Weight) first, (string Element, Si<MolarMass> Weight)[] others) =>
+        [.. (others ?? []).Prepend(first).Select(w => (Element.Of(w.Element), w.Weight))];
+
+    // the mass of every element in g per mol of the substance
+    private List<(Element Element, Rational Mass)> Parts((Element Element, Si<MolarMass> Weight)[] weights)
     {
-        var own = (weights ?? []).ToDictionary(w => Element.Of(w.Element).AtomicNumber, w => w.Weight);
+        var own = (weights ?? []).ToDictionary(
+            w => (w.Element ?? throw new ArgumentNullException(nameof(weights))).AtomicNumber,
+            w => ChemistryMath.Number(w.Weight.Value, nameof(weights)) * 1000);
         if (own.Values.Any(w => w <= Rational.Zero))
         {
             throw new ArgumentOutOfRangeException(nameof(weights), "Atomic weights are positive.");

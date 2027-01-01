@@ -205,7 +205,9 @@ trivial group, is undecidable in general (Adian–Rabin). Only the abelianisatio
 
 ## Riemannian geometry
 
-A metric $ds^2 = g_{ij}(x)\,dx^i dx^j$ in one chart is a `RiemannianMetric` with symbolic `Expression` components. With the inverse
+The coordinates are variable objects, `new RiemannianMetric([r, theta], g)`, `metric.ChangeCoordinates([u, v], ...)` and
+`metric.GeodesicAcceleration([dr, dtheta])`, and every result contains these objects (names as strings only for input read at
+run time). A metric $ds^2 = g_{ij}(x)\,dx^i dx^j$ in one chart is a `RiemannianMetric` with symbolic `Expression` components. With the inverse
 metric $g^{ij}$ the Levi-Civita connection has the Christoffel symbols
 
 $$
@@ -220,7 +222,10 @@ R^\rho{}_{\sigma\mu\nu} = \partial_\mu\Gamma^\rho_{\nu\sigma} - \partial_\nu\Gam
 $$
 
 the Ricci tensor is $R_{\sigma\nu}=R^\rho{}_{\sigma\rho\nu}$ and the scalar curvature $R=g^{ij}R_{ij}$. Methods `Christoffel()`
-(indexed `[k, i, j]`), `Riemann()`, `Ricci()` and `ScalarCurvature()` return simplified expressions in the coordinate variables.
+(indexed `[k, i, j]`), `Riemann()`, `Ricci()` and `ScalarCurvature()` return tidy expressions in the coordinate variables: after the
+simplifier each entry is brought to a normal form of rational functions with $\sin^2 u + \cos^2 u = 1$, so a flat metric gives the
+constant 0. A 0 is returned only when the numerator cancels exactly; common factors are cancelled, so the formulas are meant where
+the metric is non-degenerate.
 For the unit 2-sphere, $g=\operatorname{diag}(1,\sin^2\theta)$ gives
 $\Gamma^\theta_{\varphi\varphi}=-\sin\theta\cos\theta$, $\Gamma^\varphi_{\theta\varphi}=\cot\theta$ and $R=2$; for the hyperbolic
 upper half-plane $g=(dx^2+dy^2)/y^2$ one gets $\Gamma^x_{xy}=-1/y$, $\Gamma^y_{xx}=1/y$, $\Gamma^y_{yy}=-1/y$ and $R=-2$. Factories:
@@ -229,8 +234,11 @@ upper half-plane $g=(dx^2+dy^2)/y^2$ one gets $\Gamma^x_{xy}=-1/y$, $\Gamma^y_{x
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TopologyExamples.cs#SphereCurvature)]
 
 The symbolic results are exact; evaluating them at a point with trigonometric functions gives approximations to
-`context.Digits` digits. The Core simplifier does not always find the shortest form of a curvature expression, so the tests compare
-values at points.
+`context.Digits` digits.
+
+In your own coordinates, with variable objects:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TopologyExamples.cs#PolarCurvature)]
 
 **Chart transitions.** If $x = \varphi(y)$ expresses the old coordinates through new ones, the metric in the new chart is the pull-back
 
@@ -274,6 +282,8 @@ the Jacobian is singular and an `ArithmeticException` is thrown.
 
 ## Limitations and known issues
 
+* Curvature entries are reduced with rational arithmetic and the identity $\sin^2 u + \cos^2 u = 1$. An entry that vanishes only by
+  another identity (of exponentials, logarithms or hyperbolic functions, for instance) may stay unreduced; it is then not reported as 0.
 * **Combinatorial manifolds of dimension $n \ge 4$:** `IsCombinatorialManifold` proves sphere links by bistellar moves
   only; if a link has the homology of a sphere but the moves fail, it throws `NotSupportedException` (there is no decision
   procedure for the 3-sphere here), while `IsHomologyManifold` works in every dimension.

@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -80,7 +81,7 @@ public static partial class NumericalIntegration
             NumericHelpers.Value("Standard error", @"\varepsilon", error);
         }
 
-        return new IntegrationResult(result, error, samples, "Monte Carlo");
+        return new IntegrationResult(result, error, samples, QuadratureMethod.MonteCarlo);
     }
 
     /// <summary>Monte Carlo integration of a symbolic integrand over a box.</summary>
@@ -179,7 +180,7 @@ public static partial class NumericalIntegration
             NumericHelpers.Value("Standard error over the shifts", @"\varepsilon", error);
         }
 
-        return new IntegrationResult(mean, error, points * shifts, "Quasi-Monte Carlo (Halton)");
+        return new IntegrationResult(mean, error, points * shifts, QuadratureMethod.QuasiMonteCarlo);
     }
 
     /// <summary>Randomised quasi-Monte Carlo integration of a symbolic integrand over a box.</summary>

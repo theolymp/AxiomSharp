@@ -17,24 +17,25 @@ public enum ResonatorStability
 /// Two mirrors at the distance $L$ with the radii $R_1$, $R_2$ (positive: concave; null: plane) and
 /// $g_i = 1 - L/R_i$.
 /// </summary>
-public sealed record Resonator
+/// <remarks>Parameters with a unit take quantities such as <c>500.Nanometers()</c> or <c>30.Degrees()</c>; a plain length is in metres.</remarks>
+public sealed partial record Resonator
 {
     /// <summary>The resonator of length <paramref name="length"/>.</summary>
-    public Resonator(Expression length, Expression? radius1 = null, Expression? radius2 = null)
+    public Resonator(Si<LengthKind> length, Si<LengthKind>? radius1 = null, Si<LengthKind>? radius2 = null)
     {
-        Length = OpticsMath.Positive(length, nameof(length));
-        Radius1 = radius1 is null ? null : OpticsMath.NotZero(radius1, nameof(radius1));
-        Radius2 = radius2 is null ? null : OpticsMath.NotZero(radius2, nameof(radius2));
+        Length = new(OpticsMath.Positive(length, nameof(length)));
+        Radius1 = radius1?.ValueOrNull is { } first ? new(OpticsMath.NotZero(first, nameof(radius1))) : null;
+        Radius2 = radius2?.ValueOrNull is { } second ? new(OpticsMath.NotZero(second, nameof(radius2))) : null;
     }
 
     /// <summary>The mirror distance.</summary>
-    public Expression Length { get; }
+    public SiResult<LengthKind> Length { get; }
 
     /// <summary>Radius of the first mirror, null for a plane one.</summary>
-    public Expression? Radius1 { get; }
+    public SiResult<LengthKind>? Radius1 { get; }
 
     /// <summary>Radius of the second mirror, null for a plane one.</summary>
-    public Expression? Radius2 { get; }
+    public SiResult<LengthKind>? Radius2 { get; }
 
     /// <summary>$g_1 = 1 - L/R_1$.</summary>
     public Expression G1 => Parameter(Radius1);
@@ -42,7 +43,7 @@ public sealed record Resonator
     /// <summary>$g_2 = 1 - L/R_2$.</summary>
     public Expression G2 => Parameter(Radius2);
 
-    private Expression Parameter(Expression? radius) => radius is null ? 1 : (1 - Length / radius).Tidy();
+    private Expression Parameter(SiResult<LengthKind>? radius) => radius is null ? 1 : (1 - Length.Value / radius.Value).Tidy();
 
     /// <summary>$0 &lt; g_1 g_2 &lt; 1$, the condition for a confined beam.</summary>
     public ImmutableArray<Condition> Conditions => [(G1 * G2).Tidy() > 0, (G1 * G2).Tidy() < 1];
@@ -84,8 +85,8 @@ public sealed record Resonator
         var g2 = G2;
         if (OpticsMath.IsZero(g1) && OpticsMath.IsZero(g2))
         {
-            var half = (Length / 2).Tidy();
-            return new((-half).Tidy(), half);
+            var half = (Length.Value / 2).Tidy();
+            return new((Expression)(-half).Tidy(), (Expression)half);
         }
 
         bool numbers = (g1 * g2).Tidy().GetVariables().Count == 0;
@@ -95,8 +96,8 @@ public sealed record Resonator
         }
 
         var n = (g1 + g2 - 2 * g1 * g2).Tidy();
-        var waist = (Length * g2 * (1 - g1) / n).Tidy();
-        var range = (Length * Expression.Sqrt(g1 * g2 * (1 - g1 * g2)) / Expression.Abs(n)).Tidy();
-        return new((-waist).Tidy(), range) { Conditions = numbers ? [] : Conditions };
+        var waist = (Length.Value * g2 * (1 - g1) / n).Tidy();
+        var range = (Length.Value * Expression.Sqrt(g1 * g2 * (1 - g1 * g2)) / Expression.Abs(n)).Tidy();
+        return new((Expression)(-waist).Tidy(), (Expression)range) { Conditions = numbers ? [] : Conditions };
     }
 }

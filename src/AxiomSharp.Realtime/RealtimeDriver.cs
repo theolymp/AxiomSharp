@@ -29,6 +29,12 @@ public sealed class RealtimeDriver<T>
     private readonly BlockClock _clock;
     private int _busy;
 
+    /// <summary>The same with the sample rate given with its unit, such as <c>48.Kilohertz()</c>.</summary>
+    public RealtimeDriver(IReadOnlyList<IBlockProcessor<T>> processors, HertzValue sampleRate, int maxBlockSize, TimeProvider? timeProvider = null)
+        : this(processors, sampleRate.Hertz, maxBlockSize, timeProvider)
+    {
+    }
+
     /// <summary>A driver with one processor per channel.</summary>
     /// <param name="processors">One processor for each channel, all different instances.</param>
     /// <param name="sampleRate">Frames per second.</param>

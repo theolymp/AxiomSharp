@@ -12,7 +12,11 @@ public static partial class AdvancedHypothesisTesting
     /// <param name="StandardError">Its standard error $\sqrt{\hat p(1-\hat p)/N}$ (at least $1/N$).</param>
     /// <param name="Critical">The empirical $\alpha$-quantile of the simulated statistics.</param>
     /// <param name="Samples">The number $N$ of simulated samples.</param>
-    public sealed record MonteCarloPValue(Rational PValue, Rational StandardError, Rational Critical, int Samples);
+    public sealed record MonteCarloPValue(Rational PValue, Rational StandardError, Rational Critical, int Samples)
+    {
+        /// <summary>Always true: a simulation estimates the p-value; <see cref="StandardError"/> says how well.</summary>
+        public bool IsApproximate => true;
+    }
 
     /// <summary>
     /// The null distribution of the Shapiro-Wilk statistic by simulation: the p-value $P(W^\ast \le W)$ for samples of

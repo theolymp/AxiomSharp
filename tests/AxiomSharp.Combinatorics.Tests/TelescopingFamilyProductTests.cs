@@ -70,7 +70,7 @@ public class TelescopingFamilyProductTests
     {
         var cos = InfiniteProducts.Evaluate(Expression.Cos(Halving(X)), K, 1)!;
         Assert.Equal(2, cos.Requirements.Length);
-        Assert.Equal("(sin(x) / x)", cos.Value!.ToString());
+        Assert.Equal("sin(x) / x", cos.Value!.ToString());
         Assert.Empty(InfiniteProducts.Evaluate(Expression.Cos(Halving(One)), K, 1)!.Requirements);
         // Viete: prod_{k >= 1} cos(pi / 2^(k+1)) = 2 / pi
         var viete = InfiniteProducts.Evaluate(Expression.Cos(Expression.Pi / Expression.Pow(Two, K + One)), K, 1)!;

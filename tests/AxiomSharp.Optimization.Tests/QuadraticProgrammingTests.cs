@@ -40,11 +40,11 @@ public class QuadraticProgrammingTests
     public void Infeasible_and_unbounded()
     {
         var q = M([[2, 0], [0, 0]]);
-        Assert.Equal("Infeasible", QuadraticProgramming.Minimize(q, V(0, 0), M([[1, 0], [-1, 0]]), V(0, -1)).Status);
-        Assert.Equal("Infeasible", QuadraticProgramming.Minimize(q, V(0, 1), E: M([[1, 1], [1, 1]]), d: V(0, 1)).Status);
+        Assert.Equal(ProgramStatus.Infeasible, QuadraticProgramming.Minimize(q, V(0, 0), M([[1, 0], [-1, 0]]), V(0, -1)).Status);
+        Assert.Equal(ProgramStatus.Infeasible, QuadraticProgramming.Minimize(q, V(0, 1), E: M([[1, 1], [1, 1]]), d: V(0, 1)).Status);
 
         // x^2 + y falls along -y; with y >= -3 the minimum is -3
-        Assert.Equal("Unbounded", QuadraticProgramming.Minimize(q, V(0, 1)).Status);
+        Assert.Equal(ProgramStatus.Unbounded, QuadraticProgramming.Minimize(q, V(0, 1)).Status);
         var bounded = QuadraticProgramming.Minimize(q, V(0, 1), M([[0, -1]]), V(3));
         Assert.Equal([0, -3], bounded.Point);
         Assert.Equal(-3, bounded.ObjectiveValue);
@@ -86,7 +86,7 @@ public class QuadraticProgrammingTests
                 Rational[][] rows = [.. a, .. e, .. e.Select(v => v.Select(t => -t).ToArray())];
                 bool feasible = rows.Length == 0 || LinearProgramming.SolveInequalityForm(V(new Rational[2 * n]),
                     M([.. rows.Select(v => v.Concat(v.Select(t => -t)).ToArray())]), V([.. b, .. d, .. d.Select(t => -t)])).Optimal;
-                Assert.Equal(feasible ? "Unbounded" : "Infeasible", r.Status);
+                Assert.Equal(feasible ? ProgramStatus.Unbounded : ProgramStatus.Infeasible, r.Status);
                 _ = feasible ? unbounded++ : infeasible++;
                 continue;
             }
@@ -143,7 +143,7 @@ public class QuadraticProgrammingTests
         Assert.Equal([2, -1], line.Point);
         Assert.Equal(3, line.ObjectiveValue);
 
-        Assert.Equal("Infeasible", QuadraticProgramming.MinimizeGlobally(x * y, [.. box, new(x - 3, Equality)], [x, y]).Status);
+        Assert.Equal(ProgramStatus.Infeasible, QuadraticProgramming.MinimizeGlobally(x * y, [.. box, new(x - 3, Equality)], [x, y]).Status);
         Assert.Throws<ArgumentException>(() => QuadraticProgramming.MinimizeGlobally(x * y, [new(x, Inequality)], [x, y]));
 
         // convex problems may have an unbounded feasible set

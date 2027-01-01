@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
     <ProjectReference Include="../AxiomSharp.Streaming/AxiomSharp.Streaming.csproj" />
     <ProjectReference Include="../AxiomSharp.SignalProcessing/AxiomSharp.SignalProcessing.csproj" />
   </ItemGroup>

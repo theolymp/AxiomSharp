@@ -17,7 +17,7 @@ public static partial class ComplexAnalysis
     /// <param name="MinPower">Lowest power computed.</param>
     /// <param name="MaxPower">Highest power computed.</param>
     /// <param name="Terms">The non-zero terms in increasing order of the power.</param>
-    public sealed record ParametricLaurentSeries(ComplexExpression Center, int PoleOrder, int MinPower, int MaxPower, ImmutableArray<LaurentTerm> Terms)
+    public sealed partial record ParametricLaurentSeries(ComplexExpression Center, int PoleOrder, int MinPower, int MaxPower, ImmutableArray<LaurentTerm> Terms)
     {
         /// <summary>
         /// The distances from $z_0$ to the other poles, for general values of the letters: the radius of convergence of the punctured

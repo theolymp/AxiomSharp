@@ -14,7 +14,8 @@ namespace AxiomSharp.Generators;
 /// Gives <c>var x = Var.New();</c> and <c>var x = scope.Variable();</c> the name of the variable they are assigned to:
 /// every such call site is intercepted by a generated method that calls the explicit-name overload with <c>"x"</c>.
 /// Call sites that are not the initializer of a declaration (or the right side of an assignment) keep the unnamed
-/// symbol. Interceptors must be enabled for the namespace <c>AxiomSharp.Generated</c>; the AxiomSharp package does that
+/// symbol. Calls of methods marked <c>[CapturesName]</c> are intercepted the same way and get the name in their
+/// <c>string? name</c> parameter, unless the call passes one. Interceptors must be enabled for the namespace <c>AxiomSharp.Generated</c>; the AxiomSharp package does that
 /// in its build props, otherwise AXS0006 reports each call site that stays unnamed.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -30,14 +31,17 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
 
     /// <summary>One intercepted call: which overload, the captured name and where.</summary>
     private sealed record Site(string Kind, string Name, string? ParameterType, int Version, string Data,
-        string Path, TextSpan Span, LinePositionSpan Lines, string Call);
+        string Path, TextSpan Span, LinePositionSpan Lines, string Call)
+    {
+        /// <summary>For a method marked [CapturesName]: return type, parameter list and body of the interceptor.</summary>
+        public (string Return, string Parameters, string Body)? Method { get; init; }
+    }
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var sites = context.SyntaxProvider
             .CreateSyntaxProvider(
-                static (node, _) => node is InvocationExpressionSyntax { ArgumentList.Arguments.Count: <= 1 } inv
-                                    && MethodName(inv) is "New" or "Variable" or "Indexed" && DeclaredName(inv) is not null,
+                static (node, _) => node is InvocationExpressionSyntax inv && MethodName(inv) is not null && DeclaredName(inv) is not null,
                 static (ctx, ct) => ToSite(ctx, ct))
             .Where(static s => s is not null)
             .Select(static (s, _) => s!);
@@ -69,6 +73,16 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
     {
         var inv = (InvocationExpressionSyntax)ctx.Node;
         if (ctx.SemanticModel.GetSymbolInfo(inv, ct).Symbol is not IMethodSymbol method)
+        {
+            return null;
+        }
+
+        if (method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "AxiomSharp.Core.Expressions.CapturesNameAttribute"))
+        {
+            return ToMethodSite(ctx, inv, method, ct);
+        }
+
+        if (inv.ArgumentList.Arguments.Count > 1 || method.Name is not ("New" or "Variable" or "Indexed"))
         {
             return null;
         }
@@ -109,6 +123,45 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
             inv.SyntaxTree.FilePath, inv.Span, span.Span, inv.ToString());
     }
 
+    private static readonly SymbolDisplayFormat TypeFormat = SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(
+        SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
+    // a non-generic method with a string? name parameter that the call leaves out
+    private static Site? ToMethodSite(GeneratorSyntaxContext ctx, InvocationExpressionSyntax inv, IMethodSymbol method, CancellationToken ct)
+    {
+        var name = method.Parameters.FirstOrDefault(p => p.Name == "name" && p.Type.SpecialType == SpecialType.System_String && p.IsOptional);
+        if (name is null || method.IsGenericMethod || method.ContainingType.IsGenericType || method.IsExtensionMethod
+            || method.Parameters.Any(p => p.RefKind != RefKind.None || p.IsParams && !p.Type.IsRefLikeType && p.Type is not IArrayTypeSymbol)
+            || !ctx.SemanticModel.Compilation.IsSymbolAccessibleWithin(method, ctx.SemanticModel.Compilation.Assembly))
+        {
+            return null;
+        }
+
+        var arguments = inv.ArgumentList.Arguments;
+        if (arguments.Where((a, i) => a.NameColon is null ? i == name.Ordinal : a.NameColon.Name.Identifier.ValueText == "name").Any()
+            || ctx.SemanticModel.GetInterceptableLocation(inv, ct) is not { } location)
+        {
+            return null;
+        }
+
+        string declared = DeclaredName(inv)!;
+        string type = method.ContainingType.ToDisplayString(TypeFormat);
+        var parameters = method.Parameters.Select(p => $"{p.Type.ToDisplayString(TypeFormat)} @{p.Name}").ToList();
+        if (!method.IsStatic)
+        {
+            parameters.Insert(0, $"this {type} self");
+        }
+
+        string literal = SymbolDisplay.FormatLiteral(declared, quote: true);
+        var passed = method.Parameters.Select(p => $"@{p.Name}: {(p.Ordinal == name.Ordinal ? $"@name ?? {literal}" : "@" + p.Name)}");
+        string body = $"{(method.IsStatic ? type : "self")}.{method.Name}({string.Join(", ", passed)})";
+        var span = inv.GetLocation().GetLineSpan();
+        return new Site("Method", declared, null, location.Version, location.Data, inv.SyntaxTree.FilePath, inv.Span, span.Span, inv.ToString())
+        {
+            Method = (method.ReturnType.ToDisplayString(TypeFormat), string.Join(", ", parameters), body),
+        };
+    }
+
     private static void Emit(SourceProductionContext spc, ImmutableArray<Site> sites, bool enabled)
     {
         if (sites.IsEmpty)
@@ -133,7 +186,11 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
         sb.AppendLine("namespace System.Runtime.CompilerServices");
         sb.AppendLine("{");
         sb.AppendLine("    [global::System.AttributeUsage(global::System.AttributeTargets.Method, AllowMultiple = true)]");
-        sb.AppendLine("    file sealed class InterceptsLocationAttribute(int version, string data) : global::System.Attribute { }");
+        sb.AppendLine("    file sealed class InterceptsLocationAttribute : global::System.Attribute");
+        sb.AppendLine("    {");
+        // the compiler reads the arguments; a primary constructor would report them as unread (CS9113)
+        sb.AppendLine("        public InterceptsLocationAttribute(int version, string data) { }");
+        sb.AppendLine("    }");
         sb.AppendLine("}");
         sb.AppendLine();
         sb.AppendLine("namespace " + GeneratedNamespace);
@@ -141,7 +198,7 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
         sb.AppendLine("    file static class VariableNameInterceptors");
         sb.AppendLine("    {");
         // one method per (overload, name); several call sites with the same name share it
-        foreach (var group in sites.GroupBy(s => (s.Kind, s.Name, s.ParameterType)).Select((g, i) => (g, i)))
+        foreach (var group in sites.GroupBy(s => (s.Kind, s.Name, s.ParameterType, s.Method)).Select((g, i) => (g, i)))
         {
             var (key, i) = (group.g.Key, group.i);
             foreach (var s in group.g)
@@ -152,7 +209,11 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
             string name = SymbolDisplay.FormatLiteral(key.Name, quote: true);
             string p = key.ParameterType is null ? "" : $", {key.ParameterType} domain";
             string arg = key.ParameterType is null ? "" : ", domain";
-            if (key.Kind == "Var")
+            if (key.Method is { } m)
+            {
+                sb.AppendLine($"        public static {m.Return} Named{i}({m.Parameters}) => {m.Body};");
+            }
+            else if (key.Kind == "Var")
             {
                 sb.AppendLine($"        public static global::AxiomSharp.Core.Expressions.VariableExpression Named{i}({key.ParameterType} domain) => global::AxiomSharp.Core.Expressions.Var.New({name}, domain);");
             }

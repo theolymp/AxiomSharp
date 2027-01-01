@@ -96,7 +96,7 @@ public class DomainAwareEvaluator
 
         switch (func.FunctionName)
         {
-            case "log" or "ln":
+            case "log" or "ln" or "log10" or "log2":
                 ValidateLogDomain(func.Argument, variables);
                 break;
             case "sqrt":

@@ -14,6 +14,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
   text has to be adapted; LaTeX, Typst and MathML output is unchanged for the same expression tree.
 - [LinearAlgebra] A symbolic 2x2 matrix with trace 0 has the eigenvalues `±sqrt(-det)`: `-sqrt(cosh(1))` instead of
   `-1/2 * sqrt(4 * cosh(1))`.
+- [Calculus] `LimitValue.IsExact` describes `Value`: for an irrational limit such as `e` it is now `false`, although the exact
+  term is known. Code that used it to ask for an exact limit checks `Symbolic` as well.
 
 Chemistry: parameters take quantities with units, a plain number means the coherent SI unit, results with a dimension are
 `SiResult<TKind>`. Masses are in kg and molar masses in kg/mol (before: g and g/mol):
@@ -61,8 +63,6 @@ never guessed: an untyped `Quantity` in `Hz` or `1/s` is refused, `50.Hertz()` m
 | `AcSolution.Omega` | `Expression` | `AngularFrequency` |
 | `Phase`, `InitialVoltage`, `InitialCurrent` | `Expression?` | `Si<Angle>`, `Si<ElectricPotential>`, `Si<ElectricCurrent>`; `ValueOrNull` reads them |
 | `SeriesTermination`, `ParallelTermination` | parameter `driver` | parameter `resistance` |
-| `ResistanceValue`, `CapacitanceValue` | types | `Si<ElectricResistance>`, `Si<Capacitance>` |
-| `Farads()`, `Microfarads()`, `Nanofarads()`, `Picofarads()` | `Quantity` | `Capacitance<T>`; `ToQuantity()` gives the old value |
 | `TemperatureInterval<T>.FromQuantity` | a quantity in °C was read with its offset (20 °C as 293.15 K) | throws |
 
 In Optics, too, every parameter with one physical dimension takes a `Si<TKind>` (plain numbers and expressions mean metres
@@ -157,10 +157,10 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - [Dynamics] `FixedPoints`, `Bifurcations` and `Regions` take a cancellation token; the first two also `SolverOptions` with the work limit.
 - [Astronomy] New module `AxiomSharp.Astronomy` with the nominal constants of the Sun, the Earth and Jupiter
   (IAU 2015 resolution B3) as quantities.
-- [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation
+- [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation.
 - [Astronomy] Circular restricted three-body problem: exact Lagrange points (also as lengths from two masses or gravitational parameters), zero-velocity function, Jacobi constant and linear stability of the triangular points; kind `GravitationalConstant` (G is a measured value and is given by the caller).
 - [Astronomy] Orbits in space: `OrbitState` and `OrbitalElements`, with circular, equatorial and radial motion as types of
-  their own
+  their own.
 - [Astronomy] Orbits in their plane (`Orbit`: ellipse, parabola, hyperbola) with anomalies, Kepler's equation to requested
   digits, Barker's equation in closed form, the position after a time and `OrbitFormulas`.
 - [Units] `Terahertz()`, `FrequencyUnit.Terahertz` and `PhysicalUnit.Terahertz`.
@@ -275,6 +275,7 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 ### Fixed
 
 - [Calculus] The normal form used by the exact algorithms keeps the mark of approximate numbers.
+- [LinearAlgebra] The adjugate of a symbolic 1x1 matrix is 1 (it was 0), so its inverse is no longer 0.
 - [Calculus] `LimitValue.IsExact` is `false` when `Value` is a rounding of an irrational limit (`e`, `ln 2`): the exact
   term is `Symbolic`, and the new `ToExpression()` returns it (or a marked number for an extrapolated limit).
 - [Calculus] `IteratedIntegrals` and field integrals of approximate input are no longer reported as exact, and keep the
