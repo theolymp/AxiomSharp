@@ -124,6 +124,15 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Core] Periodic inequalities such as `sin x > 1/2` or `tan x >= 1` are solved: `InequalityResult.Periodic` holds a
+  `PeriodicIntervalSet` (period and the part of one period) with `Contains`, `Complement`, `Union`, `Intersect` with
+  another periodic set or with a bounded interval, text and LaTeX. For such a result `Solution` throws
+  `InvalidOperationException`; before, solving threw `NotSupportedException`.
+- [Core] Inequalities bounded on both sides may have a bound on a zero (`sin x > 0` with `0 < x < 10`), and the domain of
+  the variable serves as a missing bound. A closed form is searched once per function instead of once per root.
+- [Core] More equations are solved: products with a sine or cosine factor (`x sin x = 0`, the union over the factors),
+  `sin(r/x^2) = c`, `e^(1/x) = c`, `sqrt(x^2) = x` as a condition, proofs that `erf(x) = 1` or `tanh x = 1` have no
+  solution, and `arccos(x/(1 + x^2)) > 0` as all reals.
 - [Earth] New module `AxiomSharp.Earth`: ellipsoids and geodetic coordinates, geodesics to a chosen number of digits, great circles and rhumb lines.
 - [Earth] Map projections with inverse and distortion: Mercator, transverse Mercator with UTM zones, Lambert conformal conic, Albers, azimuthal and sinusoidal.
 - [Earth] Hydrostatic atmosphere layers, potential temperature, dew point, geostrophic wind and linear water waves.
@@ -265,6 +274,7 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Fixed
 
+- [Calculus] The normal form used by the exact algorithms keeps the mark of approximate numbers.
 - [Calculus] `LimitValue.IsExact` is `false` when `Value` is a rounding of an irrational limit (`e`, `ln 2`): the exact
   term is `Symbolic`, and the new `ToExpression()` returns it (or a marked number for an extrapolated limit).
 - [Calculus] `IteratedIntegrals` and field integrals of approximate input are no longer reported as exact, and keep the
