@@ -7,6 +7,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Statistics] Measured values with standard uncertainty and units (`Measured`: readings, tolerances, notation `1.234(5)`)
+  and propagation through any formula by exact derivatives with correlations, budget, Welch-Satterthwaite, second-order terms
+  and a seeded Monte Carlo check.
+- [Statistics] Curve fitting (`CurveFit.Of`): models linear in their parameters are solved exactly, others by
+  Levenberg-Marquardt; parameters come with covariance, units, bounds, prediction band, chi squared, AIC and BIC.
+
 ## [0.1.0-alpha.47] - 2027-01-01
 
 ### Added
