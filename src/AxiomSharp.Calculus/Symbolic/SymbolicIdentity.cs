@@ -20,6 +20,9 @@ internal static class SymbolicIdentity
         [new(17, 12), new(-2, 3), new(7, 9), new(10, 7)],
     ];
 
+    // digits up to which a small value is examined
+    internal const int ProofDigits = 500;
+
     public static bool IsZero(Expression e)
     {
         var t = e.Tidy();
@@ -61,6 +64,12 @@ internal static class SymbolicIdentity
                     ctx = ctx.With(vars[i], pt[i % pt.Length] + shift);
                 }
                 if (Rational.Abs(t.Evaluate(ctx)) > tol)
+                {
+                    return false;
+                }
+
+                // a value that is small but proved not to be 0, such as exp(-200) x, is no identity
+                if (ok == 0 && BallEvaluator.Sign(t, ctx, ProofDigits) is NumberSign.Positive or NumberSign.Negative)
                 {
                     return false;
                 }

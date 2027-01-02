@@ -315,6 +315,14 @@ functions among them. Measured on one machine (.NET 10, 400 points, Release, med
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PlotGeometryExamples.cs#CurveEvaluation)]
 
+## Codes and modulation
+
+`CommunicationPlots` draws the tree of a Huffman code (`Tree`), a trellis with its surviving and chosen paths
+(`Trellis`), a constellation with seeded noise (`Scatter`), bit error rate curves (`ErrorRates`) and an eye diagram
+(`Eye`). The first two return SVG text, the others an `SvgPlot`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#Modulation)]
+
 ## Exact vs. approximate
 
 Plotting is purely numerical: samples and pixel positions are `double` (`SvgPlot`) or `float` (Skia).
@@ -326,6 +334,8 @@ as fractions). Nothing in this module returns exact values for further computati
 No open gaps are known. The properties that follow from sampling, from the optional native library and from the viewer
 choosing the font are described in the sections above (native Skia under *Installation*, glyph widths under
 *ExpressionRenderer* and *SvgPlot*, the resolution of the break detection under *Function graphs with poles and jumps*).
+
+- Code trees are drawn up to 256 leaves, trellises up to 64 states and 100 steps.
 
 ## See also
 

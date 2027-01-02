@@ -252,10 +252,12 @@ with Hensel lifting**:
    Applied to the two halves of the factor list recursively, this lifts all $u_i$ to $U_i$ with
    $F \equiv U_1 \cdots U_r \pmod{p^k}$, $p^k > 2B$.
 5. *Recombination.* Every monic factor of $F$ over $\mathbb{Z}$ is congruent to a product of some $U_i$, and as its
-   coefficients lie in $[-B, B]$ it *equals* that product in symmetric residues $(-p^k/2, p^k/2]$. For $r \le 8$ modular
+   coefficients lie in $[-B, B]$ it *equals* that product in symmetric residues $(-p^k/2, p^k/2]$. Factorisations modulo
+   several primes restrict the degrees a factor over $\mathbb{Z}$ can have; only subsets of such a degree whose constant
+   terms multiply to a divisor of $F(0)$ are divided out. For $r \le 12$ modular
    factors, subsets of $1, 2, \dots$ factors are tested by exact division; a dividing product is irreducible (smaller subsets
    were already excluded), and when no subset of at most half of the remaining factors divides, the rest is irreducible.
-6. *Lattice recombination* (van Hoeij's knapsack method, for $r \gt 8$, where the subset search would need up to
+6. *Lattice recombination* (van Hoeij's knapsack method, for $r \gt 12$, where the subset search would need up to
    $2^{r-1}$ tests). A factor $g = \prod_{i \in S} U_i$ over $\mathbb{Z}$ is described by its 0/1 vector $e_S \in \{0,1\}^r$.
    The power sums $\operatorname{Tr}_j(g) = \sum_{g(\alpha) = 0} \alpha^j$ are integers with
    $\operatorname{Tr}_j(g) = \sum_{i \in S} \operatorname{Tr}_j(U_i)$ and $\lvert\operatorname{Tr}_j(g)\rvert \le n R^j$, where
@@ -1046,6 +1048,31 @@ computes parameterised cyclic redundancy checks of up to 64 bits.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CodingTheoryExamples.cs#CyclicCodes)]
 
+## Convolutional codes
+
+A `ConvolutionalCode` of rate $1/n$ is given by generator polynomials in the delay $D$ over $\mathrm{GF}(2)$, output $j$
+at time $t$ being $\sum_k g_{j,k}u_{t-k}$. `StateDiagram()` lists the branches, `Encode` appends a zero tail unless
+told otherwise.
+
+- `FreeDistance` is the weight of the lightest path that leaves state $0$ and returns (shortest path search).
+- `TransferFunction()` is the exact rational function $T(W)=\sum_d a_dW^d$ of these first return paths. Numerator and
+  denominator have degree at most $2^mn$, so the counts $a_0,\dots,a_{2\cdot 2^mn+1}$ determine them.
+- A code is catastrophic (finitely many channel errors can cause infinitely many bit errors) exactly if the greatest
+  common divisor of the generators is not a power of $D$; `IsCatastrophic` decides it.
+- `Decode` (hard decisions, Hamming distance) and `DecodeSoft` (log-likelihood ratios, positive for $0$) are maximum
+  likelihood (Viterbi). The result has message, code word, state path, metric, `IsUnique` and the surviving path into
+  every state.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#ConvolutionalCode)]
+
+## Low-density parity-check codes
+
+An `LdpcCode` is given by the bit positions of its checks, or as the array code of a prime $p$ (circulant blocks shifted by
+$ab \bmod p$, no cycles of length $4$). Rank, dimension and rate are exact; `Girth` is the shortest cycle of the Tanner
+graph. `BitFlip` and `SumProduct` return an `LdpcDecoding` whose `Status` is `Decoded` only if all checks are satisfied.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#Ldpc)]
+
 ## Exact vs. approximate
 
 Everything is exact: residues are `int`, matrices hold `Rational`, so there is no floating-point error.
@@ -1129,6 +1156,12 @@ Open gaps that need substantial new algorithms:
   `SyndromeDecode`, are limited to $2^{22}$ words (beyond that an exception is thrown).
 
 * **BCH codes** are narrow-sense and over prime fields only, with a splitting field of at most $2^{16}$ elements.
+
+- Convolutional codes have rate $1/n$ without feedback, memory at most 16 and at most 8 generators; no puncturing and no
+  list decoding. The transfer function is computed while states times generators is at most 512.
+- `Decoded` means that the word is a code word, not that it is the one that was sent. Sum-product runs in binary floating
+  point with messages limited to $\pm30$ and is a heuristic on graphs with cycles. `LdpcCode.Encode` is dense
+  elimination, meant for codes up to some thousand bits.
 
 ## See also
 

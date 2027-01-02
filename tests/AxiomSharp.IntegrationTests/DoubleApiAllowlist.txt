@@ -100,3 +100,7 @@ AxiomSharp.Colors.ColorBlocks.SrgbToLinear | float/double pixel buffers; exact: 
 AxiomSharp.Colors.ColorBlocks.LinearToSrgb | float pixel buffers to 8-bit codes; exact: SrgbTransfer.FromLinear and Quantization.Quantize
 AxiomSharp.Colors.ColorBlocks.ToOklab | float pixel buffers; exact: Srgb<Rational>.ToOklab
 AxiomSharp.Colors.ColorBlocks.ToSrgb | float pixel buffers; exact: Oklab<Rational>.ToSrgb
+
+# drawing samples of an eye diagram
+AxiomSharp.Statistics.EyeDiagram.* | floating samples of traces to be drawn; exact: RaisedCosine.At and the Rational symbols
+AxiomSharp.Earth.GeographicPosition.DistancesTo | bulk double path over spans; the exact path is DistanceTo, one point at a time

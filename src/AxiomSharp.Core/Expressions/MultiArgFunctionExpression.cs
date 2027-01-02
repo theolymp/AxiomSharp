@@ -65,6 +65,60 @@ public record MultiArgFunctionExpression : FunctionExpression
         throw new NotSupportedException($"Function '{FunctionName}' with {values.Length} arguments cannot be evaluated numerically.{needs}");
     }
 
+    // min and max move at most as far as their arguments, atan2 by 1/r per unit; other functions are compared at two accuracies.
+    internal override Ball EvaluateBall(in BallState state)
+    {
+        var name = FunctionName.ToLowerInvariant();
+        if (GetType() != typeof(MultiArgFunctionExpression) || name is not ("min" or "max" or "atan2"))
+        {
+            return base.EvaluateBall(state);
+        }
+
+        var balls = new Ball[Args.Length];
+        var values = new Rational[Args.Length];
+        var error = double.NegativeInfinity;
+        var flags = BallFlags.None;
+        for (int i = 0; i < balls.Length; i++)
+        {
+            balls[i] = BallEvaluator.Child(Args[i], state);
+            if (balls[i].IsUnknown)
+            {
+                return Ball.Unknown(balls[i].Flags);
+            }
+
+            values[i] = balls[i].Value;
+            error = Math.Max(error, balls[i].Error);
+            flags |= balls[i].Flags;
+        }
+
+        if (!FunctionRegistry.TryGet(FunctionName, values.Length, out var function))
+        {
+            return base.EvaluateBall(state);
+        }
+
+        var value = function(values, state.Context);
+        if (name != "atan2")
+        {
+            return new Ball(value, error, flags);
+        }
+
+        var kernel = BallEvaluator.Kernel(state.Digits);
+        if (double.IsNegativeInfinity(error))
+        {
+            return new Ball(value, values[0].IsZero && values[1].IsPositive ? double.NegativeInfinity : kernel, flags);
+        }
+
+        // away from the origin and from the cut on the negative axis
+        var (y, x) = (values[0], values[1]);
+        var size = Math.Max(Ball.Lower(x), Ball.Lower(y));
+        if (size < error + 1 || (x.IsNegative && !balls[0].IsExact && Ball.Lower(y) < error + 1))
+        {
+            return Ball.Unknown(flags);
+        }
+
+        return new Ball(value, Ball.Add(error + 3 - size, kernel), flags);
+    }
+
     /// <inheritdoc/>
     public override IReadOnlyList<Expression> GetChildren() => Args;
 

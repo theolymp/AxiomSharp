@@ -36,6 +36,14 @@ double heterozygotes in coupling give the double recessive with probability $(1-
 `HardyWeinberg` goes from allele to genotype frequencies and back (counts, recessive share, heterozygote share) and has the
 exact two-sided test for two or more alleles. `Pedigree` computes kinship and inbreeding coefficients and refuses cycles.
 
+## Sex linkage, pedigrees and counts
+
+`XLinkedCross` crosses a gene on the X chromosome. `PedigreeAnalysis` gives exact probabilities of genotypes and traits in a
+`Pedigree` given what is observed, by enumeration, for autosomal and X-linked genes. `Cross.ChiSquare` tests counted
+offspring against a cross and `Cross.PunnettSvg` draws the square.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Pedigrees)]
+
 ## Small populations
 
 `Moran` and `WrightFisher` follow the number of copies of one of two alleles, with relative fitness $r$. Moran has sums for the
@@ -133,6 +141,9 @@ of 5 µs to better than 2 µs, and so do the runs with 10 µs and 5 µs.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BiologyExamples.cs#Axon)]
 
 ## Limitations and known issues
+
+- Pedigree analysis: one gene, Hardy-Weinberg founders, full penetrance; exact enumeration up to 2,000,000 genotype
+  combinations. X-linked crosses cover one gene. Punnett squares up to 16 gametes per parent.
 
 * Trees: distance methods and parsimony on a given tree only; there is no search for the most parsimonious tree and no
   likelihood. A matrix has at most 200 taxa; ties are broken by the order of the taxa and reported. Neighbour joining can

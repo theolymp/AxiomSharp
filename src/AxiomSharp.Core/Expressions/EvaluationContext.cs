@@ -50,8 +50,20 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
 
     /// <summary>
     /// Accuracy in decimal digits for results that are not rational (roots, $\pi$, $e^x$, $\sin x$, …):
-    /// the absolute error is below $10^{-\text{Digits}}$. Rational results are always exact.
+    /// <c>Evaluate</c> returns a value within $10^{-\text{Digits}}$ of the true one, also through a whole expression: every step
+    /// carries a bound of its error, and more working digits are used until the bound is small enough
+    /// (<see cref="AccuracyException"/> if it cannot be). Rational results are exact.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A registered function without a Lipschitz constant and node types of other modules are compared at two accuracies: that
+    /// is a check, not a proof.
+    /// </para>
+    /// <para>
+    /// <c>Compile</c>, <c>EvaluateStepwise</c>, quantities with units and complex values do not give this guarantee: they compute
+    /// each step with the accuracy of the context (or of the number type) and errors can grow from step to step.
+    /// </para>
+    /// </remarks>
     public int Digits { get; }
 
     /// <summary>User-defined unary functions by name (take precedence over <see cref="FunctionRegistry"/>).</summary>
@@ -126,6 +138,26 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     /// <summary>Returns a copy with a user-defined function, usable as <c>Expression.Function(name, x)</c>.</summary>
     public EvaluationContext WithFunction(string name, Func<Rational, Rational> function)
         => WithFunction(name, (x, _) => function(x));
+
+    /// <summary>
+    /// Returns a copy with a user-defined function and a Lipschitz constant $L$: $|f(a) - f(b)| \le L\,|a - b|$ for all arguments
+    /// that occur. With it an inexact argument still has a proved error bound.
+    /// </summary>
+    /// <remarks>The function must return values within $10^{-d}$ of the true ones for the context accuracy $d$.</remarks>
+    public EvaluationContext WithFunction(string name, Func<Rational, Rational> function, Rational lipschitz)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        Func<Rational, EvaluationContext, Rational> bounded = (x, _) => function(x);
+        LipschitzConstants.Set(bounded, lipschitz);
+        return WithFunction(name, bounded);
+    }
+
+    // The Lipschitz constant of the function that a name stands for here.
+    internal Rational? LipschitzOf(string name)
+        => Functions.TryGetValue(name, out var function) || FunctionRegistry.TryGet(name, out function) ? LipschitzConstants.Get(function) : null;
+
+    // The accuracy of the working digits of a refinement, which may pass the public limit.
+    internal EvaluationContext WithWorkingDigits(int digits) => new(_values, _symbolValues, digits, Functions, _numeric);
 
     /// <summary>Returns a copy with a user-defined function that can use the context (e.g. its accuracy).</summary>
     public EvaluationContext WithFunction(string name, Func<Rational, EvaluationContext, Rational> function)
@@ -313,6 +345,18 @@ public static class FunctionRegistry
     private static FrozenDictionary<(string Name, int Arguments), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>> _several = BuiltInSeveral;
 
     /// <summary>
+    /// Registers a function with a Lipschitz constant $L$: $|f(a) - f(b)| \le L\,|a - b|$ for all arguments that occur. With it
+    /// an inexact argument still has a proved error bound; without it the value counts as checked, not proved.
+    /// </summary>
+    public static void Register(string name, Func<Rational, EvaluationContext, Rational> function, Rational lipschitz)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        Func<Rational, EvaluationContext, Rational> bounded = (x, context) => function(x, context);
+        LipschitzConstants.Set(bounded, lipschitz);
+        Register(name, bounded);
+    }
+
+    /// <summary>
     /// Registers (or replaces) a function of <paramref name="arguments"/> arguments (two or more), used by
     /// <see cref="MultiArgFunctionExpression"/>.
     /// </summary>
@@ -492,9 +536,9 @@ public static class FunctionRegistry
             ["sin"] = (x, c) => RationalMath.Sin(x, c.Digits),
             ["cos"] = (x, c) => RationalMath.Cos(x, c.Digits),
             ["tan"] = (x, c) => RationalMath.Tan(x, c.Digits),
-            ["cot"] = (x, c) => Inv(RationalMath.Tan(x, c.Digits + 10), "cot"),
-            ["sec"] = (x, c) => Inv(RationalMath.Cos(x, c.Digits + 10), "sec"),
-            ["csc"] = (x, c) => Inv(RationalMath.Sin(x, c.Digits + 10), "csc"),
+            ["cot"] = (x, c) => RationalMath.Reciprocal(RationalMath.Tan, x, c.Digits, "cot", poleAtZero: true),
+            ["sec"] = (x, c) => RationalMath.Reciprocal(RationalMath.Cos, x, c.Digits, "sec", poleAtZero: false),
+            ["csc"] = (x, c) => RationalMath.Reciprocal(RationalMath.Sin, x, c.Digits, "csc", poleAtZero: true),
             ["arcsin"] = (x, c) => RationalMath.Asin(x, c.Digits),
             ["arccos"] = (x, c) => RationalMath.Acos(x, c.Digits),
             ["arctan"] = (x, c) => RationalMath.Atan(x, c.Digits),
@@ -502,13 +546,15 @@ public static class FunctionRegistry
             ["sinh"] = (x, c) => RationalMath.Sinh(x, c.Digits),
             ["cosh"] = (x, c) => RationalMath.Cosh(x, c.Digits),
             ["tanh"] = (x, c) => RationalMath.Tanh(x, c.Digits),
-            ["coth"] = (x, c) => Inv(RationalMath.Tanh(x, c.Digits + 10), "coth"),
-            ["sech"] = (x, c) => Inv(RationalMath.Cosh(x, c.Digits + 10), "sech"),
-            ["csch"] = (x, c) => Inv(RationalMath.Sinh(x, c.Digits + 10), "csch"),
+            ["coth"] = (x, c) => RationalMath.Reciprocal(RationalMath.Tanh, x, c.Digits, "coth", poleAtZero: true),
+            ["sech"] = (x, c) => RationalMath.Reciprocal(RationalMath.Cosh, x, c.Digits, "sech", poleAtZero: false),
+            ["csch"] = (x, c) => RationalMath.Reciprocal(RationalMath.Sinh, x, c.Digits, "csch", poleAtZero: true),
             ["lambertw"] = (x, c) => RationalMath.LambertW(x, c.Digits),
             ["lambertwm"] = (x, c) => RationalMath.LambertWm1(x, c.Digits),
             // area functions: arsinh x = ln(x + √(x²+1)), arcosh x = ln(x + √(x²-1)), artanh x = ½ ln((1+x)/(1-x))
-            ["arsinh"] = (x, c) => RationalMath.Ln(x + RationalMath.Sqrt(x * x + 1, c.Digits + 10), c.Digits),
+            // odd: for large negative x the sum x + sqrt(x² + 1) would cancel
+            ["arsinh"] = (x, c) => x < -16 ? -RationalMath.Ln(-x + RationalMath.Sqrt(x * x + 1, c.Digits + 10), c.Digits)
+                : RationalMath.Ln(x + RationalMath.Sqrt(x * x + 1, c.Digits + 10), c.Digits),
             ["arcosh"] = (x, c) => x < 1 ? throw new ArgumentOutOfRangeException(nameof(x), "arcosh requires x ≥ 1.")
                 : RationalMath.Ln(x + RationalMath.Sqrt(x * x - 1, c.Digits + 10), c.Digits),
             ["artanh"] = (x, c) => Rational.Abs(x) >= 1 ? throw new ArgumentOutOfRangeException(nameof(x), "artanh requires |x| < 1.")
@@ -540,4 +586,22 @@ public static class FunctionRegistry
         f["acoth"] = f["arccoth"] = f["arcoth"]; f["asech"] = f["arcsech"] = f["arsech"]; f["acsch"] = f["arccsch"] = f["arcsch"];
         return f;
     }
+}
+
+// Lipschitz constants of registered functions, by delegate.
+internal static class LipschitzConstants
+{
+    private static readonly ConditionalWeakTable<Delegate, StrongBox<Rational>> Table = [];
+
+    public static void Set(Delegate function, Rational constant)
+    {
+        if (constant.IsNegative)
+        {
+            throw new ArgumentOutOfRangeException(nameof(constant), "A Lipschitz constant is not negative.");
+        }
+
+        Table.AddOrUpdate(function, new StrongBox<Rational>(constant));
+    }
+
+    public static Rational? Get(Delegate function) => Table.TryGetValue(function, out var box) ? box.Value : null;
 }

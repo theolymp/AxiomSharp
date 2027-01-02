@@ -39,6 +39,11 @@ internal static partial class FunctionInversion
             (common, shifts) = (CommonAngle(variableParts, f, variable), constants);
         }
 
+        if (common is null && LetterAngle(arguments, f, variable) is var (angle, angleMultiples, angleShifts))
+        {
+            (common, shifts) = ((angle, angleMultiples), angleShifts);
+        }
+
         if (common is not var (u, multiples))
         {
             return null;
@@ -212,12 +217,13 @@ internal static partial class FunctionInversion
         if (SolveForReals(equation, variable) is { } poly)
         {
             exact &= poly.IsExact;
-            foreach (var root in poly.Roots)
+            var solved = value.GetVariables().Contains(PeriodParameter) ? [.. poly.Roots.Select(PlainSum)] : poly.Roots.ToList();
+            foreach (var root in solved)
             {
                 owners.Add(root, mine);
             }
 
-            return [.. poly.Roots];
+            return solved;
         }
 
         if (Solve(equation, variable, depth + 1) is not { } nested)
@@ -235,6 +241,71 @@ internal static partial class FunctionInversion
         }
 
         return [.. nested.Roots];
+    }
+
+    // a family of a linear argument comes out as -(-k - 2n pi) or c (-k - 2n pi), with a slope also as a quotient of such:
+    // multiply the constant into the terms
+    private static Expression PlainSum(Expression root)
+    {
+        if (root is DivideExpression quotient)
+        {
+            bool negated = quotient.Right is NegateExpression;
+            var divisor = negated ? ((NegateExpression)quotient.Right).Operand : quotient.Right;
+            var dividend = quotient.Left;
+            if (negated && dividend is NegateExpression { Operand: AddExpression or SubtractExpression } inner)
+            {
+                // -(a) / -b = a / b
+                return inner.Operand / divisor;
+            }
+
+            var plain = PlainSum(dividend);
+            return ReferenceEquals(plain, dividend) ? root : plain / quotient.Right;
+        }
+
+        bool nested = root is NegateExpression { Operand: AddExpression or SubtractExpression }
+            or MultiplyExpression { Left: ConstantExpression, Right: AddExpression or SubtractExpression };
+        if (!nested)
+        {
+            return root;
+        }
+
+        var terms = new List<(Rational Factor, Expression Term)>();
+        Collect(root, Rational.One);
+        Expression? sum = null;
+        foreach (var (factor, term) in terms)
+        {
+            var size = factor.IsNegative ? -factor : factor;
+            var part = size == Rational.One ? term : (Expression.Constant(size) * term).Simplify();
+            sum = sum is null
+                ? factor.IsNegative ? -part : part
+                : factor.IsNegative ? sum - part : sum + part;
+        }
+
+        return sum ?? root;
+
+        void Collect(Expression e, Rational factor)
+        {
+            switch (e)
+            {
+                case NegateExpression negate:
+                    Collect(negate.Operand, -factor);
+                    break;
+                case AddExpression add:
+                    Collect(add.Left, factor);
+                    Collect(add.Right, factor);
+                    break;
+                case SubtractExpression subtract:
+                    Collect(subtract.Left, factor);
+                    Collect(subtract.Right, -factor);
+                    break;
+                case MultiplyExpression { Left: ConstantExpression { Value: var c } } product:
+                    Collect(product.Right, factor * c);
+                    break;
+                default:
+                    terms.Add((factor, e));
+                    break;
+            }
+        }
     }
 
     // every argument as a polynomial in the variable with rational coefficients plus a constant; null: not possible or no constant
@@ -283,6 +354,110 @@ internal static partial class FunctionInversion
 
         return constants.All(c => c is null) ? null : (parts, constants);
     }
+
+    // arguments q_i (a x + h) + r_i with rational q_i, a slope a and a shift h that may contain letters (they are the same
+    // for every argument) and real constants r_i without letters: the angle is u = unit (a x + h), the constants are shifts
+    private static (Expression U, List<int> Multiples, Expression?[] Shifts)? LetterAngle(List<Expression> arguments, Expression f, string variable)
+    {
+        var slopes = new List<Expression>();
+        var letters = new List<Expression>();
+        var numbers = new List<Expression>();
+        foreach (var argument in arguments)
+        {
+            if (LinearWithLetters(argument, variable) is not var (slope, letter, number))
+            {
+                return null;
+            }
+
+            slopes.Add(slope);
+            letters.Add(letter);
+            numbers.Add(number);
+        }
+
+        if (slopes.All(a => a.GetVariables().IsEmpty) && letters.All(h => h.IsZero))
+        {
+            return null;
+        }
+
+        var (first, shift) = (slopes[0], letters[0]);
+        if (first is ConstantExpression { Value.IsNegative: true } or NegateExpression)
+        {
+            (first, shift) = ((-first).Simplify(), (-shift).Simplify());
+        }
+
+        var ratios = new List<Rational>();
+        for (int i = 0; i < arguments.Count; i++)
+        {
+            if ((slopes[i] / first).Simplify() is not ConstantExpression { Value: var q }
+                || !(slopes[i] - q * first).Expand().Simplify().IsZero
+                || !(letters[i] - q * shift).Expand().Simplify().IsZero)
+            {
+                return null;
+            }
+
+            ratios.Add(q);
+        }
+
+        var denominator = ratios.Aggregate(BigInteger.One, (l, q) => l / BigInteger.GreatestCommonDivisor(l, q.Denominator) * q.Denominator);
+        var numerator = ratios.Aggregate(BigInteger.Zero, (d, q) => BigInteger.GreatestCommonDivisor(d, (q * denominator).Numerator));
+        var unit = new Rational(numerator, denominator);
+        if (ratios.Any(q => Rational.Abs(q / unit) > MaxAngleMultiple))
+        {
+            return null;
+        }
+
+        var x = VariableNode(f, variable)!;
+        var u = (Expression.Constant(unit) * first * x + Expression.Constant(unit) * shift).Simplify();
+        return (u, [.. ratios.Select(q => (int)(q / unit).Numerator)], [.. numbers.Select(r => r.IsZero ? null : r)]);
+    }
+
+    // argument = slope x + letter + number: the slope may contain letters, 'letter' is the part of the constant term with
+    // letters and 'number' the part without; null: not linear in the variable or not real for all real values of the letters
+    internal static (Expression Slope, Expression Letter, Expression Number)? LinearWithLetters(Expression argument, string variable)
+    {
+        if (PolynomialSolver.Coefficients(argument, variable) is not { } coefficients || coefficients.Keys.Any(d => d > 1)
+            || !coefficients.TryGetValue(1, out var slope) || !IsRealForRealLetters(slope = slope.Simplify()) || slope.IsZero)
+        {
+            return null;
+        }
+
+        Expression letter = Expression.Constant(Rational.Zero), number = Expression.Constant(Rational.Zero);
+        foreach (var (term, negated) in Terms(coefficients.GetValueOrDefault(0, Expression.Constant(Rational.Zero)).Simplify().Expand().Simplify(), false))
+        {
+            var signed = negated ? -term : term;
+            if (term.GetVariables().IsEmpty)
+            {
+                number += signed;
+            }
+            else
+            {
+                letter += signed;
+            }
+        }
+
+        (letter, number) = (letter.Simplify(), number.Simplify());
+        return IsRealForRealLetters(letter) && (number.IsZero || ValueOf(number) is not null) ? (slope, letter, number) : null;
+
+        static IEnumerable<(Expression Term, bool Negated)> Terms(Expression e, bool negated) => e switch
+        {
+            AddExpression add => Terms(add.Left, negated).Concat(Terms(add.Right, negated)),
+            SubtractExpression subtract => Terms(subtract.Left, negated).Concat(Terms(subtract.Right, !negated)),
+            NegateExpression negate => Terms(negate.Operand, !negated),
+            _ => [(e, negated)],
+        };
+    }
+
+    // arithmetic in real letters and real constants, which is real wherever it is defined
+    private static bool IsRealForRealLetters(Expression e) => e.GetVariables().IsEmpty
+        ? ValueOf(e) is not null
+        : e switch
+        {
+            VariableExpression v => v.Name != "i",
+            AddExpression or SubtractExpression or MultiplyExpression or DivideExpression or NegateExpression => e.GetChildren().All(IsRealForRealLetters),
+            PowerExpression { Exponent: ConstantExpression { Value.IsInteger: true } } p => IsRealForRealLetters(p.Base),
+            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Exp } g => IsRealForRealLetters(g.Argument),
+            _ => false,
+        };
 
     // arguments n_i u with integers n_i and one polynomial u with rational coefficients
     private static (Expression U, List<int> Multiples)? CommonAngle(List<Expression> arguments, Expression f, string variable)

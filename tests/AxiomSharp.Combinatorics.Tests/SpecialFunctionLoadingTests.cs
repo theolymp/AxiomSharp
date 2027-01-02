@@ -66,9 +66,10 @@ public class SpecialFunctionLoadingTests
         Assert.Equal(true, find.Invoke(null, bessel));                                           // the module's own functions are there
     }
 
-    // Register and TryGet have an overload for functions of several arguments
+    // Register and TryGet have an overload for functions of several arguments; Register also one with a Lipschitz constant
     private static MethodInfo Method(Type type, string name, int parameters) =>
-        type.GetMethods().Single(m => m.Name == name && !m.IsGenericMethod && m.GetParameters().Length == parameters);
+        type.GetMethods().Single(m => m.Name == name && !m.IsGenericMethod && m.GetParameters().Length == parameters
+            && m.GetParameters()[^1].ParameterType.Name != "Rational");
 
     private static (FreshContext Context, Type Number, object Evaluation) Fresh()
     {

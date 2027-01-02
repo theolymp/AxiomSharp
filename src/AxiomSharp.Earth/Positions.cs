@@ -230,7 +230,7 @@ internal readonly record struct Places(int Digits, Rational Shifted)
 }
 
 /// <summary>A position in geographic coordinates.</summary>
-public sealed record GeographicPosition : Position
+public sealed partial record GeographicPosition : Position
 {
     private readonly GeodeticPoint _full;
 

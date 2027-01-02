@@ -10,7 +10,14 @@ internal static partial class LimitAlgebra
     private static int? SignAt(Expression e, string x, Rational t)
     {
         var context = Ctx.WithDigits(80).With(x, t);
-        return Guarded<int>(() => HasVariablePower(e, x) ? Scaled.Of(e, x, context)?.Sign : e.Evaluate(context).Numerator.Sign);
+        return Guarded<int>(() => HasVariablePower(e, x) ? Scaled.Of(e, x, context)?.Sign
+            : BallEvaluator.Sign(e, context, SymbolicIdentity.ProofDigits, compared: true) switch
+            {
+                NumberSign.Positive => 1,
+                NumberSign.Negative => -1,
+                NumberSign.Zero => 0,
+                _ => null,
+            });
     }
 
     /// <summary>

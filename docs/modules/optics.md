@@ -65,6 +65,9 @@ half waves stay numbers, so long mirrors are exact; other phases give expression
 that use `Reflectance(digits)` and `Transmittance(digits)`. A layer given by its phase has no thickness: a stack of them
 changes wavelength with `Detuned`, which moves all layers, and refuses `AtWavelength`.
 
+For plots, `Reflectance(wavelengths, result)` and `Transmittance(wavelengths, result)` fill a span in `double` arithmetic
+for many wavelengths (metres as plain numbers, or lengths with units); the exact path stays the reference.
+
 ## Dispersion and prisms
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OpticsExamples.cs#Glass)]

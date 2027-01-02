@@ -18,7 +18,8 @@ internal static class PiecewiseConditions
     public static InequalityResult? Solve(Expression f, VariableExpression x)
     {
         var found = Branches(f, x);
-        if (found is null || !found.Families.IsDefaultOrEmpty || found.Periodic is not null || found.Mixture is not null || found.Solution.IsEmpty)
+        if (found is null || !found.Families.IsDefaultOrEmpty || found.Periodic is not null || found.Mixture is not null || found.Shifted is not null
+            || found.Solution.IsEmpty)
         {
             return found;
         }

@@ -155,6 +155,11 @@ public class SiParameterTests
     [InlineData("Part.Capacitor(1, 2.Volts(), \"c\")", null)]
     [InlineData("Part.VoltageSource(12, null)", null)]
     [InlineData("Part.VoltageSource(12.Volts(), x, 2, \"u\")", null)]
+    [InlineData("new InductionMachine(230, 50, 2, new StatorWinding(1, 2), 60, new RotorWinding(1, 2))", null)]
+    [InlineData("new InductionMachine(230, 50, 2, new RotorWinding(1, 2), 60, new StatorWinding(1, 2))", "CS1503")]
+    [InlineData("DcMotor.PermanentMagnet(1.Ohms(), 2.Volts())", "CS1503")]
+    [InlineData("GridBus.Load(10.Volts())", "CS1503")]
+    [InlineData("LoadFlow.Solve(new GridLine(\"a\", \"b\", default))", "CS1503")]
     public void WhatCompiles(string expression, string? error)
     {
         var code = $$"""

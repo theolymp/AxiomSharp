@@ -91,7 +91,7 @@ internal static class LogarithmSums
                 continue;
             }
 
-            var vector = Vector(parts, g, out var ofBase);
+            var vector = Vector(parts, g.IsZero ? [] : [new(Rational.One, g.Numerator, g.Denominator)], out var ofBase);
             if (!g.IsZero && Multiple(vector, ofBase) is { } rational)
             {
                 foreach (int i in indices)
@@ -152,24 +152,21 @@ internal static class LogarithmSums
     }
 
     /// <summary>
-    /// The rational value of a quotient $(\sum r_i \ln q_i)/\ln q$, $\ln 8/\ln 2 = 3$; <c>null</c> if the numerator is not such a
-    /// sum or the quotient is not rational.
+    /// The rational value of a quotient of two such sums, $\ln 8/\ln 2 = 3$ or $\ln 16/(2 \ln 2) = 2$; <c>null</c> if one
+    /// of them is not such a sum, the denominator is zero or the quotient is not rational.
     /// </summary>
     public static Rational? Quotient(Expression numerator, Expression denominator)
     {
-        if (LogarithmOf(denominator) is not { } @base || Primitive(@base) is not var (g, exponent))
+        var below = new List<Part>();
+        var above = new List<Part>();
+        if (!Linear(denominator, Rational.One, below) || below.Count > MaximumLogarithms
+            || !Linear(numerator, Rational.One, above) || above.Count > MaximumLogarithms)
         {
             return null;
         }
 
-        var parts = new List<Part>();
-        if (!Linear(numerator, Rational.One / exponent, parts) || parts.Count > MaximumLogarithms)
-        {
-            return null;
-        }
-
-        var vector = Vector(parts, g, out var ofBase);
-        return Multiple(vector, ofBase);
+        var vector = Vector(above, below, out var of);
+        return of.Values.All(v => v.IsZero) ? null : Multiple(vector, of);
     }
 
     // r with vector = r * of, else null; 'of' is not zero
@@ -270,16 +267,11 @@ internal static class LogarithmSums
         return true;
     }
 
-    // coefficients of the sum and of ln g over a pairwise coprime base of all numerators and denominators; g = 0: no base
-    private static SortedDictionary<BigInteger, Rational> Vector(List<Part> parts, Rational g, out SortedDictionary<BigInteger, Rational> ofBase)
+    // coefficients of two sums over one pairwise coprime base of all numerators and denominators
+    private static SortedDictionary<BigInteger, Rational> Vector(List<Part> parts, List<Part> other, out SortedDictionary<BigInteger, Rational> ofOther)
     {
         var basis = new List<BigInteger>();
-        var pending = new Stack<BigInteger>(parts.SelectMany(p => new[] { p.Numerator, p.Denominator }));
-        if (!g.IsZero)
-        {
-            pending.Push(g.Numerator);
-            pending.Push(g.Denominator);
-        }
+        var pending = new Stack<BigInteger>(parts.Concat(other).SelectMany(p => new[] { p.Numerator, p.Denominator }));
         while (pending.TryPop(out var n))
         {
             if (n <= 1 || basis.Contains(n))
@@ -304,28 +296,27 @@ internal static class LogarithmSums
                 continue;
             }
 
-            var other = basis[i];
+            var split = basis[i];
             basis.RemoveAt(i);
             pending.Push(common);
             pending.Push(n / common);
-            pending.Push(other / common);
+            pending.Push(split / common);
         }
 
-        var vector = new SortedDictionary<BigInteger, Rational>();
-        foreach (var part in parts)
+        ofOther = Coefficients(other);
+        return Coefficients(parts);
+
+        SortedDictionary<BigInteger, Rational> Coefficients(List<Part> of)
         {
-            Add(vector, part.Numerator, part.Coefficient);
-            Add(vector, part.Denominator, -part.Coefficient);
-        }
+            var vector = new SortedDictionary<BigInteger, Rational>();
+            foreach (var part in of)
+            {
+                Add(vector, part.Numerator, part.Coefficient);
+                Add(vector, part.Denominator, -part.Coefficient);
+            }
 
-        ofBase = [];
-        if (!g.IsZero)
-        {
-            Add(ofBase, g.Numerator, Rational.One);
-            Add(ofBase, g.Denominator, Rational.NegativeOne);
+            return vector;
         }
-
-        return vector;
 
         void Add(SortedDictionary<BigInteger, Rational> into, BigInteger n, Rational c)
         {

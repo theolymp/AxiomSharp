@@ -100,4 +100,18 @@ public class PeriodIndexNameTests
         Assert.All(solution.Points, p => Assert.Equal("n", Assert.Single(p.Parameters).Name));
         AssertRoots(Fn.Sin(X - K), X, solution.Points.Select(p => p.Values.Single()), solution.Points[0].Parameters);
     }
+
+    [Theory]
+    // sin u = 0 at u = n pi, printed as two turns of 2 pi; u = x + k moves both by -k
+    [InlineData(1, "-k + 2 * n * pi")]
+    // u = x - k moves them by +k
+    [InlineData(-1, "k + 2 * n * pi")]
+    public void FamiliesWithLettersArePlainSums(int sign, string expected)
+    {
+        var solution = Solver.Solve(Fn.Sin(X + sign * K), X);
+        var values = solution.Points.Select(p => p.Values.Single().ToString()).ToArray();
+        Assert.Contains(expected, values);
+        Assert.All(values, v => Assert.DoesNotContain("(", v));
+        AssertRoots(Fn.Sin(X + sign * K), X, solution.Points.Select(p => p.Values.Single()), solution.Points[0].Parameters);
+    }
 }

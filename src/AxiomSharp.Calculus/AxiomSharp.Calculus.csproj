@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.Calculus.Tests" />
     <InternalsVisibleTo Include="AxiomSharp.Control" />
     <InternalsVisibleTo Include="AxiomSharp.Dynamics" />
     <InternalsVisibleTo Include="AxiomSharp.Physics" />

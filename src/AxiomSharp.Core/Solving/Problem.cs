@@ -394,7 +394,7 @@ public sealed class Problem
                     Steps.Add($"Within the conditions: {unknown} = {s}", rule: "period");
                 }
             }
-            requirements = [.. requirements.Where(r => r.Condition.Symbols.Count > 0 || !IsTrue(r.Condition))];
+            requirements = [.. requirements.Where(r => r.Condition.Symbols.Count > 0 || RelationDecision.Truth(r.Condition) != true)];
         }
         var result = first with { Solutions = solutions, Discarded = [.. dropped], Requirements = requirements, SolutionRequirements = owned };
         return new ProblemSolution(this, VariableList.Of(unknown), result,
@@ -417,7 +417,7 @@ public sealed class Problem
 
         RealRootSet found;
         // the limits are rounded: take a little more, the filter applies the conditions themselves
-        try { found = CertifiedRoots.Find(_equations[0], unknown, low - Tolerance, high + Tolerance); }
+        try { found = CertifiedRoots.Find(_equations[0], unknown, low - Slack, high + Slack); }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { return null; }
         if (!found.IsComplete && (!known.IsEmpty || found.Roots.IsEmpty))
         {
@@ -450,7 +450,8 @@ public sealed class Problem
         => value.GetVariables().Contains(FunctionInversion.PeriodParameter) && !_equations.Any(e => e.GetVariables().Contains(FunctionInversion.PeriodParameter));
 
     private const int MaxPeriods = 1000;
-    private static readonly Rational Tolerance = new(1, System.Numerics.BigInteger.Pow(10, 30));
+
+    private static readonly Rational Slack = new(1, System.Numerics.BigInteger.Pow(10, 30));
 
     // the members of x = a + b k that satisfy domain and conditions; null if those do not give a lower and an upper bound
     private List<(Expression Value, Rational Number)>? Members(VariableExpression unknown, Expression family)
@@ -496,7 +497,17 @@ public sealed class Problem
         for (var k = first.Numerator; k <= last.Numerator; k++)
         {
             var value = At(k);
-            if (conditions.All(c => IsTrue(c.Substitute(unknown, value))))
+            var truths = conditions.ConvertAll(c => RelationDecision.Truth(c.Substitute(unknown, value)));
+            if (truths.Contains(false))
+            {
+                continue;
+            }
+
+            if (truths.Contains(null))
+            {
+                return null;                                     // undecided: the members are not listed
+            }
+
             {
                 result.Add((value, value.Evaluate(40)));
             }
@@ -555,31 +566,6 @@ public sealed class Problem
             {
                 low = low is { } l && l > b ? l : b;
             }
-        }
-    }
-
-    // a condition without variables; values that agree to 30 digits count as equal
-    private static bool IsTrue(Condition condition)
-    {
-        switch (condition)
-        {
-            case Condition.Conjunction c: return IsTrue(c.Left) && IsTrue(c.Right);
-            case Condition.Disjunction d: return IsTrue(d.Left) || IsTrue(d.Right);
-            case Condition.Negation n: return !IsTrue(n.Operand);
-            case Condition.Constant k: return k.Value;
-            case Condition.Relation r:
-                var difference = r.Left.Evaluate(40) - r.Right.Evaluate(40);
-                int sign = Rational.Abs(difference) < Tolerance ? 0 : difference.Numerator.Sign;
-                return r.Kind switch
-                {
-                    RelationKind.Equal => sign == 0,
-                    RelationKind.NotEqual => sign != 0,
-                    RelationKind.Less => sign < 0,
-                    RelationKind.LessOrEqual => sign <= 0,
-                    RelationKind.Greater => sign > 0,
-                    _ => sign >= 0,
-                };
-            default: return false;
         }
     }
 

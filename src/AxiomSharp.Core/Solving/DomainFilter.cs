@@ -336,7 +336,12 @@ internal static class DomainFilter
                 return domain.IsReal ? $"{name} ∈ {domain} ({s} is not real)" : null;
             }
         }
-        if (!domain.IsDynamic && !domain.Contains(value))
+        // a value that is not a constant is only known to some digits: conditions are decided on the expression itself
+        bool? Truth(Condition condition) => exact is ConstantExpression ? null
+            : RelationDecision.Truth(condition.Substitute(name, exact));
+
+        if (!domain.IsDynamic && !domain.Contains(value)
+            && (exact is ConstantExpression || Truth(domain.ToCondition(new VariableExpression(name))) != true))
         {
             return $"{name} ∈ {domain}";
         }
@@ -346,9 +351,15 @@ internal static class DomainFilter
             var syms = g.Condition.Symbols;
             if (syms.Count == 1 && syms[0] == symbol)
             {
-                if (!g.Condition.Holds(new Binding(name, value, symbol)))
+                var holds = exact is ConstantExpression ? g.Condition.Holds(new Binding(name, value, symbol)) : Truth(g.Condition);
+                if (holds == false)
                 {
                     return g.Reason.Length == 0 ? g.Condition.ToString() : $"{g.Condition} ({g.Reason})";
+                }
+
+                if (holds is null)
+                {
+                    own.Add(new(g.Condition.Substitute(name, exact), g.Reason.Length == 0 ? "guard" : g.Reason));
                 }
             }
             else
@@ -359,7 +370,8 @@ internal static class DomainFilter
         foreach (var g in expects)
         {
             var syms = g.Condition.Symbols;
-            if (syms.Count == 1 && syms[0] == symbol && !g.Condition.Holds(new Binding(name, value, symbol)))
+            if (syms.Count == 1 && syms[0] == symbol
+                && (exact is ConstantExpression ? !g.Condition.Holds(new Binding(name, value, symbol)) : Truth(g.Condition) == false))
             {
                 var w = $"{name} = {s} violates the expectation {g.Condition}" + (g.Reason.Length == 0 ? "" : $" ({g.Reason})");
                 warnings.Add(w);

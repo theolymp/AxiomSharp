@@ -38,6 +38,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Real comparison by interval refinement | Compares computable reals, reports undecided cases | [Digits and comparison](../modules/core.md#digits-and-comparison) · `Real.TryCompare` |
 | Proven equality of algebraic numbers | Decides equality of nested radicals and of cosines of rational angles by a separation bound | [Digits and comparison](../modules/core.md#digits-and-comparison) · `Real.==, TryCompare, TryGetRational` |
 | Numeric tower Z to Q to R (generic math) | Implicit lossless conversions and BCL math interfaces on `Real` | [Generic math and the tower](../modules/core.md#generic-math-and-the-tower) · `Real` |
+| Evaluation with guaranteed accuracy | Keeps the promised digits through whole expressions, e.g. $e^{-100}e^{99}$, or says that it cannot | [Guaranteed accuracy](../modules/core.md#guaranteed-accuracy) · `Expression.Evaluate`, `AccuracyException` |
 | Exact decision of closed expressions | Evaluates variable-free expressions exactly (is sqrt2*sqrt2 = 2) | [From expressions](../modules/core.md#from-expressions) · `Expression.ToReal` |
 | Exact complex numbers (Gaussian rationals) | Complex arithmetic with rational parts, conjugate, polar form, exp, log, trig to any number of digits | [Complex numbers](../modules/core.md#complex-numbers) · `ComplexOf<Rational>` |
 | Generic complex numbers over any field | Exact complex type over Rational or Real with matrix support | [Generic complex numbers](../modules/core.md#complex-numbers) · `ComplexOf<T>` |
@@ -73,6 +74,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Linear systems by Gauss-Jordan elimination | Exact solution of linear systems | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.SolveSystem` |
 | Products, unreached values and roots of squares | $x\sin x = 0$, $\sin\frac{1}{x^2} = 0$, $e^{1/x} = 1$, $\operatorname{erf} x = 1$, $\sqrt{x^2} = x$ | [Equation solving](../modules/core.md#equation-solving) · `Condition.Solve` |
 | Periodic inequalities | $\sin x > \tfrac12$, $\tan x \ge 1$ as a union of intervals repeated with a period, closed-form ends; equations with families joined with points: contains, complement, union, intersection, bounded window, LaTeX | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `PeriodicIntervalSet`, `InequalityResult.Periodic` |
+| Shifted periodic sets | $\sin(x-k) > 0$ with a letter as the shift; `At(k.Is(5))` gives the periodic set | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `ShiftedPeriodicSet` |
+| Double paths for many values | Bessel, gamma, erf in `Compile<double>`, thin film spectra, ellipsoid distances, forked simulators | [Advanced functions](../modules/advanced-functions.md#exact-vs-approximate) · `ThinFilm.Reflectance`, `DistancesTo`, `Fork` |
 | Substitution solving of trig, exponential, log equations | Solves F(g(x)) polynomials in F then inverts F, with periodic solution families | [Equation solving](../modules/core.md#equation-solving) · `TrigonometricSolutionMethod`, `ExponentialSolutionMethod` |
 | Common solver with automatic choice of the method | Equations, systems and conditions in one call; tells whether all solutions were found | [Solving problems](solving.md) · `Solver.Solve`, `Problem` |
 | Global optima of one-variable extremum problems | Eliminates side conditions, compares stationary points, end points and limits | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize`, `Solver.Maximize` |
@@ -89,7 +92,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Pluggable solution methods | Linear, quadratic, polynomial, exponential, logarithmic, trigonometric strategies | [Equation solving](../modules/core.md#equation-solving) · `LinearSolutionMethod`, `PolynomialSolutionMethod` |
 | Mixed transcendental equations (monotonicity proof, secant method) | Inspection of small roots, uniqueness by interval-arithmetic derivative bounds, secant fallback | [Mixed transcendental equations](../modules/core.md#mixed-transcendental-equations) · `EquationSolver.Solve` |
 | Square-free decomposition (Yun's algorithm) | Splits a polynomial into square-free coprime factors by multiplicity | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
-| Polynomial factorisation over Q (irreducibility test) | Exact factorisation using root-product integrality and Gauss's lemma | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots.Factor` |
+| Polynomial factorisation over Q (irreducibility test) | Factors modulo primes, Hensel lifting, degree sets and lattice recombination; every factor divides exactly | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots.Factor` |
 | Weierstrass / Durand-Kerner root iteration with Gerschgorin bounds | All complex roots of a polynomial with guaranteed error bounds | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots`, `PolynomialRoot.ErrorBound` |
 | Sturm sequence real-root counting | Counts and isolates real roots | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
 | Exact algebraic numbers in Q(sqrt d, i) | Exact field elements for roots of biquadratic-type quartics | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `AlgebraicNumber` |
@@ -668,6 +671,13 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | ANOVA and regression inference | One-way and balanced two-way tables, coefficient covariance, overall F test | [ANOVA](../modules/statistics.md#regression-inference-and-anova-tables) · `Anova.TwoWay` |
 | Order statistics | $k$-th of $n$ for uniform, exponential and finite samples; finite distributions | [Order statistics](../modules/statistics.md#order-statistics) · `FiniteDistribution.OrderStatistic` |
 | Information measures | Entropy, mutual information, Kullback-Leibler divergence as exact expressions; Huffman code | [Information](../modules/statistics.md#information-measures) · `InformationMeasures.Entropy` |
+| Huffman, Shannon-Fano-Elias and arithmetic coding | Typed source with exact probabilities, r-ary code trees, canonical words, exact intervals | [Source coding](../modules/statistics.md#source-coding) · `DiscreteSource<T>` |
+| Kraft inequality and unique decodability | Decided for any word list, with an ambiguous text as counterexample | [Source coding](../modules/statistics.md#source-coding) · `CodeWordLists.UniquelyDecodable` |
+| LZ77, LZ78, LZW compression | Typed tokens with worked steps and inverses | [Dictionary compression](../modules/statistics.md#dictionary-compression) · `Lz77`, `Lz78`, `Lzw` |
+| Constellations, BER and SER | PSK, QAM and own points; error rates named exact, bound or approximation | [Modulation](../modules/statistics.md#modulation-and-link-budget) · `Constellation` |
+| Link budget, Shannon capacity, raised cosine, eye diagram | kTB noise, Gaussian channel capacity, pulse shaping | [Modulation](../modules/statistics.md#modulation-and-link-budget) · `LinkBudget`, `RaisedCosine` |
+| Convolutional codes and Viterbi decoding | Free distance, exact transfer function, catastrophic test, hard and soft decisions | [Convolutional codes](../modules/algebraic-structures.md#convolutional-codes) · `ConvolutionalCode` |
+| LDPC codes | Girth, exact rank, bit flipping and sum-product decoding | [LDPC codes](../modules/algebraic-structures.md#low-density-parity-check-codes) · `LdpcCode` |
 | Maximum likelihood | Closed-form estimators with their conditions on the data | [Maximum likelihood](../modules/statistics.md#maximum-likelihood) · `MaximumLikelihood.Normal` |
 | Channel capacity | Exact closed forms for binary symmetric, erasure, Z and symmetric channels; proven bounds for any channel | [Channel capacity](../modules/statistics.md#channel-capacity-and-arithmetic-coding) · `ChannelCapacity` |
 | Arithmetic coding | Exact rational intervals, encoding and decoding | [Channel capacity](../modules/statistics.md#channel-capacity-and-arithmetic-coding) · `ArithmeticCoding` |
@@ -1020,6 +1030,9 @@ the site search to find a method by its usual name. Coverage by topic area is on
 
 | Feature / algorithm | What it does | Where |
 |---|---|---|
+| Decay chains | Bateman solution, equilibrium, dating | [Physics](../modules/physics.md#decay-chains) · `Nuclide`, `DecayChain` |
+| Special relativity | Four-momentum, boosts, Wigner rotation, decays, proper time | [Physics](../modules/physics.md#special-relativity) · `LorentzTransformation`, `Relativity`, `Worldline` |
+| Stress and strain | Principal stresses, Mohr circle, yield criteria, rosette, Hooke | [Physics](../modules/physics.md#stress-and-strain) · `StressTensor`, `IsotropicMaterial` |
 | Lagrangian mechanics | Equations of motion from $T - V$ or point masses with variables as coordinates, mass matrix, generalised forces, Rayleigh damping, holonomic constraints with multipliers | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `Mechanics.Lagrangian, Mechanics.Particles` |
 | Hamiltonian mechanics | Legendre transform, canonical equations, Poisson bracket, conserved quantities | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `HamiltonianSystem` |
 | Equilibria and normal modes | Equilibrium search, linearisation, exact squared frequencies and shapes | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `MechanicalSystem.NormalModes` |
@@ -1123,6 +1136,12 @@ the site search to find a method by its usual name. Coverage by topic area is on
 
 | Feature / algorithm | What it does | Where |
 |---|---|---|
+| Per unit | Bases as objects, exact conversion between bases, transformers between two bases | [Circuits](../modules/circuits.md#per-unit-and-load-flow) · `PerUnitBase`, `PerUnitTransformer` |
+| Load flow | Newton's method for slack, PV and PQ buses; exact two-bus solutions and largest transferable power | [Circuits](../modules/circuits.md#per-unit-and-load-flow) · `LoadFlow.Solve`, `TwoBus`, `MaximumLoad` |
+| DC motor | Exact steady state, speed over torque, efficiency, exact start-up | [Circuits](../modules/circuits.md#machines) · `DcMotor` |
+| Induction machine | Torque over slip, breakdown point, slips for a torque, operating points with stability | [Circuits](../modules/circuits.md#machines) · `InductionMachine`, `LoadLine` |
+| Switched converters | Buck, boost, buck-boost in CCM and DCM, designs, periodic steady state | [Circuits](../modules/circuits.md#switched-converters) · `SwitchedConverter` |
+| Pulse width modulation | Mean, RMS and exact Fourier coefficients | [Circuits](../modules/circuits.md#switched-converters) · `PulseWidthModulation` |
 | Circuit description | Resistors, capacitors, inductors, independent and controlled sources and ideal op-amps as an immutable collection | [Circuits](../modules/circuits.md#circuits-and-elements) · `Circuit` |
 | Wiring by objects | Nodes, parts and pins chained with `&` (series), `\|` (parallel) or `Plug`, names taken from variables, queries by part and pin | [Circuits](../modules/circuits.md#wiring-rules) · `Circuit.Nodes`, `Part` |
 | Blocks | A circuit as a part of another one, nested; parts and pins of the definition reached by object | [Circuits](../modules/circuits.md#wiring-rules) · `Part.Block`, `block[r1]` |
@@ -1214,6 +1233,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Sequences | DNA, RNA and protein, complements, transcription, translation, reading frames | [Biology](../modules/biology.md#sequences-and-alignment) · `Dna`, `Rna`, `Protein`, `GeneticCode` |
 | Alignment | Global, local, semi-global, affine gaps, number of optimal alignments, edit distance | [Biology](../modules/biology.md#sequences-and-alignment) · `Alignment`, `Scoring` |
 | Heredity | Crosses, linkage, Hardy-Weinberg, exact test, kinship and inbreeding | [Biology](../modules/biology.md#heredity) · `Cross`, `HardyWeinberg`, `Pedigree` |
+| Sex linkage and pedigrees | X-linked crosses, pedigree probabilities, chi-square, Punnett square | [Biology](../modules/biology.md#sex-linkage-pedigrees-and-counts) · `XLinkedCross`, `PedigreeAnalysis`, `Cross.ChiSquare` |
 | Small populations | Fixation probability and expected time with selection, heterozygosity | [Biology](../modules/biology.md#small-populations) · `Moran`, `WrightFisher` |
 | Epidemic models | Compartments and flows, $R_0$ by the next-generation matrix, herd immunity threshold, SIR, SEIR, SIS, final size with Lambert's $W$, peak | [Biology](../modules/biology.md#epidemics-and-populations) · `CompartmentModel`, `Epidemic` |
 | Population growth | Logistic growth in every direction, Lotka-Volterra with its invariant | [Biology](../modules/biology.md#epidemics-and-populations) · `LogisticGrowth`, `PredatorPrey` |
@@ -1285,6 +1305,10 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Equilibria, acids and solubility | Mass action with exact roots, pH from the charge balance, titration curves, solubility product | [Chemistry](../modules/chemistry.md#equilibria-acids-and-solubility) · `MassAction`, `AqueousSolution`, `Titration`, `Solubility` |
 | Rates, energy and cells | Rate laws, mechanisms, Arrhenius, Hess, Gibbs, ideal gas, Nernst and Faraday | [Chemistry](../modules/chemistry.md#rates-energy-and-cells) · `RateLaw`, `Mechanism`, `Thermochemistry`, `Electrochemistry` |
 | Species of a mechanism as objects | `var (a, b, c) = mech;`, `mech.Solve(t, (a, 1))`, `mech.Rates()[a]` | [Chemistry](../modules/chemistry.md#rates-energy-and-cells) · `ChemicalSpecies`, `SpeciesValues` |
+| Hueckel method | Levels, occupation, bond orders, charges, delocalisation, 4n+2 | [Chemistry](../modules/chemistry.md#hueckel-molecular-orbitals) · `PiSystem`, `PiAtom` |
+| Isotope patterns | Exact distribution of a molecule from a sample | [Chemistry](../modules/chemistry.md#isotope-patterns) · `IsotopePattern`, `IsotopeSample` |
+| Point groups | Exact symmetry operations, closure, classes, group of a point set | [Chemistry](../modules/chemistry.md#point-groups) · `SymmetryOperation`, `PointGroup` |
+| Crystals and diffraction | Plane spacing, angles, zone axis, structure factors, Bragg, powder pattern | [Chemistry](../modules/chemistry.md#crystals) · `CrystalLattice`, `Crystal` |
 
 ## Signal processing
 

@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using AxiomSharp.Core.Expressions;
 
 namespace AxiomSharp.Core.NumberSystems;
 
@@ -24,6 +25,27 @@ namespace AxiomSharp.Core.NumberSystems;
 /// $\pi = 16\arctan\frac15 - 4\arctan\frac{1}{239}$; $\sin$/$\cos$ by reduction modulo $2\pi$ and Taylor series;
 /// $\arctan$ by argument halving $\arctan x = 2\arctan\frac{x}{1+\sqrt{1+x^2}}$.
 /// </para>
+/// <para>
+/// <b>Error bound.</b> For an exact argument and $d$ digits let $b = \lceil d\log_2 10\rceil + 24$. Every kernel returns a value
+/// within $2^{-(b-3)}$ of the true one, which is below $10^{-d}$ by a factor of more than $10^5$. The kernels work in fixed point
+/// with $w \ge b + 16$ fraction bits and round once to $b$ bits, which costs at most $2^{-(b+1)}$.
+/// </para>
+/// <para>
+/// <i>Roots</i> are the integer floor root, so the error is below one unit $2^{-b}$. <i>Series</i> (exponential, logarithm, sine,
+/// cosine, arc tangent) stop at the first term that is zero in fixed point; there are fewer than $2^{14}$ terms for the largest
+/// $d$, each truncated by at most two units $2^{-w}$, and the omitted tail is smaller than the last term. The exponential halves
+/// the argument $h$ times and squares $h$ times, which multiplies the relative error by $2^h$: $w$ holds the bits of the result,
+/// $h$ and 16 more. Sine and cosine reduce by $2\pi k$ and use 32 guard bits plus the bit length of $x$, so $k$ times the error of
+/// $\pi$ stays below the guard; the four doubling steps amplify by less than $4^4$. The logarithm adds $k\ln 2$ for
+/// $x = m\,2^k$: only for $|k|$ beyond $2^{18}/b$ does the error of $\ln 2$ add $\log_2(|k|\,b/2^{18})$ bits to the bound.
+/// </para>
+/// <para>
+/// <i>Composed kernels</i> compute their parts with guard digits: hyperbolic and inverse functions with at least 4, and where a
+/// part is small (next to a pole of tan, cot, sec, csc, coth, csch) with as many more digits as twice its leading zeros, because
+/// an error $\Delta$ of $c$ shows as $\Delta/c^2$ in $1/c$. A general power $x^y = e^{y\ln x}$ has the bound
+/// $2^{-b} + 2^{-b'}(1 + |y|)\max(1, x^y)$ with $b'$ the bits of the guard digits. The Lambert functions stop their Newton
+/// iteration below $10^{-(d+1)}$, which relies on its quadratic convergence and is checked by tests, not proved here.
+/// </para>
 /// </remarks>
 public static partial class RationalMath
 {
@@ -35,10 +57,16 @@ public static partial class RationalMath
 
     #region Precision helpers
 
+    // Guard digits of internal computations may pass the public limit by this much; 0 outside such a computation.
+    [ThreadStatic]
+    internal static int Headroom;
+
+    internal const int MaxHeadroom = 50_000;
+
     // Working precision in bits for d decimal digits plus guard bits.
     private static int Bits(int digits)
     {
-        if (digits < 1 || digits > MaxDigits)
+        if (digits < 1 || digits > MaxDigits + Headroom)
         {
             throw new ArgumentOutOfRangeException(nameof(digits), digits, $"Digits must be between 1 and {MaxDigits}.");
         }
@@ -549,14 +577,76 @@ public static partial class RationalMath
             return Rational.Zero;
         }
 
-        var (s, c) = SinCos(x, digits + 10);
-        if (c.IsZero)
+        _ = Bits(digits);
+        var before = Headroom;
+        Headroom = MaxHeadroom;
+        try
         {
-            throw new ArgumentOutOfRangeException(nameof(x), "tan is undefined at odd multiples of π/2.");
+            // an error Δ of the cosine shows as Δ/cos² in the tangent: next to a pole more digits are needed
+            for (int work = digits + 10; ;)
+            {
+                var (s, c) = SinCos(x, work);
+                int zeros = c.IsZero ? work : LeadingZeros(c);
+                if (!c.IsZero && 2 * zeros <= work - digits - 2)
+                {
+                    return Round(s / c, digits);
+                }
+
+                work = NextWork(work, digits, zeros, c.IsZero);
+            }
+        }
+        finally
+        {
+            Headroom = before;
+        }
+    }
+
+    // 1/f(x) with the digits of f raised until the quotient has the accuracy asked for; x = 0 may be a pole, no other rational is.
+    internal static Rational Reciprocal(Func<Rational, int, Rational> f, Rational x, int digits, string name, bool poleAtZero)
+    {
+        _ = Bits(digits);
+        if (x.IsZero && poleAtZero)
+        {
+            throw new DivideByZeroException($"{name} is undefined here.");
         }
 
-        return Round(s / c, digits);
+        var before = Headroom;
+        Headroom = MaxHeadroom;
+        try
+        {
+            for (int work = digits + 10; ;)
+            {
+                var value = f(x, work);
+                int zeros = value.IsZero ? work : LeadingZeros(value);
+                if (!value.IsZero && 2 * zeros <= work - digits - 2)
+                {
+                    return value.Reciprocal();
+                }
+
+                work = NextWork(work, digits, zeros, value.IsZero);
+            }
+        }
+        finally
+        {
+            Headroom = before;
+        }
     }
+
+    // the number of zeros after the decimal point of a number below 1, at most one too many
+    private static int LeadingZeros(Rational v)
+    {
+        var bits = v.Denominator.GetBitLength() - BigInteger.Abs(v.Numerator).GetBitLength() + 1;
+        return bits <= 0 ? 0 : (int)Math.Min(int.MaxValue / 4, (long)Math.Ceiling(bits * 0.30103));
+    }
+
+    private static int NextWork(int work, int digits, int zeros, bool vanished)
+    {
+        long next = vanished ? 2L * work : digits + 2L * zeros + 12;
+        return work >= MaxDigits + Headroom
+            ? throw new AccuracyException($"A value next to a pole needs more than {work} working digits.")
+            : (int)Math.Min(MaxDigits + Headroom, Math.Max(next, work + 10L));
+    }
+
 
     /// <summary>Sine and cosine together (shared argument reduction).</summary>
     public static (Rational Sin, Rational Cos) SinCos(Rational x, int digits = DefaultDigits)
@@ -896,9 +986,13 @@ public static partial class RationalMath
 
         // the large one of e^x and e^-x is computed: the small one may round to zero
         var e = Exp(Rational.Abs(x), digits + 4);
-        var sinh = Round((e - e.Reciprocal()) / 2, digits);
+        var sinh = Round((IsNegligibleDecay(x, digits) ? e : e - e.Reciprocal()) / 2, digits);
         return x.IsNegative ? -sinh : sinh;
     }
+
+    // e^-|x| < 2^-(Bits(digits) + 10): left out, it stays far below the guard bits of the result
+    private static bool IsNegligibleDecay(Rational x, int digits)
+        => Rational.Abs(x) > Bits(digits) + 12; // e > 2
 
     /// <summary>Hyperbolic cosine $\cosh x = \frac{e^x + e^{-x}}{2}$.</summary>
     public static Rational Cosh(Rational x, int digits = DefaultDigits)
@@ -909,7 +1003,7 @@ public static partial class RationalMath
         }
 
         var e = Exp(Rational.Abs(x), digits + 4);
-        return Round((e + e.Reciprocal()) / 2, digits);
+        return Round((IsNegligibleDecay(x, digits) ? e : e + e.Reciprocal()) / 2, digits);
     }
 
     /// <summary>Hyperbolic tangent $\tanh x = \frac{e^{2x} - 1}{e^{2x} + 1}$.</summary>
@@ -918,6 +1012,12 @@ public static partial class RationalMath
         if (x.IsZero)
         {
             return Rational.Zero;
+        }
+
+        // 1 - |tanh x| < 2 e^(-2|x|): a long argument needs no exponential of several thousand digits
+        if (IsNegligibleDecay(2 * x, digits))
+        {
+            return x.IsNegative ? -Rational.One : Rational.One;
         }
 
         var e2 = Exp(2 * x, digits + 4);

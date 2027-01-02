@@ -22,7 +22,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Exact real numbers (surd algebra, $\pi$, $e$, arbitrary precision) | ✅ | [Core](../modules/core.md): `Real` (exact $\sqrt2\cdot\sqrt2=2$, digits on demand, `Expression.ToReal()`) |
 | Roots and non-integer powers | ✅ | [Core](../modules/core.md): `RationalMath`, exact for perfect powers, otherwise to `EvaluationContext.Digits` |
 | Logarithms and exponentials | ✅ | [Core](../modules/core.md): `RationalMath.Ln/Exp`, `FunctionExpression` evaluated to `EvaluationContext.Digits` |
-| Fast floating-point evaluation of expressions | ✅ | [Core](../modules/core.md): `Compile<T>` for `double`, `float`, `Half`, block and planar calls ([Compiled functions](compiled-functions.md)) |
+| Fast floating-point evaluation of expressions | ✅ | [Core](../modules/core.md): `Compile<T>` for `double`, `float`, `Half`, block and planar calls; also gamma, error and Bessel functions of integer order ([Compiled functions](compiled-functions.md)) |
 | Complex numbers (rational components) | ✅ | [Core](../modules/core.md): generic `ComplexOf<T>` (`ComplexOf<Rational>` = exact Gaussian rationals with `Exp/Log/Sqrt/...`) (Gaussian rationals, `Real`, `double`; matrices over them); exact field operations, magnitude and argument through `RationalMath` |
 | Linear, quadratic, cubic and quartic equations | ✅ | [Core](../modules/core.md): `EquationSolver` (solution formulas, Cardano, Ferrari, rational roots, exponential, logarithmic and trigonometric equations by inverse functions, real Lambert $W$ forms, worked steps) |
 | General polynomial equations | ✅ | [Core](../modules/core.md): `PolynomialRoots` – exact factorisation over $\mathbb{Q}$, exact roots in $\mathbb{Q}(\sqrt d, i)$, exact `RootOf` for irreducible factors of degree $\ge 5$ in `EquationSolver`, guaranteed error bounds for the numerical values |
@@ -149,6 +149,9 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Moments, generating functions and order statistics | ✅ | [Statistics](../modules/statistics.md): raw and central moments, `MomentGeneratingFunction` with its domain, `FiniteDistribution`, `UniformOrderStatistic`, `ExponentialOrderStatistic` |
 | Markov chains and queues | ✅ | [Statistics](../modules/statistics.md): exact stationary distributions, absorption, hitting and return times; continuous-time chains, birth-death chains, M/M/1, M/M/c and M/M/1/K |
 | Entropy, mutual information, Huffman codes | ✅ | [Statistics](../modules/statistics.md): exact expressions and numeric values to any number of digits |
+| Source coding, dictionary compression | ✅ | [Statistics](../modules/statistics.md#source-coding): r-ary Huffman, Shannon-Fano-Elias, arithmetic coding, unique decodability, LZ77/LZ78/LZW |
+| Convolutional and LDPC codes | ✅ | [Algebraic structures](../modules/algebraic-structures.md#convolutional-codes): free distance, transfer function, Viterbi, bit flipping and sum-product |
+| Digital modulation and link budgets | ✅ | [Statistics](../modules/statistics.md#modulation-and-link-budget): exact constellations, error rates named exact or bound, capacities |
 | Channel capacity and arithmetic coding | ✅ | [Statistics](../modules/statistics.md): exact capacity of the standard channels, proven bounds for general channels, arithmetic coding with exact rationals |
 | Hidden Markov models | ✅ | [Statistics](../modules/statistics.md): forward, backward, smoothing, Viterbi and one Baum-Welch step with exact probabilities |
 | Bootstrap, power and sample size | ✅ | [Statistics](../modules/statistics.md): exact bootstrap distributions, seeded resampling, power of z, t and proportion tests |
@@ -215,6 +218,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Physics formulas | ✅ | [Physics](../modules/physics.md): 70 exact formulas (mechanics, rotation, waves, electromagnetism, thermodynamics, optics) with units and steps; solving for any variable (isolation, radical elimination with check of spurious roots); vector laws |
+| Decay chains, special relativity, stress and strain | ✅ | [Physics](../modules/physics.md#decay-chains): `DecayChain`, `LorentzTransformation`, `StressTensor`; no nuclide or material data |
 | Analytical mechanics | ✅ | [Physics](../modules/physics.md#analytical-mechanics): Lagrange and Hamilton equations, constraints, conserved quantities, normal modes, symplectic simulation |
 | Collisions, statics and contacts | ✅ | [Physics](../modules/physics.md#collisions-and-impulse): impact laws with friction and spin, lever statics, contacts as simulation events |
 
@@ -236,6 +240,9 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
+| Per unit, load flow (Newton, exact two-bus case with collapse limit) | ✅ | [Circuits](../modules/circuits.md#per-unit-and-load-flow): `PerUnitBase`, `LoadFlow`; no shunt elements, one slack bus |
+| DC motor with exact start, induction machine equivalent circuit | ✅ | [Circuits](../modules/circuits.md#machines): `DcMotor`, `InductionMachine`; linear magnetics, no iron losses |
+| Buck, boost, buck-boost, periodic steady state, PWM spectrum | ✅ | [Circuits](../modules/circuits.md#switched-converters): `SwitchedConverter`, `PulseWidthModulation`; ideal switches, open loop |
 | Linear circuits by modified nodal analysis: DC, s-domain, AC with power, transients with initial values, state space, equivalents, two-ports, coupled inductors | ✅ | [Circuits](../modules/circuits.md): `Circuit`, `TwoPort`; state space needs numbers, no switches or nonlinear elements |
 | Gate delays: event simulation, hazards | ✅ | [Circuits](../modules/circuits.md#gate-networks-with-time): `GateNetwork`, `FindHazards`; hazards of single input changes, no transistor models or metastability |
 | Static timing analysis, false paths, register timing | ✅ | [Circuits](../modules/circuits.md#timing-analysis): `AnalyzeTiming`, `TrueDelay`, `AnalyzeClock`; no multicycle paths |
@@ -319,6 +326,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | DNA, RNA, protein: complement, transcription, translation, reading frames | ✅ | [Biology](../modules/biology.md#sequences-and-alignment): `Dna`, `Rna`, `Protein`; standard code only |
 | Pairwise alignment: global, local, semi-global, affine gaps, edit distance | ✅ | [Biology](../modules/biology.md#sequences-and-alignment): `Alignment`; no multiple alignment, no shipped matrices |
 | Crosses with linkage, Hardy-Weinberg with exact test, kinship and inbreeding | ✅ | [Biology](../modules/biology.md#heredity): `Cross`, `HardyWeinberg`, `Pedigree`; autosomal genes, two linked genes |
+| Sex linkage, pedigree probabilities, chi-square of counts, Punnett squares | ✅ | [Biology](../modules/biology.md#sex-linkage-pedigrees-and-counts): `XLinkedCross`, `PedigreeAnalysis`; one gene |
 | Moran and Wright-Fisher: fixation probability, expected time, heterozygosity | ✅ | [Biology](../modules/biology.md#small-populations): `Moran`, `WrightFisher`; two alleles, constant size |
 | Compartment models: $R_0$ by next-generation matrix, herd immunity, SIR/SEIR/SIS, final size, peak | ✅ | [Biology](../modules/biology.md#epidemics-and-populations): `CompartmentModel`, `Epidemic`; well mixed, no data fitting |
 | Logistic growth in every direction, predator and prey with invariant | ✅ | [Biology](../modules/biology.md#epidemics-and-populations): `LogisticGrowth`, `PredatorPrey` |
@@ -355,6 +363,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
+| Hueckel method, isotope patterns, point groups, crystals and diffraction | ✅ | [Chemistry](../modules/chemistry.md#hueckel-molecular-orbitals): `PiSystem`, `IsotopePattern`, `PointGroup`, `Crystal`; no space groups |
 | Elements, formulas, molar masses | ✅ | [Chemistry](../modules/chemistry.md#elements-and-formulas): `Element`, `ChemicalFormula`; no structures or isomers |
 | Balancing, oxidation numbers, half-equations, stoichiometry | ✅ | [Chemistry](../modules/chemistry.md#reactions): `Reaction`, `Stoichiometry`; rule-based oxidation numbers |
 | Equilibria, pH, titration, solubility | ✅ | [Chemistry](../modules/chemistry.md#equilibria-acids-and-solubility): `MassAction`, `AqueousSolution`; ideal solutions |

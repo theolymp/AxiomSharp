@@ -366,6 +366,13 @@ Bernoulli numbers use the convention $B_1 = -\tfrac12$ ($\frac{t}{e^{t}-1}=\sum 
 
 `SpecialFunctions` is **floating point**: results are accurate to roughly 14-15 significant digits within their
 domains, so the samples compare with a tolerance (`Assert.Equal(expected, actual, 1e-12)`).
+For $J_n$, $Y_n$, $I_n$, $K_n$ of integer order, $\Gamma$, $\ln\Gamma$, erf and erfc the `double` methods are algorithms of their
+own (series, continued fraction, backward recurrence, asymptotic expansion) without exact arithmetic; their measured error
+bounds are in the XML documentation. The same code serves `Compile<double>` once
+`SpecialFunctionRegistration.EnsureRegistered()` has run.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/DoublePathExamples.cs#double-paths)]
+
 `RationalSpecialFunctions` computes in exact rational arithmetic with guard digits and rounds the result to the
 requested number of decimal digits; exact values are returned exactly (factorials, $\Gamma(n)$, Bernoulli numbers,
 $\zeta(0) = -\tfrac12$, $\zeta(-n)$). For exact rational values of the orthogonal polynomials use the symbolic
@@ -378,6 +385,8 @@ the names of the `double` methods. `HankelH1`/`HankelH2` and `HurwitzZeta` also 
 
 ## Limitations and known issues
 
+* `Compile<double>` covers Bessel functions of the orders 0 to 20; larger orders cannot be compiled. The integer-order
+  `double` values have an absolute accuracy near the zeros, not a relative one.
 * Complex arguments in arbitrary precision are available for the Bessel and Hankel functions, ${}_1F_1$, $U$,
   ${}_2F_1$, the Hurwitz and Riemann zeta functions, `Beta`, `Erfi`, the elliptic integrals and the functions listed under
   "Gamma family" above. The orthogonal polynomials of `RationalSpecialFunctions` take real arguments.

@@ -130,6 +130,10 @@ public sealed record RootSumExpression : FunctionExpression
         return RationalMath.Round(sum, context.Digits);
     }
 
+    internal override Ball EvaluateBall(in BallState state)
+        => _roots is null ? base.EvaluateBall(state)
+            : new Ball(Evaluate(state.Variables), BallEvaluator.Target(state.Digits), BallFlags.Opaque);
+
     /// <summary>
     /// <paramref name="function"/> as a complex function of <paramref name="variable"/> with principal branches ($\ln(-1) = i\pi$,
     /// $\sqrt{-4} = 2i$), to about <paramref name="digits"/> digits; other variables and constants come from <paramref name="context"/>.

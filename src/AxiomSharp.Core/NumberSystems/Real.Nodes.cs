@@ -322,6 +322,13 @@ public abstract partial class Real
         public override Expression ToExpr() => Expression.Cos(A.ToExpression());
     }
 
+    // |tanh'| <= 1
+    private sealed class TanhNode(Real a) : LipschitzNode(a, true)
+    {
+        protected override Rational F(Rational x, int digits) => RationalMath.Tanh(x, digits);
+        public override Expression ToExpr() => Expression.Tanh(A.ToExpression());
+    }
+
     private sealed class AtanNode(Real a) : LipschitzNode(a, false)
     {
         protected override Rational F(Rational x, int digits) => RationalMath.Atan(x, digits);
@@ -1279,7 +1286,15 @@ public abstract partial class Real
     public static Real Cosh(Real x) => (Exp(x) + Exp(Negate(x))) / Of(new Rational(2));
 
     /// <summary>$\tanh x$.</summary>
-    public static Real Tanh(Real x) => Sinh(x) / Cosh(x);
+    /// <remarks>A short argument goes through $\sinh x / \cosh x$, which keeps exact values such as $\tanh(\ln 2) = 3/5$.</remarks>
+    public static Real Tanh(Real x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return Rational.Abs(x.Enclose(4).Lo) > LongTanhArgument ? new TanhNode(x) : Sinh(x) / Cosh(x);
+    }
+
+    // from here on e^(2|x|) has more than a hundred digits that the quotient does not need
+    private static readonly Rational LongTanhArgument = new(128);
 
     /// <summary>$\operatorname{arsinh} x = \ln(x + \sqrt{x^2+1})$.</summary>
     public static Real Asinh(Real x) => Ln(x + Sqrt(x * x + One));

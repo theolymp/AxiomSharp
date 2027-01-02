@@ -495,6 +495,23 @@ imported, and the original factories (`SetExpression.FiniteSet`, `Matrix.Identit
 
 `ToString()` (equal to `ToString("G")`) prints the expression with only the brackets it needs (see [Printing](#printing)), `ToLatex()` gives LaTeX.
 
+### Guaranteed accuracy
+
+`Evaluate` returns a value within $10^{-d}$ of the true one ($d$ = 30 unless the context says otherwise), also through a whole
+expression: every step carries a bound of its error, and more working digits are used until the bound is small enough.
+Rational results are exact. `EvaluateDouble` and `Real.ToDouble` keep the *relative* accuracy of a `double`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#GuaranteedAccuracy)]
+
+Where the accuracy cannot be reached - a value that is not told apart from a pole, a jump or the boundary of a domain, and
+cannot be proved to be it - an `AccuracyException` (an `ArithmeticException`) is thrown; no wrong value is returned. A registered
+function has a proved bound if it is registered with a Lipschitz constant, `WithFunction(name, f, lipschitz: 2)`.
+
+The same bounds decide signs. `Condition.Decide`, `Holds` and the solvers claim a sign only if it is proved: a value is
+positive, negative, proved to be 0, or undecided, and undecided is never read as 0.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#GuaranteedSign)]
+
 ### All functions of Fn
 
 Every known function has a typed member, so no name has to be typed as a string:
@@ -936,7 +953,9 @@ $$
 $$
 
 So $\sin 2(x + 1) + \sin x = 0$ gives $x = \frac{2\pi k - 2}{3}$ and $x = \pi - 2 + 2\pi k$, and
-$\sin x = \sin \sqrt2 x$ is solved as well.
+$\sin x = \sin \sqrt2 x$ is solved as well. With equal slopes one of the two branches has no $x$: it holds for no $x$, or
+for every $x$ at special values of the letters, which `Requirements` then excludes, as for
+$\sin(x + k) - \cos(x - k) = 0$ with $x = \frac\pi4 + k'\pi$ if $\sin(k - \frac\pi4) \ne 0$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEqualWaves)]
 
@@ -1102,7 +1121,32 @@ Bounds such as $0 < x < 10$ together with a periodic inequality give finitely ma
 $\sin x > 0$ there is $(0, \pi) \cup (2\pi, 3\pi)$. A bounded domain of the variable serves as such a bound. A bound on one side
 only, or an interval that does not repeat beside an alternative, gives a mixed result: `InequalityResult.Mixture` is a
 `PeriodicMixture` of the periodic set `Repeating` and the finitely many intervals `Rest`, joined or intersected (`IsUnion`).
-`Contains` decides points; `Solution` throws, since no list of finitely many intervals exists.
+`Contains` decides points; `Solution` throws, since no list of finitely many intervals exists. Nested combinations such as
+`(sin(x) > 0 | x > 5) & x < 20` follow the laws of sets; a union then is $(P \cap W) \cup R$ with the bounded or half-bounded
+`Window` $W$ of the periodic part.
+
+A letter in the shift, as in $\sin(x - k) > 0$, gives `InequalityResult.Shifted`, a `ShiftedPeriodicSet`: the set for the
+shift $0$ moved by $k$. `At(k.Is(5))` returns the ordinary periodic set. In equations such as
+$\sin(x - k) + \cos(x - k) = 0$ the shift stays in the family.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/Package115Examples.cs#shifted-sets)]
+
+Parts that the intervals cover anyway are removed from the periodic set, so $(P \cup I) \cap (Q \cup I)$ is
+$(P \cap Q) \cup I$.
+
+A letter that stands elsewhere is refused with the reason: a shift by a letter combined with a part shifted differently
+(the answer depends on where the shift falls), or a letter that multiplies the variable, as in $\sin kx > 0$ (it depends
+on the sign of $k$).
+
+A quotient of logarithms of powers of one base is simplified to its rational value. `gamma(x+h) = c` with rational $c$ on
+$x + h > 0$ is solved completely: $\Gamma$ is convex there with minimum $0.8856\ldots$ and is at least 1 outside $(1, 2)$,
+so a smaller $c$ has no solution or two certified ones in $(1, 2)$, and $c \ge 1$ has exact integer roots where $c$ is a
+factorial. $\Gamma(g) = 0$ has no solution. On the whole line other values have infinitely many negative solutions, which
+are not listed.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/Package115Examples.cs#log-gamma)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/Package115Examples.cs#gamma-below-one)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicMixtures)]
 
@@ -1262,11 +1306,16 @@ $$
 L\prod_{z\in S}(x - z) \in \mathbb{Z}[x] .
 $$
 
-The roots of $F$ are approximated (step 4) so accurately that every such product is known to within $\tfrac14$: then the
-nearest integer polynomial is the only candidate, and exact polynomial division confirms or rejects it. Sets $S$ closed
-under complex conjugation are tried by increasing size up to $\deg F/2$; the first factor found is irreducible (a smaller
-factor would have been found first). If none exists, $F$ is proven irreducible. For example $x^4 + 4$ has no rational
-root but the pair $1 \pm i$ gives $x^2 - 2x + 2$, so $x^4 + 4 = (x^2 - 2x + 2)(x^2 + 2x + 2)$.
+The monic integer polynomial $G(x) = L^{n-1}F(x/L)$ is factored modulo several primes $p$ that keep it square-free
+(distinct-degree factorisation). A factor over $\mathbb{Z}$ is a product of modular factors for every such $p$, so its degree
+is a sum of their degrees for every $p$; if the primes leave only $0$ and $n$, then $G$ is irreducible. Otherwise the factors
+for the prime with the fewest of them are split (Cantor–Zassenhaus), lifted to $p^k$ beyond twice Mignotte's coefficient
+bound (Hensel) and recombined; with more than 12 of them the recombination uses LLL reduction of their power sums
+(van Hoeij). Every factor is confirmed by exact division. For example $x^4 + 4 = (x^2 - 2x + 2)(x^2 + 2x + 2)$ has no
+rational root, and the characteristic polynomial of a path with 30 vertices splits into two factors of degree 15.
+`WorkLimit` and cancellation apply inside these searches.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/Package115Examples.cs#factor-higher-degree)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#PolynomialFactorisation)]
 
@@ -1501,11 +1550,19 @@ multidimensional point sets, not scalar `Domain`s.
 
 ## Limitations and known issues
 
+- [Guaranteed accuracy](#guaranteed-accuracy) is proved for the built-in operators and functions. Registered functions without
+  a Lipschitz constant and node types of other modules are compared at two accuracies, which is a check and no proof.
+  `Compile`, `EvaluateStepwise`, quantities with units and complex values do not give the guarantee yet. The bound of the
+  Lambert functions rests on the convergence of Newton's method and is checked by tests, not proved.
 - Closed forms are tidied for numbers only: solutions with parameters stay factored, and `1 / (2 / ln(2))` is not turned
   over.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#ApproximateStaysApproximate)]
 
+* Letters in trigonometric inequalities are handled only as one common shift: `sin(x - k) > 0 & x > 0`,
+  `sin(x - k) > 0 | sin(x + k) > 0`, `sin(k*x) > 0` and `sin(x - k) > k` throw `NotSupportedException`. A mixture that
+  repeats differently on different unbounded intervals, such as `(sin(x) > 0 | x > 5) & (cos(x) > 0 | x < -5)`, is refused.
+* `gamma(x + h) = c` is solved only for rational $c$ on a domain inside $x + h > 0$.
 * **Approximations.** A number marked `≈` (`ConstantExpression.IsApproximate`) stays marked through `+ - * /`, powers,
   `Simplify`, `Expand`, `Substitute`, differentiation, integration and LaTeX, Typst and MathML output; `0 * x` with an exact
   zero is the exact $0$. Exact algorithms refuse such input (`PolynomialRoots`, `Expression<R>.Over`, Gröbner bases) or answer
@@ -1601,9 +1658,9 @@ Alternatives of such equations and single points give one list of families and p
   roots (through `Real`), otherwise when the denominator is below $10^{-30}$ at 60 digits.
 * **Truth value of conditions.** A closed `Condition` is decided through `Real` first: exact forms (rationals and
   surd sums, so $\sqrt2\cdot\sqrt2 = 2$ holds) compare exactly, equality of other algebraic numbers is proven, remaining values by rigorous enclosures up to 100 digits.
-  If that fails, both sides are evaluated at 40 and 80 digits with a margin of $10^{-20}$. Equality of transcendental
-  values (e.g. $\arctan\frac12 + \arctan\frac13 = \frac\pi4$) is therefore only decided when `Simplify` proves the
-  difference zero; otherwise it stays undecided (neither `true` nor `false`), never wrong.
+  If that fails, the difference is evaluated with a bound of its error, with up to 2000 digits. Equality of transcendental
+  values (e.g. $\arctan\frac12 + \arctan\frac13 = \frac\pi4$) is therefore only decided when `Simplify` or the exact reals
+  prove the difference zero; otherwise it stays undecided (neither `true` nor `false`), never wrong.
 * **Real numbers.** (1) Equality is proven for algebraic numbers as long as the proof needs at most 30,000 binary digits (about 9,000 decimal ones); the need grows with
   the product of the root indices. Beyond that, and for transcendental values, comparison stops at `Real.ComparisonDigits` (default 1000, process-wide): equal
   values that are not detected structurally ($\sin^21+\cos^21$ against $1$) and distinct values closer than about $10^{-1000}$ compare equal;

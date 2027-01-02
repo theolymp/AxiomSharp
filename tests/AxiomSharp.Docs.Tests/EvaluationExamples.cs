@@ -63,6 +63,35 @@ public class EvaluationExamples
     }
 
     [Fact]
+    public void GuaranteedAccuracy()
+    {
+        #region GuaranteedAccuracy
+        var x = Var.New();
+        var f = Fn.Exp(-x) * Fn.Exp(x - 1);                       // 1/e, through a tiny and a huge factor
+
+        Rational value = f.Evaluate(x.Is(100));                   // 30 digits of 1/e
+        double tiny = Fn.Exp(-x).EvaluateDouble(x.Is(100));       // 3.72E-44, not 0
+        #endregion
+
+        Assert.True(Rational.Abs(value - RationalMath.Exp(-1, 60)) < new Rational(1, BigInteger.Pow(10, 30)));
+        Assert.Equal(Math.Exp(-100), tiny, 1e-58);
+    }
+
+    [Fact]
+    public void GuaranteedSign()
+    {
+        #region GuaranteedSign
+        var x = Var.New();
+
+        bool? positive = (Fn.Exp(-x) > 0).Substitute(x.Name, 1000).Decide();    // true, although exp(-1000) has 434 zeros
+        bool holds = (Fn.Exp(-x) > 0).Holds(x.Is(1000));                        // true
+        #endregion
+
+        Assert.Equal(true, positive);
+        Assert.True(holds);
+    }
+
+    [Fact]
     public void CompiledFunctions()
     {
         #region Compile

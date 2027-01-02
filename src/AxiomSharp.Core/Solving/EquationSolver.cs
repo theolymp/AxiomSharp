@@ -630,7 +630,12 @@ public partial class EquationSolver
                 }
             }
             catch (NotSupportedException) { }                       // no Real form: numeric test below
-            return Rational.Abs(at.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30));
+            return BallEvaluator.Sign(at) switch
+            {
+                NumberSign.Zero => true,
+                NumberSign.Positive or NumberSign.Negative => false,
+                _ => null,
+            };
         }
         catch (DivideByZeroException) { return true; }              // a division by 0 inside the denominator
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException)
@@ -923,7 +928,13 @@ public partial class EquationSolver
                     Steps.Add($"Discard {variable} = {root}: {u} has the wrong sign there", root, rule: "absolute value branch");
                     continue;
                 }
-                if (!found.Any(f => f.Equals(root) || Rational.Abs(f.Evaluate(60) - root.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30))))
+                var same = found.ConvertAll(f => f.Equals(root) ? NumberSign.Zero : BallEvaluator.Sign(f - root));
+                if (same.Contains(NumberSign.Undecided))
+                {
+                    return null;                                 // two roots that are not told apart
+                }
+
+                if (!same.Contains(NumberSign.Zero))
                 {
                     found.Add(root);
                 }
@@ -951,12 +962,13 @@ public partial class EquationSolver
             }
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
-        try
+        return BallEvaluator.Sign(at) switch
         {
-            var v = at.Evaluate(60);
-            return Rational.Abs(v) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30)) ? null : (v.IsPositive ? 1 : -1);
-        }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
+            NumberSign.Positive => 1,
+            NumberSign.Negative => -1,
+            NumberSign.Zero => 0,
+            _ => null,
+        };
     }
 
     /// <summary>

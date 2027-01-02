@@ -135,12 +135,17 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
     /// <summary>Text such as <c>(π/6 + 2πk, 5π/6 + 2πk), k ∈ ℤ</c>.</summary>
     public override string ToString()
         => IsEmpty || IsAll ? Cells.IsEmpty ? "∅" : IntervalSet.All.ToString()
-            : $"{string.Join(" ∪ ", Members(latex: false))}, {_index} ∈ ℤ";
+            : Write(shift: null, latex: false);
 
     /// <summary>LaTeX of the intervals with the integer parameter $k$.</summary>
     public string ToLatex()
         => IsEmpty ? "\\emptyset" : IsAll ? IntervalSet.All.ToLatex()
-            : $"{string.Join(" \\cup ", Members(latex: true))},\\ {_index} \\in \\mathbb{{Z}}";
+            : Write(shift: null, latex: true);
+
+    // the repetitions of the cells, moved by a shift that may contain letters
+    internal string Write(Expression? shift, bool latex) => latex
+        ? $"{string.Join(" \\cup ", Members(shift, latex))},\\ {_index} \\in \\mathbb{{Z}}"
+        : $"{string.Join(" ∪ ", Members(shift, latex))}, {_index} ∈ ℤ";
 
     /// <inheritdoc/>
     public bool Equals(PeriodicIntervalSet? other)
@@ -155,7 +160,7 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
 
     // the intervals shifted by kT; an interval over the end of the cell is written in one piece, from below 0. The ends
     // hold the parameter k, so they are written here: RealInterval would compare them
-    private IEnumerable<string> Members(bool latex)
+    private IEnumerable<string> Members(Expression? offset, bool latex)
     {
         var cells = Cells.Intervals.ToList();
         var (head, tail) = (cells[0], cells[^1]);
@@ -167,6 +172,11 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
         }
 
         var shift = Period * Expression.Variable(_index);
+        if (offset is not null)
+        {
+            shift = offset + shift;
+        }
+
         return cells.Select(i =>
         {
             string End(Expression e) => latex ? (e + shift).Simplify().ToLatex() : (e + shift).Simplify().ToString()!;

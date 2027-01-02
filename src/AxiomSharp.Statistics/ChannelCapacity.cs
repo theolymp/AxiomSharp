@@ -14,7 +14,7 @@ public sealed partial record CapacityBounds(Rational Lower, Rational Upper, IRea
 /// distribution $r$ with output distribution $q$
 /// $$\sum_x r_x D(W(\cdot|x)\|q) \le C \le \max_x D(W(\cdot|x)\|q).$$
 /// </summary>
-public static class ChannelCapacity
+public static partial class ChannelCapacity
 {
     /// <summary>The largest <c>digits</c> of <see cref="Bounds"/>.</summary>
     public const int MaxDigits = 100;

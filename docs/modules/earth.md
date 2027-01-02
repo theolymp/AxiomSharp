@@ -43,6 +43,10 @@ numerical integration of the differential equations of the geodesic.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EarthExamples.cs#Geodesic)]
 
+For many points, `GeographicPosition.DistancesTo(latitudes, longitudes, metres)` computes the distances in `double`
+(Vincenty's iteration, radians in, metres out) and falls back to the exact geodesic near antipodes, where the iteration
+does not converge. It agrees with the exact path to better than a millimetre.
+
 ## Great circles and rhumb lines
 
 On a sphere `GreatCircle(from, to)` is exact: `CentralAngle`, `Distance`, `InitialBearing`, `FinalBearing`, `Midpoint` and

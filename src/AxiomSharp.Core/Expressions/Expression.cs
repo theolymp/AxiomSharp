@@ -37,6 +37,19 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <returns>The evaluated result as a Rational number</returns>
     public abstract Rational Evaluate(IReadOnlyDictionary<string, Rational> variables);
 
+    // Trees of exact operations (numbers, variables, + - * /, whole powers) need no bound: their value without the bookkeeping,
+    // or false for anything else and for deep trees.
+    internal virtual bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        value = default;
+        return false;
+    }
+
+    private protected const int ExactDepth = 100;
+
+    // The value with a bound of its error, see BallEvaluator.
+    internal virtual Ball EvaluateBall(in BallState state) => BallEvaluator.Foreign(this, state);
+
     /// <summary>
     /// Gets all variables used in this expression.
     /// </summary>
@@ -115,6 +128,51 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         var type = node.GetType();
         return type == typeof(AddExpression) || type == typeof(SubtractExpression)
             || type == typeof(MultiplyExpression) || type == typeof(DivideExpression);
+    }
+
+    // The value and bound of a chain of +, -, *, /: down the left spine (divisors first), then up again.
+    private protected Ball EvaluateChain(in BallState state)
+    {
+        var spine = new Stack<(BinaryExpression Node, Ball Divisor)>();
+        Expression node = this;
+        Ball result;
+        while (true)
+        {
+            var binary = (BinaryExpression)node;
+            Ball divisor = default;
+            if (binary is MultiplyExpression && (StepFactor.IsOff(binary.Left, state.Variables) || StepFactor.IsOff(binary.Right, state.Variables))
+                || binary is DivideExpression && StepFactor.IsOff(binary.Left, state.Variables))
+            {
+                result = Ball.Exact(Rational.Zero);
+                break;
+            }
+
+            if (binary is DivideExpression)
+            {
+                divisor = BallEvaluator.Divisor(binary.Right, state);
+            }
+
+            spine.Push((binary, divisor));
+            node = binary.Left;
+            if (!IsChainOperator(node))
+            {
+                result = BallEvaluator.Child(node, state);
+                break;
+            }
+        }
+
+        while (spine.TryPop(out var step))
+        {
+            result = step.Node switch
+            {
+                AddExpression add => BallEvaluator.Sum(result, BallEvaluator.Child(add.Right, state), negate: false),
+                SubtractExpression subtract => BallEvaluator.Sum(result, BallEvaluator.Child(subtract.Right, state), negate: true),
+                MultiplyExpression multiply => BallEvaluator.Product(result, BallEvaluator.Child(multiply.Right, state)),
+                _ => BallEvaluator.Quotient(result, step.Divisor),
+            };
+        }
+
+        return result;
     }
 
     // The next node of the spine: the left operand of a chain operator or the argument of a function.
@@ -864,6 +922,14 @@ public record ConstantExpression(Rational Value) : Expression
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) => Value;
 
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        value = Value;
+        return true;
+    }
+
+    internal override Ball EvaluateBall(in BallState state) => Ball.Exact(Value);
+
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet<string>.Empty;
 
@@ -926,6 +992,25 @@ public partial record VariableExpression(Symbol Symbol) : Expression
         }
 
         throw new ArgumentException($"Variable '{Name}' not found in the provided variables.");
+    }
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (Name == "π")
+        {
+            value = default;
+            return false;
+        }
+
+        value = Evaluate(variables);
+        return true;
+    }
+
+    // A value that is given is exact; an unbound π is the context's approximation.
+    internal override Ball EvaluateBall(in BallState state)
+    {
+        var value = Evaluate(state.Variables);
+        return Name == "π" && value == RationalMath.Pi(state.Digits) ? new Ball(value, BallEvaluator.Kernel(state.Digits)) : Ball.Exact(value);
     }
 
     /// <inheritdoc/>
@@ -1074,8 +1159,22 @@ public record AddExpression(Expression Left, Expression Right) : BinaryExpressio
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
     /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
-        Left.Evaluate(variables) + Right.Evaluate(variables);
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (depth < ExactDepth && Left.TryExact(variables, depth + 1, out var left) && Right.TryExact(variables, depth + 1, out var right))
+        {
+            value = left + right;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    internal override Ball EvaluateBall(in BallState state) => EvaluateChain(state);
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
@@ -1138,8 +1237,22 @@ public record SubtractExpression(Expression Left, Expression Right) : BinaryExpr
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
     /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
-        Left.Evaluate(variables) - Right.Evaluate(variables);
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (depth < ExactDepth && Left.TryExact(variables, depth + 1, out var left) && Right.TryExact(variables, depth + 1, out var right))
+        {
+            value = left - right;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    internal override Ball EvaluateBall(in BallState state) => EvaluateChain(state);
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
@@ -1204,9 +1317,23 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
     /// <inheritdoc/>
     /// <remarks>A step function factor $u(g) = 0$ switches the product off: the other factor is then not evaluated, so $u(t-2)/\sqrt{t-2}$
     /// is $0$ for $t \lt 2$.</remarks>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
-        StepFactor.IsOff(Left, variables) || StepFactor.IsOff(Right, variables) ? Rational.Zero
-            : Left.Evaluate(variables) * Right.Evaluate(variables);
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (depth < ExactDepth && !StepFactor.IsOff(Left, variables) && !StepFactor.IsOff(Right, variables)
+            && Left.TryExact(variables, depth + 1, out var left) && Right.TryExact(variables, depth + 1, out var right))
+        {
+            value = left * right;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    internal override Ball EvaluateBall(in BallState state) => EvaluateChain(state);
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
@@ -1275,20 +1402,30 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
 
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
     {
-        if (StepFactor.IsOff(Left, variables))
+        if (depth < ExactDepth && !StepFactor.IsOff(Left, variables) && Right.TryExact(variables, depth + 1, out var right))
         {
-            return Rational.Zero;
+            if (right.IsZero)
+            {
+                throw new DivideByZeroException("Cannot divide by zero.");
+            }
+
+            if (Left.TryExact(variables, depth + 1, out var left))
+            {
+                value = left / right;
+                return true;
+            }
         }
 
-        var rightValue = Right.Evaluate(variables);
-        if (rightValue.IsZero)
-        {
-            throw new DivideByZeroException("Cannot divide by zero.");
-        }
-
-        return Left.Evaluate(variables) / rightValue;
+        value = default;
+        return false;
     }
+
+    internal override Ball EvaluateBall(in BallState state)
+        => EvaluateChain(state);
 
     // pi, e and roots of positive numbers: positive without any evaluation
     private static bool IsPositiveNumber(Expression e) => e switch
@@ -1339,8 +1476,9 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
             return Simplification.LikeTerms.SimplifyProduct(new DivideExpression(left, right));
         }
 
-        // ln 8 / ln 2 = 3
-        if (right is FunctionExpression && Simplification.LogarithmSums.Quotient(left, right) is { } ratio)
+        // ln 8 / ln 2 = 3, ln 16 / (2 ln 2) = 2
+        if (right is FunctionExpression or MultiplyExpression { Left: ConstantExpression } or AddExpression or SubtractExpression or NegateExpression
+            && Simplification.LogarithmSums.Quotient(left, right) is { } ratio)
         {
             var folded = new ConstantExpression(ratio);
             Steps.Add("The quotient of the logarithms is rational", folded, "logarithm of a power");
@@ -1397,19 +1535,23 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
 
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
-    {
-        var baseValue = Base.Evaluate(variables);
-        var expValue = Exponent.Evaluate(variables);
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
 
-        // Integer exponents are exact; rational exponents x^(p/q) are exact for perfect powers and
-        // otherwise accurate to the context's digits (see RationalMath.Pow).
-        if (expValue.IsInteger && expValue.Numerator >= int.MinValue && expValue.Numerator <= int.MaxValue)
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (depth < ExactDepth && Base.TryExact(variables, depth + 1, out var b) && Exponent.TryExact(variables, depth + 1, out var y)
+            && y.IsInteger && y.Numerator >= int.MinValue && y.Numerator <= int.MaxValue)
         {
-            return Rational.Power(baseValue, (int)expValue.Numerator);
+            value = Rational.Power(b, (int)y.Numerator);
+            return true;
         }
 
-        return RationalMath.Pow(baseValue, expValue, EvaluationContext.For(variables).Digits);
+        value = default;
+        return false;
     }
+
+    // Integer exponents are exact; rational exponents x^(p/q) are exact for perfect powers (see RationalMath.Pow).
+    internal override Ball EvaluateBall(in BallState state) => BallEvaluator.Power(Base, Exponent, state);
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()
@@ -1544,8 +1686,26 @@ public record NegateExpression(Expression Operand) : Expression
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
     /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
-        -Operand.Evaluate(variables);
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => TryExact(variables, 0, out var exact) ? exact : BallEvaluator.Evaluate(this, variables);
+
+    internal override bool TryExact(IReadOnlyDictionary<string, Rational> variables, int depth, out Rational value)
+    {
+        if (depth < ExactDepth && Operand.TryExact(variables, depth + 1, out var x))
+        {
+            value = -x;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    internal override Ball EvaluateBall(in BallState state)
+    {
+        var x = BallEvaluator.Child(Operand, state);
+        return x with { Value = -x.Value };
+    }
 
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => Operand.GetVariables();
@@ -1636,13 +1796,34 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
     /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) => BallEvaluator.Evaluate(this, variables);
+
+    // Functions come from the evaluation context and the global FunctionRegistry (sqrt, abs, ln, sin, arcsin,
+    // sinh, pi, … and functions registered by other modules); exact where the result is rational.
+    internal override Ball EvaluateBall(in BallState state)
     {
-        // Functions come from the evaluation context and the global FunctionRegistry (sqrt, abs, ln, sin, arcsin,
-        // sinh, pi, … and functions registered by other modules); exact where the result is rational.
-        var context = EvaluationContext.For(variables);
-        var argValue = EvaluationContext.IsLambert(FunctionName) ? context.LambertArgument(Argument) : Argument.Evaluate(context);
-        return context.CallFunction(FunctionName, argValue);
+        if (GetType() != typeof(FunctionExpression))
+        {
+            return base.EvaluateBall(state);
+        }
+
+        var x = EvaluationContext.IsLambert(FunctionName) ? LambertBall(state) : BallEvaluator.Child(Argument, state);
+        return BallFunctions.Apply(FunctionName, Argument, x, state);
+    }
+
+    // The argument of a Lambert function with the digits that keep it apart from 0 and from the branch point.
+    private Ball LambertBall(in BallState state)
+    {
+        int digits = Math.Min(RationalMath.MaxDigits, 2 * state.Digits + 15);
+        var x = BallEvaluator.Child(Argument, state.At(digits));
+        while (digits < RationalMath.MaxDigits && !x.IsExact
+            && x.Value.Numerator.Sign != 0 && Ball.Upper(x.Value) * 0.30103 < state.Digits - digits + 5)
+        {
+            digits = Math.Min(RationalMath.MaxDigits, 2 * digits);
+            x = BallEvaluator.Child(Argument, state.At(digits));
+        }
+
+        return x;
     }
 
     /// <inheritdoc/>
@@ -1797,12 +1978,31 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
 // whether a step function factor of a product (or of the numerator of a quotient) is 0 at the given point
 internal static class StepFactor
 {
-    public static bool IsOff(Expression e, IReadOnlyDictionary<string, Rational> variables) => e switch
+    public static bool IsOff(Expression e, IReadOnlyDictionary<string, Rational> variables)
     {
-        FunctionExpression { FunctionName: KnownFunctions.Heaviside or "step" } step => step.Evaluate(variables).IsZero,
-        MultiplyExpression m => IsOff(m.Left, variables) || IsOff(m.Right, variables),
-        DivideExpression q => IsOff(q.Left, variables),
-        NegateExpression n => IsOff(n.Operand, variables),
-        _ => false,
-    };
+        while (true)
+        {
+            switch (e)
+            {
+                case FunctionExpression { FunctionName: KnownFunctions.Heaviside or "step" } step:
+                    return step.Evaluate(variables).IsZero;
+                case MultiplyExpression m:
+                    if (IsOff(m.Right, variables))
+                    {
+                        return true;
+                    }
+
+                    e = m.Left;
+                    break;
+                case DivideExpression q:
+                    e = q.Left;
+                    break;
+                case NegateExpression n:
+                    e = n.Operand;
+                    break;
+                default:
+                    return false;
+            }
+        }
+    }
 }

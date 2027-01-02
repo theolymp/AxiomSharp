@@ -42,6 +42,24 @@ public sealed partial record IndexedExpression : Expression
         return Family.Of(values).Evaluate(variables);
     }
 
+    // the member of the family with its bound; exact indices are required as above
+    internal override Ball EvaluateBall(in BallState state)
+    {
+        var values = new Expression[Indices.Length];
+        for (int i = 0; i < values.Length; i++)
+        {
+            var v = Indices[i].Evaluate(state.Variables);
+            if (!v.IsInteger)
+            {
+                return Ball.Exact(Evaluate(state.Variables));
+            }
+
+            values[i] = v;
+        }
+
+        return BallEvaluator.Child(Family.Of(values), state);
+    }
+
     /// <summary>The variables of the indices.</summary>
     public override ImmutableHashSet<string> GetVariables()
         => Indices.Aggregate(ImmutableHashSet<string>.Empty, (s, e) => s.Union(e.GetVariables()));

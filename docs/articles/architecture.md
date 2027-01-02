@@ -16,9 +16,9 @@ graph TD
     Core --> Logic & Sets & NumberTheory & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
     LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics
     Units --> Physics & Calculus & Control & Audio & Realtime
-    AlgebraicStructures --> Calculus & Combinatorics
+    AlgebraicStructures --> Calculus & Combinatorics & Visualization
     AdvancedFunctions --> Calculus & Visualization
-    Optimization --> Statistics
+    Optimization & Physics --> Statistics
     Statistics --> Visualization
     Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology & Physics
     Logic --> Optimization & SignalProcessing

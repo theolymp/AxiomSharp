@@ -315,6 +315,65 @@ $\sqrt{2/3}$, orthogonal). `Park` turns the result by an angle; both have an exa
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#BusFaults)]
 
+## Per unit and load flow
+
+`PerUnitBase.ThreePhase(S, lineVoltage)` or `.SinglePhase` is the base; impedance, power, current and voltage values
+carry it. `On(otherBase)` converts exactly, $z' = z\,(U_b/U_b')^2 (S_b'/S_b)$; adding values of different bases throws.
+`PerUnitTransformer` gives the series impedance on the bases of both grids and the off-nominal ratio that remains.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#PerUnit)]
+
+A grid is made of `GridBus` objects (`Slack`, `Generator` for PV, `Load` for PQ, `Junction`) joined by `GridLine`s with
+their series impedance. Voltages are line voltages and powers three-phase totals when the impedances are per phase.
+`LoadFlow.Solve` runs Newton's method and reports `Converged`, `NotConverged` or `Singular` with the residual; the
+values are rounded and marked as such, and **other solutions may exist**.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#LoadFlow)]
+
+One source, one line and one load have a closed form: $u=|V|^2$ solves $u^2 + (2(RP+XQ) - E^2)u + |Z|^2|S|^2 = 0$.
+`TwoBus` returns both voltages, the single one at the limit or none; `MaximumLoad` is the limit
+$S_{max} = E^2 / (2(|Z| + R\cos\varphi + X\sin\varphi))$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#TwoBus)]
+
+## Machines
+
+`DcMotor.PermanentMagnet` or `.SeparatelyExcited` ($k = M_{af} I_f$) solves the steady state exactly, in each direction
+(`At`, `AtSpeed`, `VoltageFor`). `StartUp` solves $U = Ri + L i' + k\omega$,
+$J\omega' = ki - T - T_f\,\mathrm{sgn}\,\omega$ from standstill in phases (`DcStart.Phases`). While $ki$ does not exceed friction
+and load, the rotor stands and $i = \frac UR\left(1 - e^{-Rt/L}\right)$; the breakaway at the current $I_b$ is exact,
+$t_b = -\frac LR \ln\left(1 - \frac{R I_b}{U}\right)$, and the linear system is solved from there. A torque that the motor never
+exceeds leaves the status `StaysAtRest` with the current $U/R$.
+
+A load is `LoadKind.Resisting` (the default: it opposes motion and never drives) or `LoadKind.Driving` (a hoist: it keeps its
+direction also at standstill and can turn the machine backwards, where friction reverses). The instants of such reversals are
+rounded. `ToStateSpace` stays linear: it hands the model of the forward turning rotor to the simulators of control and knows
+neither the standing rotor nor the reversal of friction.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#DcMotor)]
+
+`InductionMachine` is the single-phase equivalent circuit of a three-phase machine. Torque over slip, the breakdown
+point $s_b = \pm R_2'/\sqrt{R_{th}^2 + (X_{th}+X_2')^2}$ and the slips for a torque are exact; the intersections with
+a `LoadLine` (constant, linear or fan) are rounded and labelled stable or unstable. `MachineMode` names motor, generator
+and brake operation.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#Induction)]
+
+## Switched converters
+
+`SwitchedConverter.Buck`, `.Boost` and `.BuckBoost` have ideal switches, ideal parts, a resistive load and a fixed duty
+cycle. `Analyze` uses the small-ripple approximation: ratios, the boundary between continuous and discontinuous
+conduction as the exact condition $2Lf/R = 1-D$ (buck), $D(1-D)^2$ (boost) or $(1-D)^2$ (buck-boost), and ripples.
+`DutyFor`, `InductanceFor` and `CapacitanceFor` solve it backwards. `SteadyState` solves the piecewise linear circuit
+without that approximation: the state that repeats after one period, exact in continuous conduction, rounded in
+discontinuous conduction. The output voltage of the buck-boost is counted as a magnitude (it is inverted).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#Converter)]
+
+`PulseWidthModulation` gives mean, RMS value and the exact complex Fourier coefficients of a two-level voltage.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MachinesExamples.cs#Pwm)]
+
 ## Scattering parameters
 
 `Circuit.Scattering` computes $S$ of any number of ports at one frequency from the circuit itself; `ScatteringParameters`
@@ -353,6 +412,16 @@ Errors name what is wrong:
 
 ## Limitations and known issues
 
+- Load flow: series impedances only (no shunt capacitance, no transformers inside the grid, no reactive power limits of
+  generators), one slack bus, dense matrices with rational arithmetic, meant for some tens of buses. A failed iteration
+  does not prove that no solution exists, and a solution found need not be the only one.
+- Machines: linear magnetics and constant parameters; no iron losses, and no friction except the constant friction
+  torque of the DC motor (static equal to sliding friction). The start takes a constant voltage, not negative, and a constant
+  load; the linear model of `ToStateSpace` holds for forward rotation only. A fan load holds for forward rotation only.
+- Converters: ideal switches without losses or dead time, one inductor and capacitor, resistive load, open loop.
+  `Analyze` and the three designs use the small-ripple approximation. The designs cover continuous conduction for the
+  inductance and capacitance.
+  `DutyFor` takes exact voltages, also radicals; the duty cycle of a radical is not always simplified to its shortest form.
 - Three-phase systems are one source, one load and one neutral; there is no network of several buses and no line
   impedance between source and load (add it to the load). Faults are at one bus with given sequence impedances.
 - Scattering parameters are for one frequency and real reference resistances; `IsPassive` uses principal minors and is

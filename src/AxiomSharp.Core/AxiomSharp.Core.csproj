@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AxiomSharp.Tests" />
+    <InternalsVisibleTo Include="AxiomSharp.AdvancedFunctions" />
     <InternalsVisibleTo Include="AxiomSharp.AlgebraicStructures" />
     <InternalsVisibleTo Include="AxiomSharp.Optimization" />
     <InternalsVisibleTo Include="AxiomSharp.Units" />

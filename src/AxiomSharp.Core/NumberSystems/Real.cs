@@ -416,8 +416,7 @@ public abstract partial class Real :
             return RationalToDouble(r.Q);
         }
 
-        var iv = Enclose(100);
-        return RationalToDouble((iv.Lo + iv.Hi) / 2);
+        return RationalToDouble(Midpoint());
     }
 
     private static double RationalToDouble(Rational r) => r.ToDouble();
@@ -430,8 +429,18 @@ public abstract partial class Real :
             return r.Q;
         }
 
-        var iv = Enclose(100);
-        return (iv.Lo + iv.Hi) / 2;
+        // more bits until the ends round to the same double: a small value keeps its relative accuracy
+        for (int bits = 100; ; bits *= 2)
+        {
+            var iv = Enclose(bits);
+            var middle = (iv.Lo + iv.Hi) / 2;
+            double low = iv.Lo.ToDouble(), high = iv.Hi.ToDouble();
+            if (low == high || bits >= 6400 || (!middle.IsZero && (iv.Hi - iv.Lo) * (1L << 55) <= Rational.Abs(middle)))
+            {
+                // below the smallest double
+                return low == 0 && high == 0 ? Rational.Zero : middle;
+            }
+        }
     }
 
     private static Real FromDoubleExact(double d)

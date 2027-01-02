@@ -1,5 +1,6 @@
 #nullable enable
 
+using AxiomSharp.Core.Compilation;
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -78,6 +79,35 @@ public static class SpecialFunctionRegistration
             Register($"bessely", order, (x, c) => RationalSpecialFunctions.BesselY(order, x, c.Digits));
             Register($"besseli", order, (x, c) => RationalSpecialFunctions.BesselI(order, x, c.Digits));
             Register($"besselk", order, (x, c) => RationalSpecialFunctions.BesselK(order, x, c.Digits));
+        }
+
+        RegisterDouble();
+    }
+
+    // the double kernels of compiled functions; after the exact registrations, which would drop them
+    private static void RegisterDouble()
+    {
+        static void Add(string name, Func<double, double> f) => FunctionRegistry.SetNumeric(name, new NumericKernel<double>(f, null));
+
+        Add("gamma", DoubleSpecialFunctions.Gamma);
+        Add("factorial", x => DoubleSpecialFunctions.Gamma(x + 1));
+        foreach (var name in new[] { "lngamma", "loggamma", "ln_gamma" })
+        {
+            Add(name, DoubleSpecialFunctions.LnGamma);
+        }
+
+        Add("erf", DoubleSpecialFunctions.Erf);
+        Add("erfc", DoubleSpecialFunctions.Erfc);
+        for (int n = 0; n <= MaxRegisteredBesselOrder; n++)
+        {
+            int order = n;
+            foreach (var name in new[] { $"{order}", $"[{order}]" })
+            {
+                Add("besselj" + name, x => DoubleSpecialFunctions.BesselJ(order, x));
+                Add("bessely" + name, x => DoubleSpecialFunctions.BesselY(order, x));
+                Add("besseli" + name, x => DoubleSpecialFunctions.BesselI(order, x));
+                Add("besselk" + name, x => DoubleSpecialFunctions.BesselK(order, x));
+            }
         }
     }
 

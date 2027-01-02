@@ -100,18 +100,23 @@ public class ConditionTruthTests
     }
 
     [Fact]
-    public void Limitation_transcendental_difference_below_1e_minus_100_is_undecided()
+    public void Limitation_transcendental_difference_below_the_digit_limit_is_undecided()
     {
         // pins the limit in docs/articles/domains.md: surds are exact (10^-30 sqrt2 > 0 is decided); a transcendental
-        // value is compared by enclosures up to 100 digits, so 10^-200 pi > 0 is true but undecided (never wrong)
+        // difference is examined up to 2000 digits, so a cancellation beyond that is undecided (never wrong)
         var tiny = Expression.Constant(new Rational(1, System.Numerics.BigInteger.Pow(10, 30)));
         Assert.Equal(true, (tiny > 0).Decide());
         Assert.Equal(true, (tiny * Sqrt(2) > 0).Decide());
         Assert.Equal(true, (tiny * Pi > 0).Decide());
-        var tinyPi = Expression.Constant(new Rational(1, System.Numerics.BigInteger.Pow(10, 200))) * Pi;
-        Assert.Null((tinyPi > 0).Decide());
-        Assert.False(tinyPi > 0 ? true : false);
-        Assert.False(!(tinyPi > 0) ? true : false);
+        var smallPi = Expression.Constant(new Rational(1, System.Numerics.BigInteger.Pow(10, 200))) * Pi;
+        Assert.Equal(true, (smallPi > 0).Decide());
+        var tinyPi = Expression.Constant(new Rational(1, System.Numerics.BigInteger.Pow(10, 3000))) * Pi;
+        Assert.Equal(true, (tinyPi > 0).Decide());      // a product keeps its digits, however small it is
+        // exp(10^-3000) - 1 > 0 is true, but 3000 digits cancel
+        var lost = Fn.Exp(Expression.Constant(new Rational(1, System.Numerics.BigInteger.Pow(10, 3000)))) - 1;
+        Assert.Null((lost > 0).Decide());
+        Assert.False(lost > 0 ? true : false);
+        Assert.False(!(lost > 0) ? true : false);
     }
 
     [Fact]

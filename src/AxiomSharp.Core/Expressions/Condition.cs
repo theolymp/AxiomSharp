@@ -83,11 +83,8 @@ public abstract record Condition : IMathFormattable
     /// A relation $a \mathrel{R} b$ without symbols is first decided through <see cref="NumberSystems.Real"/>: exact
     /// forms (rationals and surd sums, so $\sqrt2\cdot\sqrt2 = 2$ holds) compare exactly, other values by rigorous
     /// enclosures up to 100 digits. If that fails (a function without a <c>Real</c> form, or enclosures that do not
-    /// separate), both sides are evaluated at 40 and at 80
-    /// digits. If the results agree they are exact and compared exactly. Otherwise the sign of $a - b$ is taken when
-    /// $|a - b| &gt; 10^{-20}$ and both precisions agree to $10^{-30}$ (the evaluation error is $\lt 10^{-40}$ per
-    /// operation, so the margin absorbs any realistic error growth); a tiny non-zero difference is accepted as
-    /// $a = b$ only if <c>Simplify</c> proves $a - b = 0$, else the relation is undecidable here.
+    /// separate), the difference $a - b$ is evaluated with a bound of its error and more digits, up to 2000, until the
+    /// bound excludes 0 or $a = b$ is proved; else the relation is undecidable here.
     /// </remarks>
     public bool? Decide() => DecideCore();
 
@@ -151,10 +148,14 @@ public abstract record Condition : IMathFormattable
     };
 
     /// <summary>Evaluates the condition with the given values (all symbols must be bound).</summary>
+    /// <exception cref="AccuracyException">Two sides differ by so little that neither a sign nor equality can be proved.</exception>
     public bool Holds(params ReadOnlySpan<Binding> bindings) => Holds(EvaluationContext.Of(bindings));
 
     /// <summary>Evaluates the condition with values by name.</summary>
     public abstract bool Holds(IReadOnlyDictionary<string, Rational> values);
+
+    // sides closer than this are compared by the proved sign of their difference
+    private protected static readonly Rational Close = new(1, System.Numerics.BigInteger.Pow(10, 25));
 
     /// <summary>The symbols the condition mentions.</summary>
     public IReadOnlyList<Symbol> Symbols
@@ -326,6 +327,12 @@ public abstract record Condition : IMathFormattable
                     }
                 }
 
+                // gamma(x) = c on x > 0: convexity gives the number of roots, which the equation on the whole line does not
+                if (this is Conjunction conjunction && GammaEquation.Solve(conjunction, variable) is { } gamma)
+                {
+                    return gamma;
+                }
+
                 // periodic parts have no intervals: combined at once, so that no side is solved a second time
                 if (Periodic(this, variable) && PeriodicConditions.Combine(this, variable) is { } repeating)
                 {
@@ -334,7 +341,7 @@ public abstract record Condition : IMathFormattable
 
                 return ToIntervals(variable) is { } set
                     ? new InequalityResult(set, true, InequalityMethod.ConditionCombination, [])
-                    : PeriodicConditions.Combine(this, variable, mixed: true) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.");
+                    : PeriodicConditions.Combine(this, variable, mixed: true) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.{Letters(this, variable)}{InequalitySolver.LetterReason(Sides(this), variable.Name)}");
 
                 bool Flatten(Condition c)
                 {
@@ -352,6 +359,24 @@ public abstract record Condition : IMathFormattable
                     return true;
                 }
         }
+    }
+
+    // names the letters of a condition that could not be solved
+    // the sides of all relations of a condition
+    private static IEnumerable<Expression> Sides(Condition c) => c switch
+    {
+        Conjunction and => Sides(and.Left).Concat(Sides(and.Right)),
+        Disjunction or => Sides(or.Left).Concat(Sides(or.Right)),
+        Relation r => [r.Left, r.Right],
+        _ => [],
+    };
+
+    private static string Letters(Condition c, VariableExpression variable)
+    {
+        var symbols = new List<Symbol>();
+        c.Collect(symbols);
+        var names = symbols.Where(s => s != variable.Symbol && s.Name is not null).Select(s => s.Name!).Distinct().Order(StringComparer.Ordinal).ToList();
+        return names.Count == 0 ? string.Empty : $" It contains the letter{(names.Count == 1 ? string.Empty : "s")} {string.Join(", ", names)}.";
     }
 
     // whether a trigonometric function of the variable occurs in the condition
@@ -404,7 +429,20 @@ public abstract record Condition : IMathFormattable
         /// <inheritdoc/>
         public override bool Holds(IReadOnlyDictionary<string, Rational> values)
         {
-            int c = Left.Evaluate(values).CompareTo(Right.Evaluate(values));
+            var (left, right) = (Left.Evaluate(values), Right.Evaluate(values));
+            int c = left.CompareTo(right);
+            // values this close may differ by rounding only, or be rounded to one number although they differ
+            if (Rational.Abs(left - right) <= Close && !(Left.TryExact(values, 0, out _) && Right.TryExact(values, 0, out _)))
+            {
+                c = BallEvaluator.Sign(Left - Right, values, compared: true) switch
+                {
+                    NumberSign.Positive => 1,
+                    NumberSign.Negative => -1,
+                    NumberSign.Zero => 0,
+                    _ => throw new AccuracyException($"It is not decided whether '{this}' holds: the sides are not told apart."),
+                };
+            }
+
             return Kind switch
             {
                 RelationKind.Less => c < 0,
@@ -471,7 +509,7 @@ public abstract record Condition : IMathFormattable
                     if (sol.Method == SolutionMethod.Identity)
                     {
                         var everywhere = InequalitySolver.Solve(Left, InequalityKind.GreaterOrEqual, Right, Binding.NameOf(variable));
-                        return everywhere.Periodic is null && everywhere.Mixture is null ? everywhere.Solution : null;
+                        return everywhere.Periodic is null && everywhere.Mixture is null && everywhere.Shifted is null ? everywhere.Solution : null;
                     }
 
                     if (!sol.IsComplete && !SystemDispatch.IsDecided(Left - Right, variable.Name))
@@ -487,7 +525,7 @@ public abstract record Condition : IMathFormattable
             using (Steps.Suppress())
             {
                 var solved = InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable));
-                return solved.Periodic is null && solved.Mixture is null ? solved.Solution : null;
+                return solved.Periodic is null && solved.Mixture is null && solved.Shifted is null ? solved.Solution : null;
             }
         }
     }
@@ -581,10 +619,6 @@ public abstract partial record Expression
 
 internal static class RelationDecision
 {
-    private const int Digits = 40, MoreDigits = 80;
-    private static readonly Rational Margin = new(1, System.Numerics.BigInteger.Pow(10, 20));
-    private static readonly Rational Agreement = new(1, System.Numerics.BigInteger.Pow(10, 30));
-
     public static bool? Decide(Condition.Relation r)
     {
         if (r.Left.GetSymbols().Count != 0 || r.Right.GetSymbols().Count != 0)
@@ -598,33 +632,25 @@ internal static class RelationDecision
             return exact;
         }
 
-        try
+        return BallEvaluator.Sign(r.Left - r.Right) switch
         {
-            var (l1, r1) = (r.Left.Evaluate(Digits), r.Right.Evaluate(Digits));
-            var (l2, r2) = (r.Left.Evaluate(MoreDigits), r.Right.Evaluate(MoreDigits));
-            if (l1 == l2 && r1 == r2)
-            {
-                return Compare(l1.CompareTo(r1), r.Kind);          // exact values
-            }
-
-            var (d1, d2) = (l1 - r1, l2 - r2);
-            if (Rational.Abs(d1 - d2) >= Agreement)
-            {
-                return null;
-            }
-
-            if (Rational.Abs(d2) > Margin)
-            {
-                return Compare(d2.Numerator.Sign, r.Kind);
-            }
-            // too close to zero to tell from rounding: only a proof of equality decides
-            return (r.Left - r.Right).Simplify().IsZero ? Compare(0, r.Kind) : null;
-        }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            return null;
-        }
+            NumberSign.Positive => Compare(1, r.Kind),
+            NumberSign.Negative => Compare(-1, r.Kind),
+            NumberSign.Zero => Compare(0, r.Kind),
+            _ => null,
+        };
     }
+
+    // three-valued truth of a condition without variables: null if a sign stays undecided
+    public static bool? Truth(Condition condition) => condition switch
+    {
+        Condition.Conjunction c => Truth(c.Left) is var a && a == false ? false : Truth(c.Right) is var b && b == false ? false : a & b,
+        Condition.Disjunction d => Truth(d.Left) is var a && a == true ? true : Truth(d.Right) is var b && b == true ? true : a | b,
+        Condition.Negation n => !Truth(n.Operand),
+        Condition.Constant k => k.Value,
+        Condition.Relation r => Decide(r),
+        _ => null,
+    };
 
     /// <summary>
     /// Exact decision through <see cref="NumberSystems.Real"/>: exact forms (rationals, surd sums such as

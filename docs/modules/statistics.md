@@ -794,6 +794,49 @@ $\chi^2$ with its probability, $R^2$, AIC and BIC, `Predict`, `PredictObservatio
 whether it converged, ended at a bound, cannot determine some parameters (`Unidentifiable` names them), made no progress, or has
 no degree of freedom left (`ExactlyDetermined`).
 
+## Source coding
+
+A `DiscreteSource<T>` holds symbols with exact probabilities. Its entropy $H=-\sum_i p_i\log_2 p_i$ is an exact
+expression (`Entropy()`) and a number with as many digits as asked for (`EntropyValue(digits)`).
+
+- `Huffman(radix)` builds an optimal prefix code over $r$ digits with its tree and merges; `Canonical()` gives the words
+  of the same lengths in counting order. $r$-ary codes add unused leaves so that every merge takes $r$ nodes.
+- `ShannonFanoElias()` takes the word from the middle of each symbol's interval; `Arithmetic(message)` narrows $[0,1)$
+  with exact fractions and returns the shortest binary word whose dyadic interval lies inside.
+- `CodeWordLists.KraftSum`, `IsPrefixFree` and `UniquelyDecodable` decide unique decodability for any list of words. An
+  ambiguous list comes with a shortest text that can be read in two ways, and with both readings.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#SourceCoding)]
+
+## Dictionary compression
+
+`Lz77`, `Lz78` and `Lzw` work on any symbols (text, bytes) and return typed tokens; every compressor records worked
+steps and has its inverse.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#DictionaryCompression)]
+
+## Modulation and link budget
+
+A `Constellation` is a set of points of the complex plane; the index of a point is its bit label. `Bpsk`, `Qpsk`,
+`PhaseShift(M)` (Gray labelled on the unit circle), `SquareQam(M)` (levels $\pm1,\pm3,\dots$) and own points have exact
+coordinates, mean energy and minimum distance; `Labelling` checks the Gray property.
+
+Error rates assume equally likely symbols, additive white Gaussian noise and nearest point detection. The result says
+what it is (`ErrorRateKind`): exact for two and four phases and square constellations, where
+
+$$P_s=1-(1-p)^2,\qquad p=\Bigl(1-\frac1{\sqrt M}\Bigr)\operatorname{erfc}\sqrt{\frac{3\gamma_s}{2(M-1)}},$$
+
+an upper bound or approximation for more phases and for own points. `Formula` is the expression in $\operatorname{erfc}$,
+`Value` its value to the asked number of significant digits. A `SignalToNoise` is given per bit or per symbol, linear or in
+decibels. `ChannelCapacity.Gaussian` is $\tfrac12\log_2(1+\mathrm{SNR})$ bits per real use, or $B\log_2(1+S/N)$ for a
+band. `LinkBudget.Of` takes power, bandwidth, noise temperature and gains (quantities with units, plain numbers mean SI)
+and uses the exact Boltzmann constant for $N=kTB$.
+
+`RaisedCosine` is the pulse without interference between symbols at the instants $kT$; `EyeDiagram.Of` superposes the
+traces of a symbol sequence.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CommunicationExamples.cs#Modulation)]
+
 ## Exact vs. approximate
 
 * **Exact (`Rational`):** means, variances, covariance, quantiles of data, ranks, binomial/geometric/hypergeometric/uniform probabilities,
@@ -841,6 +884,13 @@ including the variant. Priors and likelihoods of conjugate analyses are a <xref:
   `digits` places (beyond the leading one of a total variance below 1).
 * **Logistic regression**: two classes, no penalty; coefficients are rounded values. The exact separability test grows quickly
   with the number of observations.
+
+- Arithmetic coding keeps exact fractions that grow with the message; it is meant for short messages and for teaching,
+  not for files. The compressors return tokens, not a packed bit format.
+- The dictionaries of `Lz78` and `Lzw` grow without limit.
+- Error rates of phase shift keying with more than four phases and of own points are bounds or approximations, as their
+  `Kind` says. Fading, synchronisation errors and non-Gaussian noise are not modelled. `Opening`, the samples of the eye
+  diagram and `Detect(double, double)` are binary floating point.
 
 ## See also
 

@@ -55,10 +55,11 @@ public sealed class RationalField : Field<Rational>
 /// modulo a prime $p$ for which it stays square-free, the modular factors are lifted to a modulus $p^k$ above twice the
 /// coefficient bound $2^n\lVert F\rVert_2$ of any integer factor, and products of lifted factors (with symmetric residues)
 /// are tested by exact division over $\mathbb{Z}$, smallest subsets first. A product that divides is an irreducible
-/// factor; when no product of at most half of the remaining factors divides, the rest is irreducible.
+/// factor; when no product of at most half of the remaining factors divides, the rest is irreducible. The degrees of the
+/// factors modulo several primes restrict the subsets that have to be divided out.
 /// </para>
 /// <para>
-/// With more than 8 modular factors the recombination uses lattice reduction of the power sums of the lifted factors
+/// With more than 12 modular factors the recombination uses lattice reduction of the power sums of the lifted factors
 /// (van Hoeij's knapsack method, see <see cref="IntegerLattice"/>), so polynomials with many modular factors in every prime
 /// but few factors over $\mathbb{Q}$ (such as minimal polynomials of sums of square roots of many primes) need no subset
 /// search. Only if the lattice does not separate the factors with $n$ power sums, the subset search takes over; it stops

@@ -52,6 +52,8 @@ public sealed record AlgebraicPartExpression : FunctionExpression
         return RationalMath.Round(IsImaginaryPart ? sum.Im : sum.Re, digits + 2);
     }
 
+    internal override Ball EvaluateBall(in BallState state) => new(Evaluate(state.Variables), BallEvaluator.Target(state.Digits + 1));
+
     /// <summary>A real number: no variables.</summary>
     public override ImmutableHashSet<string> GetVariables() => [];
 

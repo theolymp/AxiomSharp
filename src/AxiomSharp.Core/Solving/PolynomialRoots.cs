@@ -40,14 +40,13 @@ public sealed record PolynomialRoot(Rational Real, Rational Imaginary, Rational 
 /// </summary>
 /// <remarks>
 /// <para><b>Factorisation.</b> First the square-free decomposition $p = c\prod_i a_i^{\,i}$ (Yun's algorithm with
-/// $\gcd(p, p')$). Each square-free $a_i$ is split into irreducible factors: by Gauss's lemma every factor of the primitive
-/// integer polynomial $F$ (with leading coefficient $L$) can be scaled so that $L \cdot \prod_{z \in S}(x - z)$ has integer
-/// coefficients, where $S$ is the set of roots of the factor. The roots are approximated with a guaranteed error so small that
-/// every such product is known to within $\tfrac14$; the nearest integer polynomial is then the only candidate and is confirmed
-/// by exact division. Searching all sets $S$ closed under complex conjugation with $|S| \le \deg F / 2$ (smallest first)
-/// finds every factor, so the remaining factor is proven irreducible. For degree $\le 3$ a polynomial without rational root is
-/// irreducible; the search is complete up to degree 16 (beyond that factors with up to 6 roots are searched and the rest is
-/// marked as not proven irreducible).</para>
+/// $\gcd(p, p')$). Each square-free $a_i$ has its rational roots removed and is then made a monic integer polynomial $F$.
+/// $F$ is factored modulo several primes $p$ that keep it square-free: a factor over $\mathbb{Z}$ is a product of modular
+/// factors for every such $p$, so its degree is a sum of their degrees for every $p$ (degree sets). The factors for the prime
+/// with the fewest of them (Cantor–Zassenhaus) are lifted to $p^k$ beyond twice the Mignotte bound (Hensel) and recombined,
+/// with many of them by lattice reduction of their power sums (van Hoeij). Every factor is confirmed by exact division. Only
+/// if the lattice does not separate the factors and the subset search reaches 200 000 candidates, the rest is marked as not
+/// proven irreducible.</para>
 /// <para><b>Root bounds.</b> For a monic square-free $p$ of degree $n$ and distinct approximations $z_1, \dots, z_n$ let
 /// $W_i = p(z_i)/\prod_{j \ne i}(z_i - z_j)$. By Lagrange interpolation $p(x) = \prod_j (x - z_j) + \sum_i W_i \prod_{j\ne i}(x - z_j)$,
 /// which is the characteristic polynomial of $M = \operatorname{diag}(z) - W\mathbf 1^{\mathsf T}$. Gerschgorin's theorem for $M$:
@@ -268,8 +267,8 @@ public static class PolynomialRoots
         return a.Length.CompareTo(b.Length);
     }
 
-    private const int FullSearchDegree = 16;
-    private const int PartialSearchSize = 6;
+    // products of lifted modular factors tried before a factor is reported as not proven irreducible
+    private const int MaxCandidates = 200_000;
 
     /// <summary>Monic irreducible factors of a monic square-free polynomial, each with the flag "proven irreducible".</summary>
     internal static List<(Polynomial<Rational> Factor, bool Irreducible)> FactorSquarefree(Polynomial<Rational> a)
@@ -315,168 +314,52 @@ public static class PolynomialRoots
 
         var ints = a.Coefficients.Select(c => (c * new Rational(lcm)).Numerator).ToArray();
         var content = ints.Aggregate(BigInteger.Zero, BigInteger.GreatestCommonDivisor);
-        var F = Polynomial.Of(ints.Select(c => new Rational(c / content)));
+        var primitive = ints.Select(c => c / content).ToArray();
 
-        // root approximations precise enough that L * prod (x - z) is known to within 1/4 for every subset
-        int n = F.Degree;
-        var leading = BigInteger.Abs(F.LeadingCoefficient.Numerator);
-        var cauchy = a.RootBound();
-        // L * prod(1 + |z| + eps) - L * prod(1 + |z|) <= L * n * eps * (2 + bound)^(n-1) < 1/4
-        var scale = new Rational(leading * n * 4) * RationalPowSafe(cauchy + 2, n - 1);
-        int digits = (int)Math.Ceiling(BigInteger.Log10(scale.Numerator / scale.Denominator + 1)) + 4;
-        var roots = NumericRoots(a, digits);
-
-        // units: real roots (size 1) and conjugate pairs (size 2)
-        var units = new List<(ComplexOf<Rational> Z, Rational Eps, bool Pair)>();
-        var used = new bool[roots.Count];
-        for (int i = 0; i < roots.Count; i++)
+        // monic integer polynomial F(x) = L^(n-1) P(x / L) of the primitive P with leading coefficient L
+        int n = a.Degree;
+        var leading = primitive[n];
+        var monic = new BigInteger[n + 1];
+        monic[n] = BigInteger.One;
+        var power = BigInteger.One;
+        for (int i = n - 1; i >= 0; i--)
         {
-            if (used[i])
-            {
-                continue;
-            }
-
-            var (z, r) = roots[i];
-            used[i] = true;
-            if (z.Im.IsZero) { units.Add((z, r, false)); continue; }
-            int partner = -1;
-            var best = (Rational?)null;
-            for (int j = 0; j < roots.Count; j++)
-            {
-                if (used[j])
-                {
-                    continue;
-                }
-
-                var w = roots[j].Center;
-                var dist = Rational.Abs(w.Re - z.Re) + Rational.Abs(w.Im + z.Im);
-                if (best is null || dist < best) { best = dist; partner = j; }
-            }
-            if (partner < 0)
-            {
-                throw new InvalidOperationException("Complex roots of a real polynomial must come in conjugate pairs.");
-            }
-
-            used[partner] = true;
-            var eps = r > roots[partner].Radius ? r : roots[partner].Radius;
-            units.Add((z.Im.IsPositive ? z : roots[partner].Center, eps, true));
+            monic[i] = primitive[i] * power;
+            power *= leading;
         }
 
-        bool complete = n <= FullSearchDegree;
-        int maxSize = complete ? n / 2 : Math.Min(PartialSearchSize, n / 2);
-        var remaining = Enumerable.Range(0, units.Count).ToList();
-        var current = F;
-        int k = rationalComplete ? 2 : 1;
-        while (k <= Math.Min(maxSize, current.Degree / 2))
+        bool proven;
+        List<BigInteger[]> factors;
+        using (Steps.IsRecording ? Steps.Section($"Factorisation of the part of degree {n} over Z") : null)
         {
-            var found = SearchFactor(current, units, remaining, k);
-            if (found is null) { k++; continue; }
-            var (g, subset) = found.Value;
-            result.Add((g.MakeMonic(), true));
-            current /= g;
-            remaining = remaining.Except(subset).ToList();
-            if (Steps.IsRecording)
+            if (Steps.IsRecording && !leading.IsOne)
             {
-                Steps.AddFormula($"Factor of degree {g.Degree} found (rounded product of {g.Degree} approximate roots, confirmed by exact division)",
-                    Latex(g.MakeMonic()), "factor search");
+                Steps.AddFormula("Make the polynomial monic by the substitution x -> x / c",
+                    $@"F(x) = {leading}^{{{n - 1}}} f({{x}}/{{{leading}}}) = {IntegerFactorization.Format(monic)}", "monic transformation");
             }
-        }
-        if (current.Degree >= 1)
-        {
-            bool proven = complete || current.Degree <= 2 * maxSize + 1;
-            result.Add((current.MakeMonic(), proven));
-            if (Steps.IsRecording)
-            {
-                Steps.Add(proven ? $"No factor of degree <= {current.Degree / 2} exists: the factor of degree {current.Degree} is irreducible"
-                    : $"No factor with up to {maxSize} roots found; the factor of degree {current.Degree} is not proven irreducible", rule: "factor search");
-            }
-        }
-        return result;
-    }
 
-    private static Rational RationalPowSafe(Rational x, int n)
-    {
-        var r = Rational.One;
-        for (int i = 0; i < n; i++)
-        {
-            r *= x;
+            factors = IntegerFactorization.FactorMonic(monic, MaxCandidates, out proven);
         }
 
-        return r;
-    }
-
-    /// <summary>
-    /// Searches a set of units (real roots, conjugate pairs) with $k$ roots in total such that the rounded integer polynomial
-    /// $\operatorname{round}(L\prod(x - z))$ divides <paramref name="f"/> exactly.
-    /// </summary>
-    private static (Polynomial<Rational> Factor, List<int> Units)? SearchFactor(Polynomial<Rational> f, List<(ComplexOf<Rational> Z, Rational Eps, bool Pair)> units,
-        List<int> candidates, int k)
-    {
-        var lead = f.LeadingCoefficient;
-        var quarter = new Rational(1, 4);
-        var chosen = new List<int>();
-        (Polynomial<Rational>, List<int>)? result = null;
-
-        var budget = WorkBudget.Current;
-        bool Recurse(int start, int size, Polynomial<Rational> product)
+        var ordered = new List<(Polynomial<Rational> Factor, bool Irreducible)>();
+        foreach (var g in factors)
         {
-            budget?.Charge(SearchStage.Factorisation, k);
-            if (size == k)
+            var back = new Rational[g.Length];
+            var scale = BigInteger.One;
+            for (int i = 0; i < g.Length; i++)
             {
-                var scaled = product.Scale(lead);
-                var rounded = new Rational[scaled.Degree + 1];
-                for (int j = 0; j <= scaled.Degree; j++)
-                {
-                    var c = scaled[j];
-                    var nearest = Rational.Round(c);
-                    if (Rational.Abs(c - nearest) > quarter)
-                    {
-                        return false;
-                    }
-
-                    rounded[j] = nearest;
-                }
-                // L * prod has a content if the factor's leading coefficient is smaller than L; only the primitive part keeps
-                // the cofactor integral (Gauss), which the search for the remaining factors relies on
-                var content = rounded.Aggregate(BigInteger.Zero, (d, c) => BigInteger.GreatestCommonDivisor(d, c.Numerator));
-                var g = Polynomial.Of(content > BigInteger.One ? rounded.Select(c => new Rational(c.Numerator / content)) : rounded);
-                if (g.Degree != k)
-                {
-                    return false;
-                }
-
-                if (!(f % g).IsZero)
-                {
-                    return false;
-                }
-
-                result = (g, [.. chosen]);
-                return true;
+                back[i] = new Rational(g[i] * scale);
+                scale *= leading;
             }
-            for (int idx = start; idx < candidates.Count; idx++)
-            {
-                var u = units[candidates[idx]];
-                int s = u.Pair ? 2 : 1;
-                if (size + s > k)
-                {
-                    continue;
-                }
 
-                var factor = u.Pair
-                    ? Polynomial.Of([u.Z.Re * u.Z.Re + u.Z.Im * u.Z.Im, -2 * u.Z.Re, Rational.One])
-                    : Polynomial.Linear(u.Z.Re);
-                chosen.Add(candidates[idx]);
-                if (Recurse(idx + 1, size + s, product * factor))
-                {
-                    return true;
-                }
-
-                chosen.RemoveAt(chosen.Count - 1);
-            }
-            return false;
+            var factor = Polynomial.Of(back).MakeMonic();
+            // without a proof a factor of degree 2 or 3 is still irreducible: it has no rational root
+            ordered.Add((factor, proven || (rationalComplete && factor.Degree <= 3)));
         }
 
-        Recurse(0, 0, Polynomial.Of(1));
+        ordered.Sort((x, y) => x.Factor.Degree != y.Factor.Degree ? x.Factor.Degree.CompareTo(y.Factor.Degree)
+            : CompareCoefficients(x.Factor.Coefficients, y.Factor.Coefficients));
+        result.AddRange(ordered);
         return result;
     }
 

@@ -83,6 +83,14 @@ public sealed partial class MechanicalSimulator<T> where T : INumber<T>
         _violation = new T[2 * multipliers];
     }
 
+    /// <summary>
+    /// A further run of the same system, not yet started: it shares the compiled functions and has its own state, so
+    /// that runs with different initial values cost no compilation and may proceed in parallel, one simulator per thread.
+    /// </summary>
+    public MechanicalSimulator<T> Fork()
+        => new MechanicalSimulator<T>(_h, _kind, _n, _multipliers, IsSeparable, _mass, _force, _energy, _constraint,
+            _coordinates, _conjugates).WithContacts(_contacts, _gaps);
+
     private bool IsSeparable { get; }
 
     /// <summary>The integration method.</summary>

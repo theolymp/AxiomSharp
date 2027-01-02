@@ -13,6 +13,7 @@
     <ProjectReference Include="../AxiomSharp.Optimization/AxiomSharp.Optimization.csproj" />
     <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
     <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
   </ItemGroup>
 
 </Project>

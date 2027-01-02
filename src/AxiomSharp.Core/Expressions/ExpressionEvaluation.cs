@@ -104,7 +104,7 @@ public abstract partial record Expression
         => Evaluate(EvaluationContext.Of(bindings).WithDigits(digits));
 
     /// <summary>Evaluates to a <see cref="double"/> (computed exactly or to the default accuracy, then rounded once).</summary>
-    public double EvaluateDouble(params ReadOnlySpan<Binding> bindings) => Evaluate(bindings).ToDouble();
+    public double EvaluateDouble(params ReadOnlySpan<Binding> bindings) => BallEvaluator.EvaluateDouble(this, EvaluationContext.Of(bindings));
 
     /// <summary>
     /// Binds this variable to a value: <c>f.Evaluate(x.Is(2))</c>.

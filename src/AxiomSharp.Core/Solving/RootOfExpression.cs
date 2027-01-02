@@ -116,6 +116,17 @@ public sealed record RootOfExpression : FunctionExpression
         return Approximate(EvaluationContext.For(variables).Digits + 2).Value.Re;
     }
 
+    internal override Ball EvaluateBall(in BallState state)
+    {
+        if (!IsReal)
+        {
+            return Ball.Exact(Evaluate(state.Variables));
+        }
+
+        var (value, radius) = Approximate(state.Digits + 2);
+        return new Ball(value.Re, Ball.Upper(radius));
+    }
+
     /// <summary>No variables for a real root; <c>i</c> for a non-real one (see the remarks).</summary>
     public override ImmutableHashSet<string> GetVariables() => IsReal ? [] : ["i"];
 

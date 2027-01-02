@@ -316,7 +316,7 @@ internal static class SystemDispatch
     }
 
     // null if the expression contains variables or has no real value
-    private static bool? IsZero(Expression e)
+    internal static bool? IsZero(Expression e)
     {
         if (e.IsZero)
         {
@@ -333,8 +333,12 @@ internal static class SystemDispatch
             return null;
         }
 
-        try { return Rational.Abs(e.Evaluate(60)) < new Rational(1, BigInteger.Pow(10, 30)); }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
+        return BallEvaluator.Sign(e) switch
+        {
+            NumberSign.Zero => true,
+            NumberSign.Positive or NumberSign.Negative => false,
+            _ => null,
+        };
     }
 
     // ---- numerics ---------------------------------------------------------------------------------

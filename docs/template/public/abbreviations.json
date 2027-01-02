@@ -91,6 +91,7 @@
   "LBFGS": "limited-memory Broyden-Fletcher-Goldfarb-Shanno (method)",
   "LC": "inductor-capacitor (circuit)",
   "LCM": "least common multiple",
+  "LDPC": "low-density parity-check (code)",
   "LDL": "factorization into a lower triangular, a diagonal and a transposed lower triangular matrix",
   "LFE": "low-frequency effects (channel)",
   "LFO": "low-frequency oscillator",

@@ -157,7 +157,13 @@ internal abstract class ParameterField
         var e = Back(p, typed: true);
         if (e.GetVariables().Count == 0)
         {
-            return SymbolicIdentity.IsZero(e) ? 0 : SignOf(e.Evaluate(40));
+            return BallEvaluator.Sign(e, maxDigits: SymbolicIdentity.ProofDigits) switch
+            {
+                NumberSign.Positive => 1,
+                NumberSign.Negative => -1,
+                NumberSign.Zero => 0,
+                _ => SymbolicIdentity.IsZero(e) ? 0 : null,
+            };
         }
 
         return Assumptions.IsPositive(e) ? 1 : Assumptions.IsNegative(e) ? -1 : null;

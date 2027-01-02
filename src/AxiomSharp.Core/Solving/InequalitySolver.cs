@@ -75,8 +75,10 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
             : Mixture is not null
                 ? throw new InvalidOperationException($"The solutions are partly periodic, read {nameof(Mixture)}: {this}")
                 : Periodic is not null
-                ? throw new InvalidOperationException($"The solutions repeat periodically, read {nameof(Periodic)}: {this}")
-                : field;
+                    ? throw new InvalidOperationException($"The solutions repeat periodically, read {nameof(Periodic)}: {this}")
+                    : Shifted is not null
+                        ? throw new InvalidOperationException($"The solutions repeat periodically from a shift with letters, read {nameof(Shifted)}: {this}")
+                        : field;
         init;
     } = Solution;
 
@@ -93,7 +95,8 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     /// </summary>
     public ImmutableArray<VariableExpression> Parameters
     {
-        get => !_parameters.IsDefaultOrEmpty ? _parameters : Periodic is { } periodic ? [periodic.Index] : Mixture is { } mixed ? [mixed.Repeating.Index] : [];
+        get => !_parameters.IsDefaultOrEmpty ? _parameters : Periodic is { } periodic ? [periodic.Index]
+            : Shifted is { } moved ? [moved.Index] : Mixture is { } mixed ? [mixed.Repeating.Index] : [];
         init => _parameters = value;
     }
 
@@ -111,8 +114,14 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     /// </summary>
     public PeriodicMixture? Mixture { get; init; }
 
+    /// <summary>
+    /// The solutions of an inequality with letters in the shift of its trigonometric functions, as for
+    /// <c>sin(x - k) &gt; 0</c>: a periodic set moved by an expression in the letters. <c>null</c> otherwise.
+    /// </summary>
+    public ShiftedPeriodicSet? Shifted { get; init; }
+
     // for callers that can only work with finitely many intervals
-    internal IntervalSet FiniteSolution => Periodic is null && Mixture is null ? Solution
+    internal IntervalSet FiniteSolution => Periodic is null && Mixture is null && Shifted is null ? Solution
         : throw new NotSupportedException($"There are infinitely many intervals of solutions: {this}");
 
     /// <summary>What the parameter of the <see cref="Families"/> has to fulfil, such as $k \ge 0$.</summary>
@@ -126,6 +135,7 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     }
 
     /// <summary>Whether $x$ satisfies the inequality.</summary>
+    /// <exception cref="InvalidOperationException">The set is moved by letters (<see cref="Shifted"/>), which need values first.</exception>
     public bool Contains(Rational x) => Mixture?.Contains(x) ?? Periodic?.Contains(x) ?? Solution.Contains(x);
 
     /// <inheritdoc/>
@@ -133,7 +143,8 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     {
         if (Families.IsDefaultOrEmpty)
         {
-            return Mixture?.ToString() ?? Periodic?.ToString() ?? Solution.ToString();
+            var set = Mixture?.ToString() ?? Periodic?.ToString() ?? Shifted?.ToString() ?? Solution.ToString();
+            return Shifted is null || Requirements.IsEmpty ? set : $"{set} if {string.Join(", ", Requirements)}";
         }
 
         string where = string.Concat(Requirements.Select(q => $", {q.Condition}"));
@@ -243,6 +254,11 @@ public static partial class InequalitySolver
             throw new NotSupportedException($"The solutions cannot be restricted to the domain {d} of {v}: {mixture}");
         }
 
+        if (result.Shifted is { } moved)
+        {
+            throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {moved}");
+        }
+
         if (result.Periodic is not null && d.Range.Intervals.Any(i => i.Lower is null || i.Upper is null))
         {
             throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {result.Periodic}");
@@ -270,6 +286,11 @@ public static partial class InequalitySolver
             throw new ArgumentException("At least one inequality is required.", nameof(inequalities));
         }
 
+        if (SolveShifted(list, variable, context) is { } shifted)
+        {
+            return shifted;
+        }
+
         if (SolveWaves(list, variable) is { } closed)
         {
             return closed;
@@ -284,6 +305,11 @@ public static partial class InequalitySolver
             if (SolvePeriodic(list, variable, context) is { } periodic)
             {
                 return periodic;
+            }
+
+            if (LetterReason(list.SelectMany(q => new[] { q.Left, q.Right }), variable) is { Length: > 0 } reason)
+            {
+                throw new NotSupportedException($"Cannot solve for {variable}.{reason}");
             }
 
             throw;
@@ -969,7 +995,13 @@ public static partial class InequalitySolver
                         continue;
                     }
 
-                    sign = Mute(() => there.Substitute(Variable, c.ToExpression()).Evaluate(40)).Numerator.Sign;
+                    sign = Mute(() => BallEvaluator.Sign(there.Substitute(Variable, c.ToExpression()), compared: true)) switch
+                    {
+                        NumberSign.Positive => 1,
+                        NumberSign.Negative => -1,
+                        NumberSign.Zero => 0,
+                        _ => throw new NotSupportedException($"The sign of '{f}' at {Variable} = {c} is not decided."),
+                    };
                 }
                 if (Holds(sign))
                 {
@@ -1554,6 +1586,17 @@ public static partial class InequalitySolver
                 try
                 {
                     var approx = simplified.Evaluate(run.Context);
+                    // a value that drowns in the error of the evaluation: its sign decides, more digits give its size
+                    if (Rational.Abs(approx) < new Rational(BigInteger.One, BigInteger.Pow(10, 20))
+                        && BallEvaluator.Sign(simplified, run.Context, compared: true) is var sign)
+                    {
+                        approx = sign == NumberSign.Zero ? Rational.Zero : simplified.Evaluate(run.Context.WithDigits(600));
+                        if (sign == NumberSign.Undecided || approx.IsZero != (sign == NumberSign.Zero))
+                        {
+                            return null;
+                        }
+                    }
+
                     Approximated = true;
                     return (Polynomial.Of(approx), Polynomial.Of(1));
                 }

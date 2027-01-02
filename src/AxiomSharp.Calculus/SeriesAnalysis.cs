@@ -78,8 +78,13 @@ public static partial class SeriesAnalysis
             return LimitAlgebra.SampleSign(e, n, Approach.Infinity(1));
         }
 
-        try { return e.Evaluate(EvaluationContext.Empty.WithDigits(20).With(n, 30)).Numerator.Sign; }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException) { return 0; }
+        var context = EvaluationContext.Empty.WithDigits(20).With(n, 30);
+        return BallEvaluator.Sign(e, context, SymbolicIdentity.ProofDigits, compared: true) switch
+        {
+            NumberSign.Positive => 1,
+            NumberSign.Negative => -1,
+            _ => 0,
+        };
     }
 
     private static bool HasFactorial(Expression e) =>

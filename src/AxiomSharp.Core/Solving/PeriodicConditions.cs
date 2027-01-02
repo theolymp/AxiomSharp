@@ -46,19 +46,19 @@ internal static class PeriodicConditions
             }
         }
 
+        // sets that repeat from the same shift with letters: combined before the shift
+        if (a.Shifted is not null || b.Shifted is not null)
+        {
+            return a.Shifted is { } s && b.Shifted is { } t && (s.Shift - t.Shift).Expand().Simplify().IsZero
+                ? Moved(s, t.Unshifted, union, exact, [.. a.Requirements.Union(b.Requirements)])
+                : null;
+        }
+
         var (first, second) = (AsPeriodic(a), AsPeriodic(b));
         if (first is null || second is null)
         {
             // only after the finite methods failed: one side repeats, the other does not
-            return !mixed ? null
-                : first is not null && Finite(b) ? Mix(first, b.Solution, union, exact)
-                : second is not null && Finite(a) ? Mix(second, a.Solution, union, exact)
-                : a.Mixture is { } m && m.IsUnion == union && Finite(b) ? Mix(m.Repeating, Join(m.Rest, b.Solution), union, exact)
-                : b.Mixture is { } n && n.IsUnion == union && Finite(a) ? Mix(n.Repeating, Join(n.Rest, a.Solution), union, exact)
-                : null;
-
-            // (P ∪ I) ∪ J = P ∪ (I ∪ J), and the same for intersections
-            IntervalSet Join(IntervalSet i, IntervalSet j) => union ? i.Union(j) : i.Intersect(j);
+            return mixed && AsSum(a, first) is { } one && AsSum(b, second) is { } two ? Mix(one, two, union, exact, trim: false) ?? Mix(one, two, union, exact, trim: true) : null;
         }
 
         PeriodicIntervalSet combined;
@@ -71,18 +71,140 @@ internal static class PeriodicConditions
     }
 
     private static bool Finite(InequalityResult r)
-        => r.Periodic is null && r.Mixture is null && !HasFamilies(r) && r.Requirements.IsEmpty;
+        => r.Periodic is null && r.Mixture is null && r.Shifted is null && !HasFamilies(r) && r.Requirements.IsEmpty;
 
-    // a periodic set with a set of intervals; within bounded intervals the periodic set has finitely many parts
-    private static InequalityResult? Mix(PeriodicIntervalSet repeating, IntervalSet rest, bool union, bool exact)
+    private static InequalityResult? Moved(ShiftedPeriodicSet set, PeriodicIntervalSet other, bool union, bool exact,
+        ImmutableArray<Requirement> requirements)
     {
-        if (union || rest.Intervals.Any(i => i.Lower is null || i.Upper is null))
-        {
-            return Result(IntervalSet.Empty, exact) with { Mixture = new PeriodicMixture(repeating, rest, union) };
-        }
-
-        try { return Result(rest.Intervals.Aggregate(IntervalSet.Empty, (all, i) => all.Union(repeating.Intersect(i))), exact); }
+        PeriodicIntervalSet combined;
+        try { combined = union ? set.Unshifted.Union(other) : set.Unshifted.Intersect(other); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or InvalidOperationException) { return null; }
+
+        return combined.IsEmpty || combined.IsAll
+            ? requirements.IsEmpty ? Result(combined.IsAll ? IntervalSet.All : IntervalSet.Empty, exact) : null
+            : Result(IntervalSet.Empty, exact) with { Shifted = new ShiftedPeriodicSet(combined, set.Shift), Requirements = requirements };
+    }
+
+    // (P ∩ Window) ∪ Rest with a periodic set P, which is null for finitely many intervals
+    private sealed record Sum(PeriodicIntervalSet? Repeating, IntervalSet Window, IntervalSet Rest);
+
+    private static Sum? AsSum(InequalityResult r, PeriodicIntervalSet? periodic)
+        => periodic is not null ? new(periodic, IntervalSet.All, IntervalSet.Empty)
+            : Finite(r) ? new(null, IntervalSet.Empty, r.Solution)
+            : r.Mixture is not { } m ? null
+            : m.IsUnion ? new(m.Repeating, m.Window, m.Rest)
+            : new(m.Repeating, m.Rest, IntervalSet.Empty);
+
+    // the laws of sets: (P∩V ∪ I) ∪ (Q∩W ∪ J) and (P∩V ∪ I) ∩ (Q∩W ∪ J) = (P∩Q∩V∩W) ∪ (P∩V∩J) ∪ (Q∩W∩I) ∪ (I∩J).
+    // null: the parts that repeat cannot be written as one periodic set with one window. With trim, the windows lose what
+    // the intervals cover anyway, which leaves (P ∪ I) ∩ (Q ∪ I) with the one periodic set P ∩ Q
+    private static InequalityResult? Mix(Sum a, Sum b, bool union, bool exact, bool trim)
+    {
+        try
+        {
+            var rest = union ? a.Rest.Union(b.Rest) : a.Rest.Intersect(b.Rest);
+            var terms = new List<(PeriodicIntervalSet Set, IntervalSet Window)>();
+            void Add(PeriodicIntervalSet? set, IntervalSet window)
+            {
+                if (set is null)
+                {
+                    return;
+                }
+
+                if (trim)
+                {
+                    window = window.Except(rest);
+                }
+
+                // within a bounded interval the periodic set has finitely many parts
+                (window, var parts) = Cut(set, window);
+                rest = rest.Union(parts);
+                if (!window.IsEmpty)
+                {
+                    terms.Add((set, window));
+                }
+            }
+
+            if (union)
+            {
+                Add(a.Repeating, a.Window);
+                Add(b.Repeating, b.Window);
+            }
+            else
+            {
+                if (a.Repeating is { } p && b.Repeating is { } q)
+                {
+                    Add(p.Equals(q) ? p : p.Intersect(q), a.Window.Intersect(b.Window));
+                }
+
+                Add(a.Repeating, a.Window.Intersect(b.Rest));
+                Add(b.Repeating, b.Window.Intersect(a.Rest));
+            }
+
+            if (terms.Count == 0)
+            {
+                return Result(rest, exact);
+            }
+
+            var (repeating, over) = terms[0];
+            foreach (var (set, window) in terms.Skip(1))
+            {
+                if (set.Equals(repeating))
+                {
+                    over = over.Union(window);
+                }
+                else if (window.Equals(over))
+                {
+                    repeating = repeating.Union(set);
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            if (repeating.IsEmpty || repeating.IsAll)
+            {
+                return Result(repeating.IsEmpty ? rest : over.Union(rest), exact);
+            }
+
+            // where the intervals hold anyway, the periodic set does not have to be named
+            if (!over.IsAll)
+            {
+                (over, var parts) = Cut(repeating, over.Except(rest));
+                rest = rest.Union(parts);
+            }
+
+            return over.IsEmpty ? Result(rest, exact)
+                : over.IsAll && rest.IsEmpty ? Result(IntervalSet.Empty, exact) with { Periodic = repeating }
+                : Result(IntervalSet.Empty, exact) with
+                {
+                    Mixture = over.IsAll ? new PeriodicMixture(repeating, rest, true)
+                        : rest.IsEmpty ? new PeriodicMixture(repeating, over, false)
+                        : new PeriodicMixture(repeating, rest, true) { Window = over },
+                };
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or InvalidOperationException) { return null; }
+
+        // the unbounded intervals of the window stay, the part of the periodic set in the bounded ones is listed
+        static (IntervalSet Window, IntervalSet Parts) Cut(PeriodicIntervalSet set, IntervalSet window)
+        {
+            var open = new List<RealInterval>();
+            var parts = IntervalSet.Empty;
+            foreach (var i in window.Intervals)
+            {
+                if (i.Lower is null || i.Upper is null)
+                {
+                    open.Add(i);
+                }
+                else
+                {
+                    parts = parts.Union(set.Intersect(i));
+                }
+            }
+
+            return (IntervalSet.Of(open), parts);
+        }
     }
 
     private static InequalityResult Result(IntervalSet set, bool exact)
@@ -103,7 +225,7 @@ internal static class PeriodicConditions
             return (r.Families, r.Requirements);
         }
 
-        return r.Periodic is null && r.Requirements.IsEmpty && r.Solution.Intervals.All(i => i.IsPoint)
+        return r.Periodic is null && r.Shifted is null && r.Requirements.IsEmpty && r.Solution.Intervals.All(i => i.IsPoint)
             ? ([.. r.Solution.Intervals.Select(i => i.Lower!)], [])
             : null;
     }

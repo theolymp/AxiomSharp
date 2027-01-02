@@ -234,8 +234,9 @@ internal static class DiophantineSystem
         var points = ImmutableArray.CreateBuilder<SolutionPoint>();
         foreach (var i in allowed.Intervals)
         {
-            var from = Rational.Ceiling(i.Lower!.Evaluate(40));
-            var to = Rational.Floor(i.Upper!.Evaluate(40));
+            // one more on each side than the rounded bounds give; Contains decides
+            var from = Rational.Ceiling(i.Lower!.Evaluate(40)) - 1;
+            var to = Rational.Floor(i.Upper!.Evaluate(40)) + 1;
             if (to - from > MaxListed)
             {
                 return null;

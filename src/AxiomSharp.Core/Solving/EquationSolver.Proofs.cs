@@ -12,14 +12,19 @@ public partial class EquationSolver
     /// $a F(g(x)) + b = 0$ with numbers $a \ne 0$, $b$, decided by what $F$ can reach: $\operatorname{erf}$ and $\tanh$ stay strictly
     /// between $-1$ and $1$, so $F(g) = c$ with $|c| \ge 1$ has no solution, whatever $g$ is. For $e^{g} = c \gt 0$ with a quotient
     /// $g$ of polynomials, $g = \ln c$ becomes $N(x) = 0$: a constant $N \ne 0$ proves that there is no solution ($e^{1/x} = 1$),
-    /// a linear $N$ gives the only one. <c>null</c> for every other equation.
+    /// a linear $N$ gives the only one. $\Gamma(g) = 0$ has no solution. <c>null</c> for every other equation.
     /// </summary>
     private static SolutionResult? SolveByRange(Expression equation, string variable)
     {
-        if (LinearInKernel(equation, variable, f => f.FunctionName is KnownFunctions.Erf or KnownFunctions.Tanh or KnownFunctions.Exp)
+        if (LinearInKernel(equation, variable, f => f.FunctionName is KnownFunctions.Erf or KnownFunctions.Tanh or KnownFunctions.Exp or KnownFunctions.Gamma)
             is not ({ } kernel, var value))
         {
             return null;
+        }
+
+        if (kernel.FunctionName == KnownFunctions.Gamma)
+        {
+            return value.IsZero ? Proved([], "Γ(z) Γ(1 - z) = π / sin(π z) has no zero, so Γ is never 0: there is no solution") : null;
         }
 
         if (kernel.FunctionName != KnownFunctions.Exp)

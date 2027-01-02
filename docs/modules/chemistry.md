@@ -104,7 +104,46 @@ between $\Delta G$, $K$ and temperature (`EnergyOfReaction` and `EntropyOfReacti
 species; `OfReaction` for any other quantity per mole as an expression); `IdealGas` and `Electrochemistry` (Nernst, cell voltage, Faraday) complete the
 module. All data (enthalpies, entropies, potentials) come from the caller.
 
+## Hueckel molecular orbitals
+
+A `PiSystem` is a graph of `PiAtom` objects; `c1 - c2` is a bond. Levels $E=\alpha+x\beta$ are exact where the
+characteristic polynomial splits into quadratics, otherwise certified intervals (`OrbitalLevel.ErrorBound`). Occupation
+follows Hund's rule, `AtomCharge` and `BondOrder` say by `IsExact` whether they are exact, and `HuckelRule` applies the
+$4n+2$ rule to single rings.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Huckel)]
+
+## Isotope patterns
+
+An `IsotopeSample` is the caller's list of isotopes of an element with masses and abundances (nothing is shipped);
+`IsotopePattern.Of` gives the exact distribution of a molecule and its mean molar mass.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Isotopes)]
+
+## Point groups
+
+`SymmetryOperation` is an exact orthogonal matrix. `PointGroup.Generate` closes a set of generators and gives the conjugacy
+classes; `PointGroup.Of` searches the group of a finite set of labelled points.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Symmetry)]
+
+## Crystals
+
+`CrystalLattice` is a metric tensor: plane spacings, angles between planes and between directions, zone axes and the
+reciprocal metric (without $2\pi$). A `Crystal` adds a basis; structure factors are exact cyclotomic numbers, so
+extinctions are decided, and Bragg's law and a powder pattern follow.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Crystals)]
+
 ## Limitations and known issues
+
+- Hueckel: up to 40 atoms, no overlap integrals; densities are rounded (30 digits, not certified) when a level is not a
+  quadratic surd; delocalisation energy only for neutral hydrocarbons with a Kekule structure.
+- Isotope patterns: at most 20000 different lines.
+- Point groups: rotation axes of order 1, 2, 3, 4, 6 are built in (others only by `FromRows` in one quadratic field), no
+  Schoenflies names, no translations or space groups, no infinite groups; points have coordinates in $\mathbb{Q}(\sqrt d)$.
+- Crystals: rational cell lengths and cosines; constant real scattering factors; the powder pattern has no Lorentz,
+  polarisation or temperature factors.
 
 - Atomic weights are rounded measured values (about five digits), used as exact decimals; the mass of electrons in ions
   is neglected.

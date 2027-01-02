@@ -9,7 +9,7 @@ internal static partial class FunctionInversion
 {
     /// <summary>
     /// $a f(P) + b g(Q) = 0$ with sines or cosines $f, g$, rational $|a| = |b|$ and linear arguments $P, Q$ with constant
-    /// coefficients: written as $\cos P = \cos Q'$ or $\sin P = \sin Q'$, so that $P = \pm Q' + 2\pi k$, or $P = Q' + 2\pi k$
+    /// slopes (the shifts may contain letters): written as $\cos P = \cos Q'$ or $\sin P = \sin Q'$, so that $P = \pm Q' + 2\pi k$, or $P = Q' + 2\pi k$
     /// and $P = \pi - Q' + 2\pi k$. <c>null</c>: not of this form.
     /// </summary>
     public static Outcome? SolveTwoWaves(Expression f, string variable)
@@ -89,6 +89,7 @@ internal static partial class FunctionInversion
 
         var k = Expression.Variable(PeriodParameter);
         var roots = new List<Expression>();
+        var requirements = new List<Requirement>();
         foreach (var (sign, offset) in branches)
         {
             // (a1 - sign a2) x + (b1 - sign b2) = offset + 2 pi k
@@ -96,7 +97,16 @@ internal static partial class FunctionInversion
             var beta = ((sign == 1 ? b1 - b2 : b1 + b2) - offset).Simplify();
             if (alpha.IsZero)
             {
-                // without x the branch holds for every x or for none; only "none" is decided here
+                // without x the branch holds for every x or for none: for no x unless beta is a multiple of 2 pi, which is a
+                // condition on the letters if there are any
+                if (!beta.GetVariables().IsEmpty)
+                {
+                    var generic = new Condition.Relation(Expression.Function(KnownFunctions.Sin, (beta / 2).Simplify()),
+                        RelationKind.NotEqual, zero);
+                    requirements.Add(new(generic, $"if {beta} is a multiple of 2 pi, every {variable} is a solution"));
+                    continue;
+                }
+
                 if (ValueOf(beta / (2 * pi)) is not { } turns || IsNegligible(turns - Rational.Round(turns)))
                 {
                     return null;
@@ -115,17 +125,19 @@ internal static partial class FunctionInversion
             roots.Add(root);
         }
 
-        return new Outcome([.. roots.Distinct()], SolutionMethod.InverseTrigonometricFunction, true, [.. steps], roots.Count > 0);
+        return new Outcome([.. roots.Distinct()], SolutionMethod.InverseTrigonometricFunction, true, [.. steps], roots.Count > 0)
+        { Requirements = [.. requirements] };
 
         Expression Argument(Expression slope, Expression shift) => (slope * Expression.Variable(variable) + shift).Simplify();
     }
 
-    // p = a x + b with a != 0 and constants a, b without letters
+    // p = a x + b with a != 0, a constant a without letters and a real b that may contain letters
     private static (Expression Slope, Expression Shift)? LinearParts(Expression p, string variable)
     {
         if (PolynomialSolver.Coefficients(p, variable) is not { } coefficients || coefficients.Keys.Any(k => k > 1)
             || !coefficients.TryGetValue(1, out var slope)
-            || coefficients.Values.Any(c => !c.GetVariables().IsEmpty || ValueOf(c) is null))
+            || !slope.GetVariables().IsEmpty || ValueOf(slope) is null
+            || coefficients.Values.Any(c => !IsRealForRealLetters(c)))
         {
             return null;
         }

@@ -225,37 +225,52 @@ public static partial class SpecialFunctions
     /// <summary>Bessel function of the first kind $J_n(x)$ of integer order, a solution of
     /// $x^{2}y'' + xy' + (x^{2} - n^{2})y = 0$, with the series
     /// $J_n(x) = \sum_{k\ge 0} \dfrac{(-1)^{k}}{k!\,(n+k)!}\left(\dfrac{x}{2}\right)^{2k+n}$.</summary>
-    /// <remarks>Summed in rational arithmetic with guard digits against cancellation
-    /// (<see cref="RationalSpecialFunctions.BesselJ(int, Rational, int)"/>), so the result is correct to double precision for every $x$;
+    /// <remarks>Computed in <see cref="double"/> by the series, Miller's backward recurrence and for large $x$ the Hankel
+    /// expansion; the absolute error is below $10^{-14}$ for $|x| \le 1000$ (measured against
+    /// <see cref="RationalSpecialFunctions.BesselJ(int, Rational, int)"/>, which gives any number of digits);
     /// $J_{-n} = (-1)^{n}J_n$.</remarks>
-    public static double BesselJ(int n, double x) => Precise(x, r => RationalSpecialFunctions.BesselJ(n, r, 18));
+    public static double BesselJ(int n, double x)
+    {
+        RequireFinite(x);
+        return DoubleSpecialFunctions.BesselJ(n, x);
+    }
 
     /// <summary>Neumann function (Bessel function of the second kind) $Y_n(x)$ of integer order for $x \gt 0$,
-    /// from its logarithmic series (see <see cref="RationalSpecialFunctions.BesselY(int, Rational, int)"/>); $Y_0(1) = 0.0882569642\ldots$.</summary>
+    /// $Y_0(1) = 0.0882569642\ldots$.</summary>
+    /// <remarks>Computed in <see cref="double"/>; the error is below $10^{-13}$ (relative where $|Y_n| \gt 1$), measured
+    /// against <see cref="RationalSpecialFunctions.BesselY(int, Rational, int)"/>.</remarks>
     public static double BesselY(int n, double x)
     {
+        RequireFinite(x);
         if (x <= 0)
         {
             throw new ArgumentException("BesselY undefined for non-positive arguments");
         }
 
-        return Precise(x, r => RationalSpecialFunctions.BesselY(n, r, 18));
+        return DoubleSpecialFunctions.BesselY(n, x);
     }
 
     /// <summary>Modified Bessel function $I_n(x) = \sum_{k\ge 0} \dfrac{1}{k!\,(n+k)!}\left(\dfrac{x}{2}\right)^{2k+n}$ of integer order.</summary>
-    public static double BesselI(int n, double x) => Precise(x, r => RationalSpecialFunctions.BesselI(n, r, 18));
+    /// <remarks>Computed in <see cref="double"/> with a relative error below $10^{-13}$.</remarks>
+    public static double BesselI(int n, double x)
+    {
+        RequireFinite(x);
+        return DoubleSpecialFunctions.BesselI(n, x);
+    }
 
     /// <summary>Modified Bessel function of the second kind $K_n(x)$ of integer order for $x \gt 0$, from its logarithmic
     /// series (the limit $\nu \to n$ of $\frac{\pi}{2}\frac{I_{-\nu} - I_\nu}{\sin\nu\pi}$, see
     /// <see cref="RationalSpecialFunctions.BesselK(int, Rational, int)"/>); $K_0(1) = 0.4210244382\ldots$.</summary>
+    /// <remarks>Computed in <see cref="double"/> with a relative error below $10^{-13}$.</remarks>
     public static double BesselK(int n, double x)
     {
+        RequireFinite(x);
         if (x <= 0)
         {
             throw new ArgumentException("BesselK undefined for non-positive arguments");
         }
-        // K_n(x) ~ e^{-x}: ask for enough digits to keep 16 significant ones
-        return Precise(x, r => RationalSpecialFunctions.BesselK(n, r, 18 + (int)(x * 0.4343)));
+
+        return DoubleSpecialFunctions.BesselK(n, x);
     }
 
     /// <summary>Bessel function $J_\nu(x)$ of real order $\nu$ ($x \gt 0$ unless $\nu$ is an integer), see
@@ -289,12 +304,17 @@ public static partial class SpecialFunctions
         return Precise(x, r => RationalSpecialFunctions.BesselK(Rational.FromDouble(nu), r, 18 + (int)(x * 0.4343)));
     }
 
-    private static double Precise(double x, Func<Rational, Rational> f)
+    private static void RequireFinite(double x)
     {
-        if (double.IsNaN(x) || double.IsInfinity(x))
+        if (!double.IsFinite(x))
         {
             throw new ArgumentException("Argument must be finite.", nameof(x));
         }
+    }
+
+    private static double Precise(double x, Func<Rational, Rational> f)
+    {
+        RequireFinite(x);
 
         return f(Rational.FromDouble(x, 0)).ToDouble();
     }

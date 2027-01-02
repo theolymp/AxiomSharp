@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AxiomSharp.AlgebraicStructures\AxiomSharp.AlgebraicStructures.csproj" />
     <ProjectReference Include="..\AxiomSharp.Core\AxiomSharp.Core.csproj" />
     <ProjectReference Include="..\AxiomSharp.Statistics\AxiomSharp.Statistics.csproj" />
     <ProjectReference Include="..\AxiomSharp.AdvancedFunctions\AxiomSharp.AdvancedFunctions.csproj" />

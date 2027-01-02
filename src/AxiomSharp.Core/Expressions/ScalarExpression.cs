@@ -230,6 +230,8 @@ public sealed record ScalarExpression<R>(R Value, ICoefficientRing<R> Domain) : 
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
         Value is Rational r ? r : throw new InvalidOperationException($"The constant {this} of {Domain} has no rational value.");
 
+    internal override Ball EvaluateBall(in BallState state) => Ball.Exact(Evaluate(state.Variables));
+
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet<string>.Empty;
 

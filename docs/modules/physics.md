@@ -353,7 +353,8 @@ too, passed as `time:`.
   midpoint rule) for `double`, `float` or `decimal`. `Step()` does not allocate; `EnergyDrift` and `ConstraintViolation` report
   the quality. Simulated values are approximations, unlike the symbolic results. The step is a duration,
   `Simulate(1.Milliseconds(), ...)`, or a number of seconds; `StepSize` gives it back, so a display can follow real time.
-  `Method` names the integrator (<xref:AxiomSharp.Physics.SymplecticMethod>).
+  `Method` names the integrator (<xref:AxiomSharp.Physics.SymplecticMethod>). `Fork()` gives a further unstarted simulator
+  that shares the compiled functions, so several runs of one system do not compile again.
 
 **Units.** Masses and the step take quantities (`new PointMass(200.Grams(), ...)`); a plain number is in the coherent SI unit
 (kg, s, m, J, N). A generalised coordinate has no fixed unit: it is an angle, a length or anything else, as the formulas use it,
@@ -429,6 +430,32 @@ change a run in which no gap closes.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ContactExamples.cs#NewtonsCradle)]
 
+## Decay chains
+
+A `Nuclide` is an object with a half-life or a decay constant given as quantities; branches wire them by reference, and the
+fractions of one parent may add up to at most 1. The amounts are the Bateman solution as exact expressions in the time, also
+when decay constants coincide. `DecayChain` reports secular or transient equilibrium as `DecayEquilibrium` (secular when
+the daughter decays at least 1000 times faster, a convention that can be changed) and dates from a remaining fraction or
+from the ratio of a stable daughter to its parent. No nuclide data is shipped; the values below are examples.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#DecayChains)]
+
+## Special relativity
+
+`FourMomentum`, `LorentzTransformation`, `SpacetimeEvent` and `Worldline` use $c = 299792458$ m/s exactly. Composing boosts in
+different directions leaves a rotation, which `Decompose` returns with the exact cosine of its angle. `Relativity` has
+two-body decays, threshold energies and the proper time of a path of straight pieces.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#Relativistic)]
+
+## Stress and strain
+
+`StressTensor` has principal stresses with directions (closed trigonometric form for a cubic that does not split), Mohr's
+circle, the largest shear stress and the comparison of von Mises and Tresca as `YieldVerdict`. `PlaneStrain` reads a
+rosette, `IsotropicMaterial` is Hooke's law in both directions. Material values are the caller's.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#StressAndStrain)]
+
 ## Exact vs. approximate
 
 Everything that is rational stays exact: kinematics, Newton's laws, work and energy, Ohm and Kirchhoff, the thin lens and
@@ -448,6 +475,13 @@ A `PhysicalFormula` of your own takes its rearrangements and its known values by
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ReferenceArgumentExamples.cs#OwnLaw)]
 
 ## Limitations and known issues
+
+- Decay chains: no cycles; the time of the largest amount is exact only for a single parent at the head of the chain with
+  nothing of the daughter at the start, otherwise enclosed numerically (`DecayMaximumStatus.Approximated`); the
+  number of paths grows quickly in strongly branched chains.
+- Relativity: flat spacetime, boosts of inertial frames only; worldlines are piecewise straight. The Minkowski diagram shows
+  the $x$ direction.
+- Stress: exact numbers only (no letters) and Pa; `MohrCircle` refers to the $x$-$y$ plane; linear isotropic elasticity only.
 
 * **Collisions:** rigid impacts of two bodies only; friction needs numbers and applies to discs, spheres, rings and shells.
   `Lever` is horizontal and rigid; its impact treats it as a uniform rod of its own mass.

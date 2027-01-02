@@ -59,7 +59,7 @@ possible (exact for rationals and surds such as $\sqrt2\cdot\sqrt2 = 2$ through 
 rigorous enclosures, then by evaluation with a safety margin; equality of transcendental values only when `Simplify`
 proves the difference zero), and never wrongly. A condition with free symbols is
 neither true nor false (`Decide()` returns `null`), and so is one that cannot be decided: a transcendental difference
-too small to separate within 100 digits (e.g. $10^{-200}\pi > 0$) that is not provably zero, or an undefined value such as $1/0$. Then `if (c)` and `if (!c)` both take the else branch.
+too small to separate within 2000 digits (e.g. $e^{10^{-3000}} - 1 > 0$) that is not provably zero, or an undefined value such as $1/0$. Then `if (c)` and `if (!c)` both take the else branch.
 `&&` and `||` keep building conditions when the left operand is not decided. There is deliberately no implicit conversion
 to `bool` (it would make `Console.WriteLine(Pi < 4)` print `True`), and `==` stays structural equality; the equation is
 `a.EqualTo(b)`.
