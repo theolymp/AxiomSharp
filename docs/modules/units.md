@@ -706,6 +706,13 @@ angle: `km/s/Mpc` is a frequency, not an angular velocity, and `au/pc` is a numb
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitsExamples.cs#AstronomicalUnits)]
 
+## Exact quantities from whole numbers, and the units of a dimension
+
+The short forms on `int` and `double` give quantities in `double`. `.Exact` makes a whole or decimal number an exact
+`Rational` first. `PhysicalUnit.Known` lists the units of a dimension and marks those whose factor to SI contains $\pi$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/KnownUnitExamples.cs#ExactFromIntegers)]
+
 ## Parameters in SI
 
 A method parameter of type `Si<TKind>` takes a typed quantity, an untyped `Quantity` of the right dimension, or a plain

@@ -227,6 +227,20 @@ accept a number of decimal places and then return `Rational` values (Jacobi rota
 
 `ShorResult.Method` is a <xref:AxiomSharp.Quantum.ShorMethod> that says how the factor was found.
 
+## Hydrogen-like and oscillator states
+
+`HydrogenState` has the quantum numbers $n, l, m$ (checked by `OrbitalNumbers`) and the nuclear charge $Z$. Lengths are in
+Bohr radii. Radial, angular and real orbital functions are exact expressions, expectation values $\langle r^k\rangle$ are
+rationals, node radii and the most likely radius are isolated to any number of digits. `TransitionTo` gives photon energy,
+frequency and wavelength from the Rydberg energy that the caller passes (the CODATA 2022 value is offered and marked as
+measured), and whether the dipole rule allows the transition. `SectionSvg` draws the orbital in a plane through the axis.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BoundStateExamples.cs#Hydrogen)]
+
+`OscillatorState` is the $n$-th state of the harmonic oscillator, positions in oscillator lengths $\sqrt{\hbar/m\omega}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BoundStateExamples.cs#Oscillator)]
+
 ## Limitations and known issues
 
 Size limits of the circuit simulation and the deliberately excluded algorithms are described under
@@ -235,6 +249,9 @@ Size limits of the circuit simulation and the deliberately excluded algorithms a
 * Angular momentum symbols accept spins up to 500, spin matrices up to $j=25$.
 * `StabilizerState` accepts only Clifford gates and at most $10^4$ qubits. The decoders correct one single-qubit error (the 3-qubit code only bit flips).
 * The PPT test is limited to total dimension 16. `Concurrence` is exact only if at most two eigenvalues of $\rho\tilde\rho$ are non-zero or all of them are rational; otherwise it returns `null`.
+- Hydrogen-like states are those of the Schroedinger equation with a fixed point nucleus: no spin, fine structure, reduced mass
+  or external field; $n \le 30$, oscillator levels up to 60. The angular functions carry no Condon-Shortley phase.
+- Only the dipole selection rule is reported; transition rates are not computed.
 
 ## See also
 

@@ -86,6 +86,7 @@
   "ITU": "International Telecommunication Union",
   "JIT": "just-in-time compiler",
   "JPEG": "Joint Photographic Experts Group (image format)",
+  "JK": "the two inputs of the JK flip-flop: J sets, K resets, both together toggle",
   "JSON": "JavaScript Object Notation",
   "KKT": "Karush-Kuhn-Tucker (conditions)",
   "LBFGS": "limited-memory Broyden-Fletcher-Goldfarb-Shanno (method)",

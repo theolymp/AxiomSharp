@@ -456,6 +456,32 @@ rosette, `IsotropicMaterial` is Hooke's law in both directions. Material values 
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LaboratoryExamples.cs#StressAndStrain)]
 
+## Potential flow in the plane
+
+`PotentialFlow` describes the flow of an ideal fluid by a complex potential $F = \varphi + i\psi$ with the velocity
+$u - iv = F'(z)$. The elementary flows `Uniform`, `Source`, `Vortex`, `Doublet`, `Corner` and `Cylinder` add with `+`.
+`Velocity`, `Potential`, `StreamFunction` and `PressureCoefficient` are exact expressions; `Stagnation()` solves $F'(z) = 0$
+when at most a quadratic equation remains, and says `NotSolvedExactly` otherwise. A stream in a direction such as
+$1/4$, whose cosine stays an expression, is solved in its own frame when all other elements share one centre. `LiftPerLength` is the lift of Kutta and
+Joukowsky, $-\rho U\Gamma$. `ToSvg` draws the lines of flow (the picture alone is computed in floating point).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PotentialFlowExamples.cs#PotentialFlow)]
+
+`JoukowskiAerofoil` maps the flow round a circle through $z = b$ by $w = z + b^2/z$. The circulation
+$\Gamma = -4\pi U a \sin(\alpha + \beta)$ keeps the velocity at the trailing edge finite.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PotentialFlowExamples.cs#Aerofoil)]
+
+## Statistical mechanics
+
+`ThermalEnsemble` takes levels with degeneracies and gives the partition function (also as a polynomial in the Boltzmann
+factor when the levels are multiples of a quantum), mean energy, heat capacity and entropy. `IsingLattice` counts all
+states of a chain or rectangle by bond sum and magnetisation in integers; `Sample` is a seeded Metropolis run for larger
+lattices, and its result is an estimate with an error. `QuantumGas` has the occupation numbers of the three statistics,
+the condensation temperature and condensed fraction of the ideal Bose gas and the Fermi energy.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PotentialFlowExamples.cs#StatisticalMechanics)]
+
 ## Exact vs. approximate
 
 Everything that is rational stays exact: kinematics, Newton's laws, work and energy, Ohm and Kirchhoff, the thin lens and
@@ -504,6 +530,16 @@ quotients, radicals), while for an unknown inside a transcendental function it r
   conditions such as a non-negative radicand are not reported.
 - Typed values are not checked for physical sign: a negative mass is computed with as given. The exception is a
   simulation of particles: a letter mass whose value is negative is refused by `Simulate`.
+- Potential flow is the model of an ideal fluid: no friction, no boundary layer, no separation, no compressibility. The drag of
+  a body is zero; only the lift has a meaning. Only one cylinder per flow, without image singularities for other terms.
+- Stagnation points are found only when the equation reduces to degree two; flows with corners have them only at the corner.
+  In a stream whose direction has no rational cosine and sine (such as $1/4$ or $\pi/4$) they are found only for one
+  stream direction, without a cylinder, with sources, vortices and doublets at a single centre, and with doublet axes
+  that differ from the stream by a multiple of $\pi/2$.
+- The flows are drawn in floating point; the corner flow has its branch cut on the first wall.
+- Ising states are counted up to 100 sites with a short side of at most 8 (6 with periodic edges). The Monte Carlo result is
+  an estimate, slow to decorrelate near the critical temperature.
+- The gas formulas are those of an ideal gas in three dimensions without a trap.
 
 ## See also
 

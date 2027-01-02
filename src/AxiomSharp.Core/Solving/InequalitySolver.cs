@@ -78,7 +78,9 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
                     ? throw new InvalidOperationException($"The solutions repeat periodically, read {nameof(Periodic)}: {this}")
                     : Shifted is not null
                         ? throw new InvalidOperationException($"The solutions repeat periodically from a shift with letters, read {nameof(Shifted)}: {this}")
-                        : field;
+                        : Parametric is not null
+                            ? throw new InvalidOperationException($"The solutions depend on the letters, read {nameof(Parametric)}: {this}")
+                            : field;
         init;
     } = Solution;
 
@@ -96,7 +98,7 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     public ImmutableArray<VariableExpression> Parameters
     {
         get => !_parameters.IsDefaultOrEmpty ? _parameters : Periodic is { } periodic ? [periodic.Index]
-            : Shifted is { } moved ? [moved.Index] : Mixture is { } mixed ? [mixed.Repeating.Index] : [];
+            : Shifted is { } moved ? [moved.Index] : Parametric is { } cases ? [cases.Index] : Mixture is { } mixed ? [mixed.Repeating.Index] : [];
         init => _parameters = value;
     }
 
@@ -120,8 +122,14 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     /// </summary>
     public ShiftedPeriodicSet? Shifted { get; init; }
 
+    /// <summary>
+    /// Solutions whose description depends on letters: cases by the sign of a letter in front of the variable or by the
+    /// difference of two shifts, or intervals numbered by an integer next to bounds. <c>null</c> otherwise.
+    /// </summary>
+    public ParametricPeriodicSet? Parametric { get; init; }
+
     // for callers that can only work with finitely many intervals
-    internal IntervalSet FiniteSolution => Periodic is null && Mixture is null && Shifted is null ? Solution
+    internal IntervalSet FiniteSolution => Periodic is null && Mixture is null && Shifted is null && Parametric is null ? Solution
         : throw new NotSupportedException($"There are infinitely many intervals of solutions: {this}");
 
     /// <summary>What the parameter of the <see cref="Families"/> has to fulfil, such as $k \ge 0$.</summary>
@@ -135,7 +143,7 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     }
 
     /// <summary>Whether $x$ satisfies the inequality.</summary>
-    /// <exception cref="InvalidOperationException">The set is moved by letters (<see cref="Shifted"/>), which need values first.</exception>
+    /// <exception cref="InvalidOperationException">The set depends on letters (<see cref="Shifted"/>, <see cref="Parametric"/>), which need values first.</exception>
     public bool Contains(Rational x) => Mixture?.Contains(x) ?? Periodic?.Contains(x) ?? Solution.Contains(x);
 
     /// <inheritdoc/>
@@ -143,7 +151,7 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     {
         if (Families.IsDefaultOrEmpty)
         {
-            var set = Mixture?.ToString() ?? Periodic?.ToString() ?? Shifted?.ToString() ?? Solution.ToString();
+            var set = Mixture?.ToString() ?? Periodic?.ToString() ?? Shifted?.ToString() ?? Parametric?.ToString() ?? Solution.ToString();
             return Shifted is null || Requirements.IsEmpty ? set : $"{set} if {string.Join(", ", Requirements)}";
         }
 
@@ -259,6 +267,11 @@ public static partial class InequalitySolver
             throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {moved}");
         }
 
+        if (result.Parametric is { } cases)
+        {
+            throw new NotSupportedException($"The solutions cannot be restricted to the domain {d} of {v}: {cases}");
+        }
+
         if (result.Periodic is not null && d.Range.Intervals.Any(i => i.Lower is null || i.Upper is null))
         {
             throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {result.Periodic}");
@@ -291,6 +304,11 @@ public static partial class InequalitySolver
             return shifted;
         }
 
+        if (SolveParametric(list, variable, context) is { } parametric)
+        {
+            return parametric;
+        }
+
         if (SolveWaves(list, variable) is { } closed)
         {
             return closed;
@@ -307,7 +325,8 @@ public static partial class InequalitySolver
                 return periodic;
             }
 
-            if (LetterReason(list.SelectMany(q => new[] { q.Left, q.Right }), variable) is { Length: > 0 } reason)
+            var sides = list.SelectMany(q => new[] { q.Left, q.Right }).ToList();
+            if ((LetterReason(sides, variable) + PeriodReason(sides, variable)) is { Length: > 0 } reason)
             {
                 throw new NotSupportedException($"Cannot solve for {variable}.{reason}");
             }

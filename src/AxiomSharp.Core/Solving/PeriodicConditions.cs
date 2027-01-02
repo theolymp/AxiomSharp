@@ -71,7 +71,7 @@ internal static class PeriodicConditions
     }
 
     private static bool Finite(InequalityResult r)
-        => r.Periodic is null && r.Mixture is null && r.Shifted is null && !HasFamilies(r) && r.Requirements.IsEmpty;
+        => r.Periodic is null && r.Mixture is null && r.Shifted is null && r.Parametric is null && !HasFamilies(r) && r.Requirements.IsEmpty;
 
     private static InequalityResult? Moved(ShiftedPeriodicSet set, PeriodicIntervalSet other, bool union, bool exact,
         ImmutableArray<Requirement> requirements)

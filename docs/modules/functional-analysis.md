@@ -432,6 +432,33 @@ the number field $\mathbb{Q}(\theta)$.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/FunctionSpaceExamples.cs#EigenvectorsAndLargeRationalRoots)]
 
 
+## Affine arithmetic
+
+Interval arithmetic forgets that the same quantity occurs twice: for $x \in [0, 10]$ it gives $x - x \in [-10, 10]$ and
+$x(10 - x) \in [0, 100]$. An `AffineForm` $\hat x = x_0 + \sum_i x_i \varepsilon_i$ keeps one `NoiseSymbol`
+$\varepsilon_i \in [-1, 1]$ for each source of uncertainty, and forms that share a symbol are correlated.
+`AffineArithmetic.Bound` bounds an expression over a box and returns the interval result, the form and their intersection.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/FunctionalAnalysisExamples.cs#AffineBounds)]
+
+**Why it is an enclosure.** The claim kept at every step is: there is one choice of all $\varepsilon_i \in [-1, 1]$ for which
+every form equals its quantity.
+
+* It holds for a variable: $x = \text{mid} + \text{rad}\,\varepsilon$ has a solution $\varepsilon \in [-1, 1]$.
+* Sums, differences and multiples are affine and exact, so nothing is added.
+* A product is $x_0 y_0 + x_0(\hat y - y_0) + y_0(\hat x - x_0) + q$ with
+  $q = \sum_i x_i y_i \varepsilon_i^2 + \sum_{i<j} (x_i y_j + x_j y_i)\,\varepsilon_i \varepsilon_j$. Each square lies in
+  $[0, 1]$ and each product in $[-1, 1]$, which bounds $q$ by $[l, h]$; $q = \tfrac{l+h}2 + \tfrac{h-l}2\,\varepsilon_{new}$
+  with $\varepsilon_{new} \in [-1, 1]$.
+* A function on $[a, b]$ is $\alpha x + d$ with $d = f(x) - \alpha x$. For exp, ln, sqrt and $1/x$ the slope $\alpha$ is chosen
+  so that $f' - \alpha$ has one sign; $d$ is then monotone and lies between $d(a)$ and $d(b)$. For sin and cos the mean value
+  theorem gives $d(x) \in d(m) + (f'([a, b]) - \alpha)[-\tfrac w2, \tfrac w2]$ at the midpoint $m$.
+* Coefficients rounded to 30 decimals add the sum of the rounding errors to $\varepsilon_{new}$.
+
+**Where it does not help.** For a single operation on independent quantities affine arithmetic can be wider: for
+$x, y \in [0, 2]$ the form of $xy$ has the range $[-2, 4]$, the interval product $[0, 4]$. The linear part loses nothing only
+for affine expressions; this is why `Bound` intersects both at every step.
+
 ## Exact vs. approximate
 
 | Exact (`Rational`) | Approximate (to `context.Digits`, default 30) or symbolic |
@@ -455,6 +482,11 @@ the number field $\mathbb{Q}(\theta)$.
   the square are rejected), and its bound for non-smooth kernels converges slowly ($\varepsilon \approx 0.0026$ for $\min(x, y)$ at
   degree $10$). `OperatorNorm` of a non-polynomial kernel is still the Hilbert–Schmidt upper bound; `Apply` and
   `HilbertSchmidtNorm` need a symbolically integrable kernel.
+
+* **Affine arithmetic.** Exact rational coefficients; exp, ln, sqrt, sin and cos are linearised with the accuracy of
+  `RationalMath`, other functions give a range without correlation. Each nonlinear operation adds a symbol and a product
+  takes time quadratic in their number. Neither enclosure splits the box; a divisor whose range contains 0 in the computed
+  enclosure is refused even if the true values stay away from 0.
 
 ## See also
 

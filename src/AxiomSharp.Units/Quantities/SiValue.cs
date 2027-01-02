@@ -673,3 +673,56 @@ internal static class SiReading
             : (number * Expression.Pow(Expression.Pi, Expression.Constant(new Rational(unit.PiPower)))).Simplify();
     }
 }
+
+/// <summary>The kind of <see cref="Si{TKind}"/> for a circulation or a source strength per length.</summary>
+public sealed class Circulation : ISiKind
+{
+    private Circulation() { }
+    static Dimensions ISiKind.Dimensions => Dimensions.AreaDimension / Dimensions.TimeDimension;
+    static string ISiKind.Name => "circulation";
+    static string ISiKind.Symbol => "m^2/s";
+}
+
+/// <summary>The kind of <see cref="Si{TKind}"/> for a force per length.</summary>
+public sealed class ForcePerLength : ISiKind
+{
+    private ForcePerLength() { }
+    static Dimensions ISiKind.Dimensions => Dimensions.MassDimension / Dimensions.TimeDimension.Power(2);
+    static string ISiKind.Name => "force per length";
+    static string ISiKind.Symbol => "N/m";
+}
+
+/// <summary>The kind of <see cref="Si{TKind}"/> for the density of a fluid, a mass per volume.</summary>
+public sealed class FluidDensity : ISiKind
+{
+    private FluidDensity() { }
+    static Dimensions ISiKind.Dimensions => Dimensions.MassDimension / Dimensions.VolumeDimension;
+    static string ISiKind.Name => "fluid density";
+    static string ISiKind.Symbol => "kg/m^3";
+}
+
+/// <summary>The kind of <see cref="Si{TKind}"/> for a heat capacity or an entropy.</summary>
+public sealed class HeatCapacity : ISiKind
+{
+    private HeatCapacity()
+    {
+    }
+
+    static Dimensions ISiKind.Dimensions =>
+        Dimensions.MassDimension * Dimensions.AreaDimension / Dimensions.TimeDimension.Power(2) / Dimensions.TemperatureDimension;
+
+    static string ISiKind.Name => "heat capacity";
+    static string ISiKind.Symbol => "J/K";
+}
+
+/// <summary>The kind of <see cref="Si{TKind}"/> for a number of particles per volume.</summary>
+public sealed class NumberDensity : ISiKind
+{
+    private NumberDensity()
+    {
+    }
+
+    static Dimensions ISiKind.Dimensions => Dimensions.AreaDimension.Power(0) / Dimensions.VolumeDimension;
+    static string ISiKind.Name => "number density";
+    static string ISiKind.Symbol => "1/m^3";
+}

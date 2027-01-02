@@ -88,6 +88,13 @@ parts add up exactly. `TotalPaid` is the down payment, an upfront commission, al
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/FinanceExamples.cs#Steps)]
 
+## Formatting amounts
+
+`ToString()` is independent of the culture. The format `N` adds digit groups and the decimal separator of a culture, `F`
+only the separator; the places are those of the currency, and `≈` marks a text that is not the exact amount.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/MoneyFormatExamples.cs#MoneyFormat)]
+
 ## Errors
 
 A `FinancingException` carries a `FinancingError` and a message that names the quantities: more than one quantity left

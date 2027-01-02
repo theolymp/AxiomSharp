@@ -53,7 +53,7 @@ public sealed record Currency
 /// <c>false</c> if it is an approximation (an irrational rate or a solved rate or term entered it). Amounts of different
 /// currencies cannot be added or compared.
 /// </summary>
-public sealed record Money : IComparable<Money>
+public sealed record Money : IComparable<Money>, IFormattable
 {
     internal Money(Rational amount, Currency currency, bool isExact = true)
     {
@@ -126,6 +126,34 @@ public sealed record Money : IComparable<Money>
         var text = Format.Fixed(Value, Currency.Decimals, out bool cut);
         return $"{(cut || !IsExact ? "≈" : "")}{text} {Currency.Code}";
     }
+
+    /// <summary>
+    /// The amount in a format, always with the places of the currency and the <c>≈</c> mark of <see cref="ToString()"/>:
+    /// <c>G</c> (default) as <see cref="ToString()"/>, independent of the culture; <c>F</c> with the decimal separator and
+    /// negative sign of the culture; <c>N</c> in addition with digit groups: <c>$"{30_000.Euros():N}"</c>.
+    /// </summary>
+    /// <exception cref="FormatException">Another format.</exception>
+    public string ToString(string? format, IFormatProvider? formatProvider = null)
+    {
+        if (format is null or "" or "G")
+        {
+            return ToString();
+        }
+
+        bool groups = format is "N";
+        if (!groups && format is not "F")
+        {
+            throw new FormatException($"Unknown format '{format}' for an amount of money; use G, F or N.");
+        }
+
+        var culture = System.Globalization.NumberFormatInfo.GetInstance(formatProvider);
+        var text = Format.Fixed(Value, Currency.Decimals, out bool cut);
+        bool negative = text.StartsWith('-');
+        var parts = text.TrimStart('-').Split('.');
+        var whole = groups ? Format.Grouped(parts[0], culture.NumberGroupSizes, culture.NumberGroupSeparator) : parts[0];
+        var number = parts.Length == 1 ? whole : whole + culture.NumberDecimalSeparator + parts[1];
+        return $"{(cut || !IsExact ? "≈" : "")}{(negative ? culture.NegativeSign : "")}{number} {Currency.Code}";
+    }
 }
 
 /// <summary>Amounts of money from exact numbers: <c>30_000.Euros()</c>, <c>19.99m.UsDollars()</c>. There is no form for <c>double</c>.</summary>
@@ -182,6 +210,28 @@ public static class MoneyShortForms
 
 internal static class Format
 {
+    /// <summary>Digit groups from the right; the last size repeats, a size of 0 ends the grouping.</summary>
+    public static string Grouped(string digits, int[] sizes, string separator)
+    {
+        var groups = new List<string>();
+        int end = digits.Length;
+        for (int i = 0; sizes.Length > 0; i++)
+        {
+            int size = sizes[Math.Min(i, sizes.Length - 1)];
+            if (size == 0 || end <= size)
+            {
+                break;
+            }
+
+            groups.Add(digits[(end - size)..end]);
+            end -= size;
+        }
+
+        groups.Add(digits[..end]);
+        groups.Reverse();
+        return string.Join(separator, groups);
+    }
+
     /// <summary>Decimal text with a fixed number of places, rounded half away from zero; no floating point.</summary>
     public static string Fixed(Rational value, int places, out bool cut)
     {

@@ -274,6 +274,20 @@ may be infinitely many. `EliminateDominated` removes strategies strictly dominat
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GameTheoryExamples.cs#GameTheory)]
 
+## Scheduling
+
+Times are quantities (`10.Milliseconds()`); plain numbers mean seconds. A `TaskSet` of `PeriodicTask`s on one processor has
+an exact `Utilization`; `Analyze` decides rate monotonic and deadline monotonic priorities by response-time analysis and
+earliest deadline first by the processor demand, and gives a `Schedulability` with its reason. `PassesUtilizationBound` is
+the sufficient bound for rate monotonic priorities, `Simulate` gives the schedule job by job and its Gantt chart.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SchedulingExamples.cs#Scheduling)]
+
+`ProjectPlan.Of` is the critical path method for activities with predecessors: earliest and latest times, total and free
+slack. `TwoMachineFlowShop.Johnson` orders jobs on two machines in series for the smallest makespan.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SchedulingExamples.cs#Projects)]
+
 ## Exact vs. approximate
 
 * All iterates are exact `Rational`s: Newton on a quadratic is exact, conjugate gradients on a quadratic form
@@ -303,6 +317,9 @@ in `tests/AxiomSharp.Optimization.Tests`.
 
 * **Game theory**: equilibria only for two players with at most 10 strategies each; for degenerate games the extreme
   equilibria are listed, not which of their combinations are equilibria. The Shapley value allows at most 20 players.
+
+Scheduling: one processor, independent tasks without blocking, jitter or switching costs, all first releases at time 0,
+deadlines up to the period. The critical path method assumes unlimited resources; Johnson's rule covers two machines.
 
 ## See also
 

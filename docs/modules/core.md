@@ -1135,9 +1135,25 @@ $\sin(x - k) + \cos(x - k) = 0$ the shift stays in the family.
 Parts that the intervals cover anyway are removed from the periodic set, so $(P \cup I) \cap (Q \cup I)$ is
 $(P \cap Q) \cup I$.
 
-A letter that stands elsewhere is refused with the reason: a shift by a letter combined with a part shifted differently
-(the answer depends on where the shift falls), or a letter that multiplies the variable, as in $\sin kx > 0$ (it depends
-on the sign of $k$).
+In joint conditions (`&`) a letter may also stand where the description splits into cases. The result is then
+`InequalityResult.Parametric`, a `ParametricPeriodicSet`: its `Cases` with their conditions `When`, the linear `Bounds`
+intersected with them, and the index $n$. `At(k.Is(-3))` gives the ordinary result for values of the letters.
+
+* **A shift next to a bound**, $\sin(x - k) > 0 \wedge x > 0$: the intervals are moved by $k$ and numbered by $n$; `First`
+  and `Last` are the first and last index that meets the bound, written with `floor` and `ceil`, and the bound cuts the first
+  interval.
+* **A letter in front**, $\sin(kx) > 0$: cases $k > 0$, $k < 0$, where dividing by $k$ turns the order of the ends round, and
+  $k = 0$, where the argument no longer contains $x$.
+* **Two shifts**, $\sin(x - k) > 0 \wedge \sin(x - m) > 0$: with $t = x - k$ the second set is moved by $d = (m - k) \bmod T$
+  against the first, $T$ the common period. The order of the ends changes only where an end of one set meets an end of the
+  other, so there are finitely many such values of $d$, and between two of them the ends are fixed expressions.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#ParametricPeriodic)]
+
+Parts whose periods have a rational quotient, such as $\sin x$ and $\sin 2x$, repeat with their common period and need no
+cases. If the quotient is irrational, as for $\sin x$ and $\cos(\sqrt2\,x)$, nothing repeats and the refusal says so; with
+bounds on both sides the intervals are finitely many and are listed. Other places of a letter, such as alternatives (`|`),
+different letter factors or more than two shifts, are refused with the reason.
 
 A quotient of logarithms of powers of one base is simplified to its rational value. `gamma(x+h) = c` with rational $c$ on
 $x + h > 0$ is solved completely: $\Gamma$ is convex there with minimum $0.8856\ldots$ and is at least 1 outside $(1, 2)$,
@@ -1598,7 +1614,9 @@ multidimensional point sets, not scalar `Domain`s.
   not named again; where this cannot be proved (an inverse value inside an expression the simplifier does not reduce)
   the point stays listed. Not solved: alternatives of periodic
   inequalities without a common period, and families with requirements (such as $\sin x^2 = 0$) together with an interval;
-  solve each side on its own. A mixed result is not combined further with another periodic set of a different kind. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
+  solve each side on its own. Letters are described by cases only in joint conditions with linear bounds: one shift, two
+  shifts without a letter factor, or one letter factor with one shift; at most 16 different values of the shift difference
+  separate the cases, and neighbouring cases with the same intervals are not merged. A mixed result is not combined further with another periodic set of a different kind. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
   to the smallest period are then not reliable.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicEquation)]

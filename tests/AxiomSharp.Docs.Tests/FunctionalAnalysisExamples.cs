@@ -6,6 +6,26 @@ namespace AxiomSharp.Docs.Tests;
 /// <summary>Samples for docs/modules/functional-analysis.md (norms, inner products, operators).</summary>
 public class FunctionalAnalysisExamples
 {
+    [Fact]
+    public void AffineBounds()
+    {
+        #region AffineBounds
+        var x = Var.New();
+
+        var u = AffineForm.From(0, 10);
+        var zero = u - u;                       // exactly 0: one symbol
+        var product = (u * (10 - u)).ToInterval();   // [0, 25]
+
+        var bounds = AffineArithmetic.Bound(x * (10 - x), x.Over(0, 10));
+        // bounds.Interval is [0, 100], bounds.Bound is [0, 25], the true range
+        #endregion
+
+        Assert.Equal(AffineForm.Constant(0), zero);
+        Assert.Equal(new RationalInterval(0, 25), product);
+        Assert.Equal(new RationalInterval(0, 100), bounds.Interval);
+        Assert.Equal(new RationalInterval(0, 25), bounds.Bound);
+    }
+
     private static ImmutableArray<Rational> V(params int[] c) =>
         [.. c.Select(x => new Rational(x))];
 

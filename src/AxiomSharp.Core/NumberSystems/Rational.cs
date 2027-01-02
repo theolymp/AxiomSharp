@@ -1447,13 +1447,28 @@ public readonly record struct Rational :
     /// <summary>
     /// Formats the value: <c>"F"</c> (default) gives <c>a/b</c> or <c>a</c>, <c>"D"</c> the decimal expansion, <c>"E"</c> scientific notation and <c>"M"</c> the mixed number <c>w a/b</c>.
     /// </summary>
+    /// <remarks>
+    /// The standard formats with a precision (<c>"F30"</c>, <c>"N2"</c>, <c>"E20"</c>, <c>"P1"</c>, <c>"C2"</c>) round the fraction
+    /// itself, half away from zero, so every digit is a digit of the value however large the parts or the precision are.
+    /// Other formats (<c>"G6"</c>, custom patterns such as <c>"0.00"</c>) format the value as a <see cref="decimal"/> or, outside its
+    /// range, as a <see cref="double"/>.
+    /// </remarks>
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
         format ??= "F";
-        // standard formats with a precision ("F2", "N0", "E3") and custom patterns ("0.00") format the decimal value
         if (format.Length > 1)
         {
-            return BigInteger.Abs(Numerator) < (BigInteger)decimal.MaxValue && Denominator < (BigInteger)decimal.MaxValue
+            if (format[0] is 'F' or 'f' or 'N' or 'n' or 'C' or 'c' or 'P' or 'p' or 'E' or 'e'
+                && int.TryParse(format.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var places))
+            {
+                var info = NumberFormatInfo.GetInstance(formatProvider);
+                return format[0] is 'E' or 'e' ? ScientificText(places, format[0], info) : FixedText(places, char.ToUpperInvariant(format[0]), info);
+            }
+
+            // other formats with a precision ("G6") and custom patterns ("0.00") format the decimal value
+            var limit = (BigInteger)decimal.MaxValue;
+            var magnitude = BigInteger.Abs(Numerator);
+            return (magnitude < limit && Denominator < limit) || (magnitude >= Denominator && magnitude < limit * Denominator)
                 ? ToDecimal().ToString(format, formatProvider)
                 : ToDouble().ToString(format, formatProvider);
         }
@@ -1462,10 +1477,76 @@ public readonly record struct Rational :
         {
             "F" => IsInteger ? Numerator.ToString() : $"{Numerator}/{Denominator}",
             "D" => ToDecimal().ToString(formatProvider),
-            "E" => ToDouble().ToString("E", formatProvider),
+            "E" => ScientificText(6, format[0], NumberFormatInfo.GetInstance(formatProvider)),
             "M" => $"{WholePart} {FractionalPart.Numerator}/{FractionalPart.Denominator}",
             _ => IsInteger ? Numerator.ToString() : $"{Numerator}/{Denominator}"
         };
+    }
+
+    /// <summary>$\lfloor a/b + 1/2 \rfloor$ for $a \ge 0$, $b > 0$: the quotient rounded half away from zero.</summary>
+    private static BigInteger RoundedQuotient(BigInteger a, BigInteger b) => ((a << 1) + b) / (b << 1);
+
+    /// <summary>The formats F, N, C and P: the digits of $|x| \cdot 10^{places}$ inside the sign and symbol pattern of the culture.</summary>
+    private string FixedText(int places, char kind, NumberFormatInfo info)
+    {
+        var percent = kind == 'P';
+        var scaled = RoundedQuotient(BigInteger.Abs(Numerator) * BigInteger.Pow(10, percent ? places + 2 : places), Denominator);
+        var digits = scaled.ToString(CultureInfo.InvariantCulture).PadLeft(places + 1, '0');
+        var whole = digits[..^places];
+        var (separator, groups, sizes) = kind switch
+        {
+            'C' => (info.CurrencyDecimalSeparator, info.CurrencyGroupSeparator, info.CurrencyGroupSizes),
+            'P' => (info.PercentDecimalSeparator, info.PercentGroupSeparator, info.PercentGroupSizes),
+            _ => (info.NumberDecimalSeparator, info.NumberGroupSeparator, info.NumberGroupSizes),
+        };
+        if (kind != 'F')
+        {
+            var grouping = new NumberFormatInfo { NumberGroupSeparator = groups, NumberGroupSizes = sizes };
+            whole = BigInteger.Parse(whole, CultureInfo.InvariantCulture).ToString("N0", grouping);
+        }
+
+        var body = places == 0 ? whole : whole + separator + digits[^places..];
+
+        // the unit in the same format carries the sign and the symbol; its only digit makes room for the digits above
+        var unit = percent ? 0.01m : 1m;
+        return (Numerator.Sign < 0 && !scaled.IsZero ? -unit : unit).ToString(kind + "0", info).Replace("1", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>The format E: one digit before the point, <paramref name="places"/> after it, and an exponent of at least three digits.</summary>
+    private string ScientificText(int places, char symbol, NumberFormatInfo info)
+    {
+        var magnitude = BigInteger.Abs(Numerator);
+        var denominator = Denominator;
+        var exponent = 0;
+        var digits = new string('0', places + 1);
+        if (!magnitude.IsZero)
+        {
+            // the logarithms are estimates; the two comparisons settle 10^exponent <= |x| < 10^(exponent + 1)
+            exponent = (int)Math.Floor(BigInteger.Log10(magnitude) - BigInteger.Log10(Denominator));
+            while (ComparePowerOfTen(exponent) < 0) { exponent--; }
+            while (ComparePowerOfTen(exponent + 1) >= 0) { exponent++; }
+
+            var shift = places - exponent;
+            var scaled = shift >= 0
+                ? RoundedQuotient(magnitude * BigInteger.Pow(10, shift), Denominator)
+                : RoundedQuotient(magnitude, Denominator * BigInteger.Pow(10, -shift));
+            digits = scaled.ToString(CultureInfo.InvariantCulture);
+            if (digits.Length > places + 1)
+            {
+                // 9.99... rounded up to 10.0...
+                digits = digits[..^1];
+                exponent++;
+            }
+        }
+
+        var sign = Numerator.Sign < 0 ? info.NegativeSign : "";
+        var fraction = places == 0 ? "" : info.NumberDecimalSeparator + digits[1..];
+        var power = Math.Abs(exponent).ToString("D3", CultureInfo.InvariantCulture);
+        return $"{sign}{digits[0]}{fraction}{symbol}{(exponent < 0 ? info.NegativeSign : info.PositiveSign)}{power}";
+
+        int ComparePowerOfTen(int power) => power >= 0
+            ? magnitude.CompareTo(denominator * BigInteger.Pow(10, power))
+            : (magnitude * BigInteger.Pow(10, -power)).CompareTo(denominator);
     }
 
     #endregion

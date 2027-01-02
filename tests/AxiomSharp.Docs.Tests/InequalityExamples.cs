@@ -227,6 +227,32 @@ public class InequalityExamples
     }
 
     [Fact]
+    public void ParametricPeriodic()
+    {
+        #region ParametricPeriodic
+        var x = Var.New();
+        var k = Var.New();
+
+        var signs = (Fn.Sin(k * x) > 0).Solve(x);
+        // cases k > 0, k = 0 (empty) and k < 0, with n ∈ ℤ
+        var atTwo = signs.Parametric!.At(k.Is(2));
+        // (n * pi, pi/2 + n * pi)
+
+        var moved = (Fn.Sin(x - k) > 0 & x > 0).Solve(x);
+        var fromFive = moved.Parametric!.At(k.Is(5));
+        // the intervals (5 + 2 pi n, 5 + pi + 2 pi n) cut to x > 0
+        #endregion
+
+        Assert.Equal("k > 0: (2 * pi * n / k, (pi + 2 * pi * n) / k), n ∈ ℤ; k = 0: ∅; k < 0: ((pi - 2 * pi * n) / k, -2 * pi * n / k), n ∈ ℤ",
+            signs.ToString());
+        Assert.True(atTwo.Contains(1));
+        Assert.False(atTwo.Contains(2));
+        Assert.True(fromFive.Contains(6));
+        Assert.True(fromFive.Contains(1));  // 5 - 2 pi < 1 < 5 - pi
+        Assert.False(fromFive.Contains(4));
+    }
+
+    [Fact]
     public void GammaInequality()
     {
         AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();

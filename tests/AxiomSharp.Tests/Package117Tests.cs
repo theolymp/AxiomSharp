@@ -88,19 +88,24 @@ public class Package117Tests
     }
 
     [Fact]
-    public void LettersThatNoSingleSetCanHold_AreRefusedWithTheReason()
+    public void LettersThatNoSingleSetCanHold_AreSolvedByCasesOrRefused()
     {
         var x = Var.New();
         var k = Var.New();
         var m = Var.New();
 
-        var halfLine = Assert.Throws<NotSupportedException>(() => (Fn.Sin(x - k) > 0 & x > 0).Solve(x));
-        var twoShifts = Assert.Throws<NotSupportedException>(() => (Fn.Sin(x - k) > 0 & Fn.Sin(x - m) > 0).Solve(x));
-        var factor = Assert.Throws<NotSupportedException>(() => (Fn.Sin(k * x) > 0).Solve(x));
+        var n = Var.New();
 
-        Assert.Contains("shifts a periodic part", halfLine.Message);
-        Assert.Contains("shift a periodic part", twoShifts.Message);
-        Assert.Contains("depend on the sign of", factor.Message);
+        // a half line, two shifts and a letter as factor are described by cases; three shifts and a factor next to a shift are not
+        Assert.NotNull((Fn.Sin(x - k) > 0 & x > 0).Solve(x).Parametric);
+        Assert.NotNull((Fn.Sin(x - k) > 0 & Fn.Sin(x - m) > 0).Solve(x).Parametric);
+        Assert.NotNull((Fn.Sin(k * x) > 0).Solve(x).Parametric);
+        var threeShifts = Assert.Throws<NotSupportedException>(() => (Fn.Sin(x - k) > 0 & Fn.Sin(x - m) > 0 & Fn.Sin(x - n) > 0).Solve(x));
+        var factorAndShift = Assert.Throws<NotSupportedException>(() => (Fn.Sin(k * x) > 0 & Fn.Sin(x - m) > 0).Solve(x));
+        Assert.NotNull((Fn.Sin((k * x) - m) > 0).Solve(x).Parametric);
+
+        Assert.Contains("shift a periodic part", threeShifts.Message);
+        Assert.Contains("k multiplies x inside", factorAndShift.Message);
     }
 
     [Fact]

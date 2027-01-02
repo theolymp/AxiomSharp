@@ -317,10 +317,17 @@ public abstract record Condition : IMathFormattable
                     try { return InequalitySolver.SolveSystem(all, variable); }
                     catch (NotSupportedException) when (Periodic(this, variable))
                     {
-                        // sin x > 1/2 and x > 0: the side that repeats and the bounds, each on its own
-                        if (PeriodicConditions.Combine(this, variable, mixed: true) is { } cut)
+                        // sin x > 1/2 and x > 0: the side that repeats and the bounds, each on its own. A side that cannot be
+                        // solved alone leaves the reason for the whole system
+                        try
                         {
-                            return cut;
+                            if (PeriodicConditions.Combine(this, variable, mixed: true) is { } cut)
+                            {
+                                return cut;
+                            }
+                        }
+                        catch (NotSupportedException)
+                        {
                         }
 
                         throw;
@@ -341,7 +348,7 @@ public abstract record Condition : IMathFormattable
 
                 return ToIntervals(variable) is { } set
                     ? new InequalityResult(set, true, InequalityMethod.ConditionCombination, [])
-                    : PeriodicConditions.Combine(this, variable, mixed: true) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.{Letters(this, variable)}{InequalitySolver.LetterReason(Sides(this), variable.Name)}");
+                    : PeriodicConditions.Combine(this, variable, mixed: true) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.{Letters(this, variable)}{InequalitySolver.LetterReason(Sides(this), variable.Name)}{InequalitySolver.PeriodReason(Sides(this), variable.Name)}");
 
                 bool Flatten(Condition c)
                 {

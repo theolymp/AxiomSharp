@@ -88,8 +88,8 @@ public class PeriodIndexNameTests
         Assert.Equal("n", Assert.Single(result.Parameters).Name);
         Assert.True(result.Contains(1));
         Assert.False(result.Contains(4));
-        // a letter inside the function is refused, not guessed
-        Assert.Throws<NotSupportedException>(() => (Fn.Sin(K * X) > 0).Solve(X));
+        // a letter inside the function is decided by cases, not guessed
+        Assert.Equal(3, (Fn.Sin(K * X) > 0).Solve(X).Parametric!.Cases.Length);
     }
 
     [Fact]

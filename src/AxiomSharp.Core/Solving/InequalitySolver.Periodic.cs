@@ -113,6 +113,62 @@ public static partial class InequalitySolver
         }
     }
 
+    /// <summary>
+    /// Why periodic parts without letters have no periodic description, as a further sentence of a refusal: the quotient of
+    /// two of their periods is not a rational number that is found. Empty if this is not the obstacle.
+    /// </summary>
+    internal static string PeriodReason(IEnumerable<Expression> sides, string variable)
+    {
+        var waves = new List<FunctionExpression>();
+        foreach (var side in sides)
+        {
+            Visit(side);
+        }
+
+        var slopes = new List<(FunctionExpression Wave, Expression Slope)>();
+        foreach (var wave in waves)
+        {
+            if (!IsWave(wave, variable) || wave.GetVariables().Any(v => v != variable && v != "i"))
+            {
+                return string.Empty;
+            }
+
+            slopes.Add((wave, PolynomialSolver.Coefficients(wave.Argument.Simplify(), variable)![1].Simplify()));
+        }
+
+        foreach (var (wave, slope) in slopes.Skip(1))
+        {
+            var quotient = (slope / slopes[0].Slope).Simplify();
+            if (quotient is not ConstantExpression && !Approximation.In(quotient) && RationalQuotient(quotient) is null)
+            {
+                return $" The periods of {slopes[0].Wave} and {wave} have the quotient {quotient}, which is not a rational number that is found: the parts do not repeat together, so there is no periodic description. Add inequalities that bound {variable} from below and from above.";
+            }
+        }
+
+        return string.Empty;
+
+        void Visit(Expression e)
+        {
+            if (IsTrigonometric(e, out var wave) && wave.Argument.GetVariables().Contains(variable))
+            {
+                waves.Add(wave);
+            }
+
+            foreach (var child in e.GetChildren())
+            {
+                Visit(child);
+            }
+        }
+
+        static Rational? RationalQuotient(Expression q)
+        {
+            var near = RealOrder.Value(q);
+            var margin = Rational.Abs(near) / new Rational(1_000_000_000_000_000_000L);
+            var ratio = CertifiedRoots.Simplest(near - margin, near + margin);
+            return RealOrder.Compare(q, Expression.Constant(ratio)) == 0 ? ratio : null;
+        }
+    }
+
     // sin(px + q), ... with a polynomial argument of degree 1
     private static bool IsWave(Expression e, string variable)
         => e is FunctionExpression

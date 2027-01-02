@@ -128,7 +128,7 @@ public static partial class InequalitySolver
     }
 
     /// <summary>
-    /// Why an inequality with periodic parts and letters has no single solution set, as a further sentence of the refusal;
+    /// Why an inequality with periodic parts and letters has no described solution set, as a further sentence of the refusal;
     /// empty if no letter stands in the argument of a trigonometric function of the variable.
     /// </summary>
     internal static string LetterReason(IEnumerable<Expression> sides, string variable)
@@ -140,14 +140,15 @@ public static partial class InequalitySolver
             Visit(side);
         }
 
-        if (factors.Count > 0)
+        if (factors.Count == 0 && shifts.Count == 0)
         {
-            var names = string.Join(", ", factors);
-            return $" {names} multiplies {variable} inside a periodic function: the solutions depend on the sign of {names} and on whether it is 0, which one set cannot express. With t for the argument, solve for t and divide according to the sign.";
+            return string.Empty;
         }
 
-        return shifts.Count == 0 ? string.Empty
-            : $" {string.Join(", ", shifts)} {(shifts.Count == 1 ? "shifts" : "shift")} a periodic part: combined with a part that is shifted differently, or not at all, the solutions depend on where the shift falls, which one set cannot express.";
+        var names = string.Join(", ", factors.Union(shifts));
+        var what = factors.Count > 0 ? $"{string.Join(", ", factors)} multiplies {variable} inside a periodic function"
+            : $"{names} {(shifts.Count == 1 ? "shifts" : "shift")} a periodic part";
+        return $" {what}. Described by cases are joint conditions (&) in which all periodic parts have the same letter factor (or none) and one shift, or two shifts without a factor, next to linear bounds; here the order of the ends depends on {names} in another way. Give {names} a value.";
 
         void Visit(Expression e)
         {

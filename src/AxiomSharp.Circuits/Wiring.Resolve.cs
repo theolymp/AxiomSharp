@@ -245,6 +245,8 @@ internal sealed class Wiring
             CurrentControlledCurrentSource f => new CurrentControlledCurrentSource(id, mapped[0], mapped[1], name(f.Control), f.Gain),
             IdealOpAmp => new IdealOpAmp(id, mapped[0], mapped[1], mapped[2]),
             IdealTransformer t => new IdealTransformer(id, mapped[0], mapped[1], mapped[2], mapped[3], t.Ratio),
+            Mosfet t => t.Moved(id, mapped[0], mapped[1], mapped[2]),
+            BipolarTransistor t => t.Moved(id, mapped[0], mapped[1], mapped[2]),
             MutualInductance m => new MutualInductance(id, name(m.FirstInductor), name(m.SecondInductor), m.Mutual),
             _ => throw new NotSupportedException($"Unknown element {element.GetType().Name}."),
         };

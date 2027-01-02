@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -528,6 +529,29 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     public static IReadOnlyCollection<string> KnownSymbols => Units.Keys;
 
     /// <summary>
+    /// The units the parser knows for a dimension, from the smallest to the largest, without prefixed forms (the kilogram is
+    /// listed, as the SI unit of mass): <c>PhysicalUnit.Known(Dimensions.LengthDimension)</c> gives <c>in</c>, <c>ft</c>,
+    /// <c>m</c>, <c>au</c>, … Units with several spellings appear once.
+    /// </summary>
+    public static ImmutableArray<KnownUnit> Known(Dimensions dimensions)
+    {
+        var symbols = Units.Where(u => u.Value.Dims == dimensions)
+            .DistinctBy(u => (u.Value.Factor, u.Value.PiPower, u.Value.Offset))
+            .Select(u => u.Key);
+        if (dimensions == Dimensions.MassDimension)
+        {
+            symbols = symbols.Append("kg");
+        }
+
+        return [.. symbols.Select(s => Parse(s))
+            .OrderBy(u => u.Factor.ToDouble() * Math.Pow(Math.PI, u.PiPower))
+            .Select(u => new KnownUnit(u, u.PiPower == 0))];
+    }
+
+    /// <summary>The units the parser knows for the dimension of this unit.</summary>
+    public ImmutableArray<KnownUnit> SameDimensionUnits() => Known(Dimensions);
+
+    /// <summary>
     /// Resolves a single unit symbol, with an optional SI prefix (<c>km</c>, <c>mA</c>, <c>µs</c>, <c>kWh</c>, <c>MPa</c>).
     /// Exact symbols take precedence over prefixed readings (<c>Pa</c> is the pascal, <c>min</c> the minute, <c>cd</c> the candela).
     /// </summary>
@@ -996,4 +1020,16 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     }
 
     #endregion
+}
+
+/// <summary>A unit of <see cref="PhysicalUnit.Known(Dimensions)"/>.</summary>
+/// <param name="Unit">The unit.</param>
+/// <param name="IsExactInSi">
+/// <c>true</c> if the factor to the SI unit is rational. <c>false</c> if it contains $\pi$ (angle units, parsec): the
+/// conversion to SI is then approximated, while conversions between units with the same power of $\pi$ stay exact.
+/// </param>
+public sealed record KnownUnit(PhysicalUnit Unit, bool IsExactInSi)
+{
+    /// <inheritdoc/>
+    public override string ToString() => IsExactInSi ? Unit.Symbol : Unit.Symbol + " (times pi)";
 }

@@ -189,7 +189,7 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
         });
     }
 
-    private (Expression Period, IntervalSet Mine, IntervalSet Theirs) Common(PeriodicIntervalSet other)
+    internal (Expression Period, IntervalSet Mine, IntervalSet Theirs) Common(PeriodicIntervalSet other)
     {
         ArgumentNullException.ThrowIfNull(other);
         if (IsEmpty || IsAll || RealOrder.Compare(Period, other.Period) == 0)

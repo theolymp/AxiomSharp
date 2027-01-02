@@ -469,6 +469,28 @@ does not unify with $2$; arithmetic facts must be stated as premises.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PredicateLogicExamples.cs#EquationalProof)]
 
+## State machines
+
+`StateMachine.Moore` and `StateMachine.Mealy` build a machine from its transitions. States, inputs and outputs are objects
+of your own types, usually enums. The transition function must be total. `Run` gives the states and outputs of an input
+word, `Minimize` merges states that no word tells apart and drops unreachable ones, `Compare` and `DistinguishingWord` give a
+shortest input word with different outputs. `Equations` encodes the states (binary, Gray or one-hot) and derives the
+next-state, flip-flop input (D, T or JK) and output equations, lists the unused codes and says whether the machine
+returns from them. `ToSvg` draws the state diagram. The synthesis into gates and registers is in
+[Circuits](circuits.md#synthesis-of-state-machines).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StateMachineExamples.cs#StateMachines)]
+
+## Binary decision diagrams
+
+`Bdd.Of(formula)` is the reduced ordered decision diagram of a formula: for one variable order equal functions give equal
+diagrams. Diagrams of one `BddSpace` combine with `&`, `|`, `^`, `!`; `CountModels` is an exact `BigInteger`, `Difference`
+gives an assignment on which two functions differ, `Restrict`, `Exists` and `ForAll` fix or quantify variables,
+`ToExpression` goes back to a formula. `InOrder` rebuilds in another variable order and `Sifted` moves one variable at a
+time to its best place. `ToSvg` draws the diagram (dashed: value 0).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StateMachineExamples.cs#DecisionDiagrams)]
+
 ## Exact vs. approximate
 
 Everything in this module is exact: truth values are `bool`, there is no floating-point arithmetic and no
@@ -490,6 +512,7 @@ Each clause of a resolution proof names its inference rule as a <xref:AxiomSharp
 
 * A variable is identified by its name: two variables called `p` are the same proposition. Truth tables, models and
   minimisation results report values by name.
+* State diagrams of dense machines have crossing arrows; a label without a free place gets a white ground.
 * `KarnaughMap`: `ToLatex` (MathJax/KaTeX) marks the groups by letters; outlines are drawn by `ToSvg`, `ToTypst` and `ToTikz`.
 * For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
   and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
@@ -497,6 +520,10 @@ Each clause of a resolution proof names its inference rule as a <xref:AxiomSharp
 * `Interpretation<T>.SatisfyingAssignments` returns the values keyed by variable name. The set of a bounded quantifier
   is a set variable (`WithSubset`), not a predicate symbol.
 * Otherwise only the inherent limits stated above (exponential truth tables, semi-decidability of first-order validity).
+* State machines need a transition for every state and input; there are no don't-care entries. `Equations` handles at most
+  12 state and input bits together.
+* A decision diagram space holds at most 1,000,000 nodes, `ToSvg` draws at most 300. Sifting is a heuristic: the order it
+  finds need not be the best one.
 
 ## See also
 

@@ -65,7 +65,7 @@ public class ShiftedAndMixedSetTests
     {
         var other = Assert.Throws<NotSupportedException>(() => (Fn.Sin(X - K) > 0 | Fn.Sin(X + K) > 0).Solve(X));
         Assert.Contains("k", other.Message);
-        Assert.Throws<NotSupportedException>(() => (Fn.Sin(X - K) > 0 & X > 0).Solve(X));
+        Assert.NotNull((Fn.Sin(X - K) > 0 & X > 0).Solve(X).Parametric);
         var result = (Fn.Sin(X - K) > 0).Solve(X);
         Assert.Throws<InvalidOperationException>(() => result.Solution);
         Assert.Contains("k", Assert.Throws<ArgumentException>(() => result.Shifted!.At()).Message);

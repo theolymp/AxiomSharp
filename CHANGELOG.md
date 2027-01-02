@@ -41,6 +41,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 - [Core] A family of roots divided by a negated letter is written with the sign in the numerator.
 - [Core] Periods without a rational quotient are named as the reason of a refusal.
+- [Core] `Rational` formats with a precision (`F30`, `N2`, `E20`, `P1`, `C2`) round the fraction itself: values with large parts
+  went through `double` and showed wrong digits after the 17th, and more than 28 places were filled with zeros.
 
 ## [0.1.0-alpha.50] - 2027-01-02
 

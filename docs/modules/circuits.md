@@ -80,6 +80,23 @@ strings, `"0"` or `"gnd"` being ground. Every query takes these names, and `+=` 
 
 The operating point is the state the circuit settles in only if all natural modes are stable.
 
+## Transistors and their operating point
+
+`Part.NMosfet`, `Part.PMosfet`, `Part.Npn` and `Part.Pnp` are parts in the same wiring as the resistors, with pins `Gate`,
+`Drain`, `Source` or `Base`, `Collector`, `Emitter`. `OperatingPoint` replaces the transistor by sources, solves every region
+and keeps the one whose conditions hold; `Check` tests an assumed region and gives the reason. The square law
+$I_D = \frac k2 (V_{GS} - V_t)^2$ (saturation) and $I_D = k((V_{GS} - V_t)V_{DS} - V_{DS}^2/2)$ (triode) is solved exactly:
+the current is rational or contains one square root. `Transconductance`, `OutputResistance`, `SmallSignal`, `Gain` (a
+transfer function) and `DcGain` (an expression, also with a root) describe small deviations. All parameters are given by the
+caller; the library contains no data of real parts.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransistorExamples.cs#Mosfet)]
+
+The bipolar transistor uses a constant base-emitter voltage, a current gain $\beta$ and a saturation voltage;
+$g_m = |I_C| e/(kT)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransistorExamples.cs#Bipolar)]
+
 ## The s-domain
 
 `SolveLaplace` reads the value of an independent source as its Laplace transform and includes the initial values of
@@ -394,6 +411,23 @@ draws its own grid and takes impedances, frequency sweeps, matching paths and st
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#MatchingAnAntenna)]
 
+## Synthesis of state machines
+
+`machine.Synthesize(encoding, flipFlop)` turns a [state machine](logic.md#state-machines) into a `GateNetwork` and one register
+per state bit, checked for every state and input against the machine. `Simulate` clocks the network, `ToVerilog` and `ToVhdl`
+export it with clock and synchronous reset.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SynthesisAndFaultExamples.cs#Synthesis)]
+
+## Stuck-at faults
+
+For a combinational gate network, `TestPatternFor` finds by SAT an input pattern that shows a net stuck at 0 or 1 at an
+output, or proves that the fault is redundant. `TestSet` gives a small set of patterns for all testable faults with its
+`Coverage`, `Detects` and `FaultCoverage` check patterns by simulation. (The faults of three-phase systems are a different
+subject.)
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SynthesisAndFaultExamples.cs#StuckAtFaults)]
+
 ## Method, conditions and errors
 
 The equations are those of modified nodal analysis: a current balance at every node and one equation for every element that
@@ -473,3 +507,9 @@ Errors name what is wrong:
 * **SPICE and Verilog-A.** The netlist describes the linear circuit only: no device models, and the analyses are lines that
   you give. Initial values are written as `ic=`, which SPICE uses with `uic` only. The netlists are compared with the exact DC
   and AC solutions in ngspice where it is installed; the Verilog-A text is not checked by any tool.
+- Synthesised designs use D registers that start at 0; T and JK flip-flops are built from gates around them.
+- Stuck-at faults: single faults on nets (not on single fan-out branches), combinational circuits only; the test set is
+  small but not necessarily the smallest.
+- Transistors: exactly one per circuit, all element values rational numbers; DC with piecewise models only (no body effect, no
+  reverse operation, no capacitances of the device, no temperature dependence of the model). `SolveDc`, AC, transient and SPICE
+  export do not take a circuit with a transistor. With a square root in $g_m$, `Gain` is not available; use `DcGain`.

@@ -18,6 +18,9 @@ public static class RationalShorthands
 {
     extension(int numerator)
     {
+        /// <summary>The number as an exact <see cref="Rational"/>: <c>0.Exact.Meters()</c> is an exact length, <c>0.Meters()</c> one in <c>double</c>.</summary>
+        public Rational Exact => numerator;
+
         /// <summary>The exact fraction $\tfrac{\text{numerator}}{\text{denominator}}$.</summary>
         public Rational Over(int denominator) => new(numerator, denominator);
 
@@ -30,6 +33,9 @@ public static class RationalShorthands
 
     extension(long numerator)
     {
+        /// <summary>The number as an exact <see cref="Rational"/>: <c>0.Exact.Meters()</c> is an exact length, <c>0.Meters()</c> one in <c>double</c>.</summary>
+        public Rational Exact => numerator;
+
         /// <summary>The exact fraction $\tfrac{\text{numerator}}{\text{denominator}}$.</summary>
         public Rational Over(long denominator) => new(numerator, denominator);
 
@@ -39,7 +45,16 @@ public static class RationalShorthands
 
     extension(BigInteger numerator)
     {
+        /// <summary>The number as an exact <see cref="Rational"/>: <c>0.Exact.Meters()</c> is an exact length, <c>0.Meters()</c> one in <c>double</c>.</summary>
+        public Rational Exact => numerator;
+
         /// <summary>The exact fraction $\tfrac{\text{numerator}}{\text{denominator}}$.</summary>
         public Rational Over(BigInteger denominator) => new(numerator, denominator);
+    }
+
+    extension(decimal number)
+    {
+        /// <summary>The decimal number as an exact <see cref="Rational"/>: <c>2.5m.Exact.Meters()</c>.</summary>
+        public Rational Exact => number;
     }
 }

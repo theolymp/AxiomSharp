@@ -6,6 +6,29 @@ namespace AxiomSharp.Docs.Tests;
 public class AlgorithmsExamples
 {
     [Fact]
+    public void SuffixArrays()
+    {
+        #region SuffixArrays
+        var suffixes = SuffixArray.Of("mississippi");
+
+        var at = suffixes.Occurrences("ss");              // positions 5 and 2
+        var different = suffixes.DistinctSubstrings;      // 53
+        var repeat = suffixes.LongestRepeated();          // "issi" at 1 and 4
+        var shared = SuffixArray.LongestCommon<char>("mississippi", "missouri");   // "miss"
+
+        var transform = BurrowsWheeler.Transform(suffixes);
+        var back = new string([.. transform.Invert()]);
+        #endregion
+
+        Assert.Equal([2, 5], at.ToArray().Order());
+        Assert.Equal(53, different);
+        Assert.Equal(new AxiomSharp.Algorithms.RepeatedSubstring(1, 4, 4), repeat);
+        Assert.Equal(new AxiomSharp.Algorithms.CommonSubstring(0, 0, 4), shared);
+        Assert.Equal("ipssmpissii", new string([.. transform.Symbols]));
+        Assert.Equal("mississippi", back);
+    }
+
+    [Fact]
     public void Sorting()
     {
         #region Sorting

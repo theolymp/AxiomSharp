@@ -65,7 +65,7 @@ internal sealed class IntervalEvaluator
         _pi = new(pi - _pad, pi + _pad);
     }
 
-    private RationalInterval Out(Rational lo, Rational hi)
+    internal RationalInterval Out(Rational lo, Rational hi)
     {
         var l = RationalMath.Round(lo, _digits);
         if (l != lo)
@@ -102,17 +102,17 @@ internal sealed class IntervalEvaluator
         _ => throw new NotSupportedException($"No interval enclosure for {e.GetType().Name}."),
     };
 
-    private RationalInterval Add(RationalInterval a, RationalInterval b) => Out(a.Lower + b.Lower, a.Upper + b.Upper);
+    internal RationalInterval Add(RationalInterval a, RationalInterval b) => Out(a.Lower + b.Lower, a.Upper + b.Upper);
 
-    private static RationalInterval Neg(RationalInterval a) => new(-a.Upper, -a.Lower);
+    internal static RationalInterval Neg(RationalInterval a) => new(-a.Upper, -a.Lower);
 
-    private RationalInterval Mul(RationalInterval a, RationalInterval b)
+    internal RationalInterval Mul(RationalInterval a, RationalInterval b)
     {
         var p = new[] { a.Lower * b.Lower, a.Lower * b.Upper, a.Upper * b.Lower, a.Upper * b.Upper };
         return Out(p.Min(), p.Max());
     }
 
-    private RationalInterval Reciprocal(RationalInterval a)
+    internal RationalInterval Reciprocal(RationalInterval a)
     {
         if (a.Lower <= 0 && a.Upper >= 0)
         {
@@ -122,7 +122,7 @@ internal sealed class IntervalEvaluator
         return Out(1 / a.Upper, 1 / a.Lower);
     }
 
-    private RationalInterval IntPower(RationalInterval a, int n)
+    internal RationalInterval IntPower(RationalInterval a, int n)
     {
         if (n < 0)
         {
@@ -191,7 +191,12 @@ internal sealed class IntervalEvaluator
             case "pi": return _pi;
             case "e": var e = RationalMath.E(_digits); return Approx(e, e);
         }
-        var a = Evaluate(f.Argument, variables);
+        return Apply(name, Evaluate(f.Argument, variables));
+    }
+
+    /// <summary>The enclosure of a function of one argument over an interval.</summary>
+    internal RationalInterval Apply(string name, RationalInterval a)
+    {
         switch (name)
         {
             case "exp": return Exp(a);

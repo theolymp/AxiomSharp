@@ -9,12 +9,20 @@ internal static class CircuitGraph
         VoltageControlledCurrentSource g => [g.First, g.Second, g.ControlPositive, g.ControlNegative],
         IdealOpAmp o => [o.NonInverting, o.Inverting, o.Output],
         IdealTransformer t => [t.First, t.Second, t.SecondaryFirst, t.SecondarySecond],
+        Mosfet m => [m.First, m.Second, m.Gate],
+        BipolarTransistor q => [q.First, q.Second, q.Base],
         MutualInductance => [],
         _ => [element.First, element.Second],
     };
 
     public static void Check(Circuit circuit, bool dc)
     {
+        if (circuit.Elements.FirstOrDefault(e => e is Mosfet or BipolarTransistor) is { } transistor)
+        {
+            throw new InvalidOperationException(
+                $"{transistor.Name} is not linear: use OperatingPoint, then SmallSignal of the result for the linear circuit around it.");
+        }
+
         var nodes = circuit.Elements.SelectMany(Terminals).Distinct().ToArray();
         if (!nodes.Any(n => n.IsGround) && !circuit.Elements.Any(e => e is IdealOpAmp))
         {

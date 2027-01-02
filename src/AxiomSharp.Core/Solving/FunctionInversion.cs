@@ -208,12 +208,18 @@ internal static partial class FunctionInversion
                 roots.AddRange(found);
             }
         }
-        var distinct = roots.Distinct().ToImmutableArray();
+        var distinct = roots.Select(SignInNumerator).Distinct().ToImmutableArray();
         var kind = KernelKind(f, variable);
         Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind?.ToString().ToLowerInvariant() ?? "function"} equation", null, "inverse function");
         return new Outcome(distinct, InverseMethod(kind), exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
+
+    // a / (-k) is written (-a) / k
+    private static Expression SignInNumerator(Expression root)
+        => root is DivideExpression { Right: NegateExpression below } quotient
+            ? (-quotient.Left).Simplify() / below.Operand
+            : root;
 
     /// <summary>
     /// The real roots of a polynomial equation. A quadratic with transcendental coefficients and a negative discriminant has

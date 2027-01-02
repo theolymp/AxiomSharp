@@ -42,7 +42,7 @@ public sealed partial record Circuit : IEnumerable<CircuitElement>
             }
 
             if (element is CurrentControlledVoltageSource { Control: null } or CurrentControlledCurrentSource { Control: null }
-                || (ValueOf(element) is null && element is not IdealOpAmp))
+                || (ValueOf(element) is null && element is not (IdealOpAmp or Mosfet or BipolarTransistor)))
             {
                 throw new ArgumentException($"{element.Name} has no value or no controlling element.", nameof(items));
             }

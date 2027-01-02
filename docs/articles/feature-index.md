@@ -75,6 +75,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Products, unreached values and roots of squares | $x\sin x = 0$, $\sin\frac{1}{x^2} = 0$, $e^{1/x} = 1$, $\operatorname{erf} x = 1$, $\sqrt{x^2} = x$ | [Equation solving](../modules/core.md#equation-solving) · `Condition.Solve` |
 | Periodic inequalities | $\sin x > \tfrac12$, $\tan x \ge 1$ as a union of intervals repeated with a period, closed-form ends; equations with families joined with points: contains, complement, union, intersection, bounded window, LaTeX | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `PeriodicIntervalSet`, `InequalityResult.Periodic` |
 | Shifted periodic sets | $\sin(x-k) > 0$ with a letter as the shift; `At(k.Is(5))` gives the periodic set | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `ShiftedPeriodicSet` |
+| Periodic inequalities with parameters | $\sin(x-k) > 0$ with $x > 0$, two shifts, $\sin kx > 0$: cases over the letters and the integer $n$; `At` gives the set for values | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `ParametricPeriodicSet`, `InequalityResult.Parametric` |
 | Double paths for many values | Bessel, gamma, erf in `Compile<double>`, thin film spectra, ellipsoid distances, forked simulators | [Advanced functions](../modules/advanced-functions.md#exact-vs-approximate) · `ThinFilm.Reflectance`, `DistancesTo`, `Fork` |
 | Substitution solving of trig, exponential, log equations | Solves F(g(x)) polynomials in F then inverts F, with periodic solution families | [Equation solving](../modules/core.md#equation-solving) · `TrigonometricSolutionMethod`, `ExponentialSolutionMethod` |
 | Common solver with automatic choice of the method | Equations, systems and conditions in one call; tells whether all solutions were found | [Solving problems](solving.md) · `Solver.Solve`, `Problem` |
@@ -171,6 +172,9 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Resolution theorem prover (given-clause loop, factoring, subsumption) | Refutation-complete first-order proof search | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `Resolution.Prove`, `IsValid`, `Refute` |
 | Paramodulation, demodulation, Knuth-Bendix ordering (equational reasoning) | Built-in equality handling for the prover | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `EqualityHandling.Paramodulation` |
 | Equality axiom encoding | Alternative equality handling by axioms | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `EqualityHandling.Axioms` |
+| State machines (Moore, Mealy) | Simulation, minimisation, equivalence with a distinguishing word, encodings and equations, state diagram | [State machines](../modules/logic.md#state-machines) · `StateMachine.Moore` |
+| Binary decision diagrams | Reduced ordered diagrams, exact model count, equivalence, reordering, drawing | [Binary decision diagrams](../modules/logic.md#binary-decision-diagrams) · `Bdd.Of` |
+
 ## Sets
 
 | Feature / algorithm | What it does | Where |
@@ -808,6 +812,9 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Matrix games | Value and optimal mixed strategies | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
 | Nash equilibria and dominance | Bimatrix games by support enumeration, strictly dominated strategies | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
 | Shapley value | Cooperative games | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
+| Real-time scheduling | Rate and deadline monotonic, earliest deadline first, response times, Gantt chart | [Scheduling](../modules/optimization.md#scheduling) · `TaskSet.Analyze` |
+| Critical path method | Earliest and latest times, slack, critical path | [Scheduling](../modules/optimization.md#scheduling) · `ProjectPlan.Of` |
+| Johnson's rule | Smallest makespan on two machines | [Scheduling](../modules/optimization.md#scheduling) · `TwoMachineFlowShop.Johnson` |
 
 ## NumberTheory
 
@@ -963,6 +970,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Degenerate (finite-rank) kernel eigenvalues | Exact spectrum and norm of an integral operator with polynomial kernel | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Eigenvalues / IsDegenerate` |
 | Nyström method (Gauss–Legendre discretisation) | Approximates the spectrum and norm of an integral operator by quadrature | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Nystrom` |
 | Cyclic Jacobi eigenvalue method | Symmetric eigenvalue iteration used in Nyström | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Nystrom` |
+| Affine arithmetic (rigorous enclosures over boxes) | Shared noise symbols, so $x - x = 0$; products and exp, ln, sqrt, sin, cos with proven linearisation error; intersected with interval arithmetic | [Affine arithmetic](../modules/functional-analysis.md#affine-arithmetic) · `AffineForm`, `NoiseSymbol`, `AffineArithmetic.Bound` |
 | Certified spectrum of integral operators (rigorous eigenvalue intervals) | Interval enclosures of eigenvalues and singular values with Weyl perturbation bounds | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `IntegralOperator.CertifiedSpectrum / SpectralEnclosure` |
 | Green's function kernels (kernels piecewise polynomial across the diagonal) | L2 projection of such kernels with exact error bound | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `CertifiedSpectrum` |
 | Taylor enclosure of smooth kernels with interval arithmetic | Polynomial approximation with rigorous remainder bound | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `CertifiedSpectrum` |
@@ -1025,6 +1033,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Typed units on the shared kernel | Each unit enum member as a catalog `PhysicalUnit` with the same exact factor | [Supported quantities](../modules/units.md#supported-quantities-and-units) · `ToPhysicalUnit` |
 | Astronomical units | `au`, `yr` (Julian year), `ly`, `pc`, exact factors, `1.AstronomicalUnits()`, `10.Parsecs()` | [Units](../modules/units.md#astronomical-units) · `AstronomicalShortForms` |
 | Units as objects | `100 * PhysicalUnit.Millimeter`, `q.In(PhysicalUnit.Inch)`, `VectorQuantity.Of(PhysicalUnit.KilometerPerHour, ...)` | [Units](../modules/units.md#units-as-objects) · `PhysicalUnit`, `Quantity`, `VectorQuantity` |
+| Units of a dimension and exact quantities | Known units with exactness; `.Exact` on whole numbers | [Units of a dimension](../modules/units.md#exact-quantities-from-whole-numbers-and-the-units-of-a-dimension) · `PhysicalUnit.Known` |
 
 ## Physics
 
@@ -1065,6 +1074,10 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Vector quantities with units | Exact vector with SI dimension, dot and cross product | [Vector quantities](../modules/physics.md#vector-quantities) · `VectorQuantity` |
 | Vector laws of mechanics and electromagnetism (torque, Lorentz force, Coulomb field, collisions) | Dimension-checked vector formulas | [Vector quantities](../modules/physics.md#vector-quantities) · `VectorLaws` |
 | Dimensional consistency check of a law | Checks both sides and every rearrangement for equal dimension | [Dimensional analysis](../modules/physics.md#dimensional-analysis) · `PhysicalFormula.IsDimensionallyConsistent / DimensionOf` |
+| Potential flow | Uniform flow, source, vortex, doublet, corner, cylinder: velocity, pressure, stagnation points, lift, SVG | [Physics](../modules/physics.md#potential-flow-in-the-plane) · `PotentialFlow` |
+| Joukowsky aerofoil | Conformal map, circulation from the trailing edge, lift per length | [Physics](../modules/physics.md#potential-flow-in-the-plane) · `JoukowskiAerofoil` |
+| Partition function, Ising model | Thermal ensembles; exact counting of lattice states, Metropolis estimate | [Physics](../modules/physics.md#statistical-mechanics) · `ThermalEnsemble`, `IsingLattice` |
+| Bose and Fermi gas | Occupation numbers, condensation temperature, Fermi energy | [Physics](../modules/physics.md#statistical-mechanics) · `QuantumGas` |
 
 ## Quantum
 
@@ -1097,6 +1110,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Stabilizer (Clifford) simulation | Tableau with exact probabilities | [Stabilizer circuits and codes](../modules/quantum.md#stabilizer-circuits-and-codes) · `StabilizerState`, `StabilizerCode` |
 | 3-, 5- and 7-qubit codes | Syndrome measurement and correction | [Stabilizer circuits and codes](../modules/quantum.md#stabilizer-circuits-and-codes) · `StabilizerState`, `StabilizerCode` |
 | PPT test and concurrence | Exact entanglement tests on density matrices | [Entanglement measures](../modules/quantum.md#entanglement-measures) · `Entanglement` |
+| Hydrogen-like states | Exact orbitals, expectation values, radial nodes, transitions, orbital pictures | [Quantum](../modules/quantum.md#hydrogen-like-and-oscillator-states) · `HydrogenState` |
+| Harmonic oscillator states | Hermite wave functions, moments, nodes, energy | [Quantum](../modules/quantum.md#hydrogen-like-and-oscillator-states) · `OscillatorState` |
 
 ## Control
 
@@ -1169,6 +1184,9 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Clarke and Park transforms | Amplitude or power invariant, exact inverse | [Circuits](../modules/circuits.md#clarke-and-park) · `Clarke`, `ClarkeScaling` |
 | Scattering parameters | From circuits and Z, Y, ABCD and back, cascade, reflection figures, reciprocal, lossless, passive, stability and gain | [Circuits](../modules/circuits.md#scattering-parameters) · `ScatteringParameters` |
 | Impedance matching and Smith chart | L-sections, quarter-wave transformer, single stub; chart with paths | [Circuits](../modules/circuits.md#matching-and-the-smith-chart) · `Matching`, `SmithChart` |
+| Synthesis of state machines | Gates and D, T or JK registers with HDL export | [Synthesis](../modules/circuits.md#synthesis-of-state-machines) · `Synthesize` |
+| Stuck-at fault testing | Test patterns by SAT, redundant faults, test sets with coverage | [Stuck-at faults](../modules/circuits.md#stuck-at-faults) · `GateNetwork.TestSet` |
+| Transistor operating point | MOSFET square law and bipolar model, checked region, small-signal gain | [Circuits](../modules/circuits.md#transistors-and-their-operating-point) · `Circuit.OperatingPoint` |
 
 ## Colour
 
@@ -1190,6 +1208,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Two unknowns | Relation between two quantities as equation, formula and function | [Finance](../modules/finance.md#two-unknowns) · `FinancingRelation` |
 | Repayment schedule | Exact or explicitly rounded rows, sums that match, totals and comparison of offers | [Finance](../modules/finance.md#schedule-and-totals) · `RepaymentSchedule`, `FinancingComparison` |
 | Money and rates | Money with a currency; nominal, effective and per-period rates that are never converted silently | [Finance](../modules/finance.md#exact-values) · `Money`, `InterestRate` |
+| Formatting of money | Digit groups and separators of a culture, places of the currency | [Formatting](../modules/finance.md#formatting-amounts) · `Money.ToString` |
 
 ## Astronomy
 
@@ -1451,6 +1470,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Counting, radix, American flag, bucket and flash sort | Sorting of numbers without comparisons | [Sorting without comparisons](../modules/algorithms.md#sorting-without-comparisons) · `DistributionSort` |
 | Fractal sort and learned sort | Radix sort with a compressed histogram; buckets from a learned distribution | [Sorting without comparisons](../modules/algorithms.md#sorting-without-comparisons) · `DistributionSort.Fractal, Learned` |
 | Multikey quicksort and burstsort | Sorting of strings character by character | [Sorting strings](../modules/algorithms.md#sorting-strings) · `StringSort` |
+| Suffix arrays and Burrows-Wheeler transform | Induced sorting in linear time, common prefixes, pattern search, distinct and longest repeated or common substrings, transform and inverse | [Suffix arrays](../modules/algorithms.md#suffix-arrays) · `SuffixArray`, `BurrowsWheeler` |
 
 ## Visualization
 

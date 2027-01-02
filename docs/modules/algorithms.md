@@ -156,6 +156,30 @@ result. This is an independent implementation on one thread; the parallel batche
 <xref:AxiomSharp.Algorithms.StringSort> reads common beginnings only once: `Multikey` is three-way quicksort on one character at a time, `BurstTrie` (*burstsort*) puts the strings into a
 tree over their first characters. Both give the order of `StringComparer.Ordinal`.
 
+## Suffix arrays
+
+`SuffixArray.Of` sorts all suffixes of a string or of a span of comparable symbols. The symbols are numbered in their order
+($O(n \log n)$) and the numbers are sorted by induced sorting in linear time. The array gives the common prefixes of
+neighbouring suffixes (`CommonPrefixes`), all `Occurrences` of a pattern by binary search, the number of
+`DistinctSubstrings`, the `LongestRepeated` block; `SuffixArray.LongestCommon` compares two texts and
+`BurrowsWheeler.Transform` and `Invert` go to the transform and back.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgorithmsExamples.cs#SuffixArrays)]
+
+Against `Array.Sort` of the suffixes with span comparison (.NET 10, one machine, best of 5; the plain sort includes no
+numbering of symbols and no further arrays):
+
+| Text | Induced sorting | Sorting suffixes directly |
+|---|---|---|
+| random, 4 letters, $10^5$ | 14 ms | 16 ms |
+| random, 26 letters, $10^5$ | 17 ms | 14 ms |
+| random, 4 letters, $10^6$ | 66 ms | 200 ms |
+| `abab…`, $10^4$ | 0.3 ms | 17 ms |
+| `abab…`, $4 \cdot 10^4$ | 1.3 ms | 346 ms |
+
+On short random texts two suffixes differ after a few letters, and the direct sort is as fast. It becomes quadratic on
+repetitive texts, which induced sorting does not.
+
 ## Speed of the algorithms
 
 Milliseconds for $10^6$ `int` values on an AMD Ryzen Threadripper 7960X, .NET 11, best of several runs. *Few values*: only 16 different numbers. *Nearly
@@ -196,6 +220,10 @@ sorted*: every hundredth number is random.
   `ThreeWayQuick` and `DualPivotQuick` are the plain algorithms and can take $n^2$ steps for unlucky input; `Intro` and `PatternDefeatingQuick` cannot.
 * `NetworkSort` runs on one thread. Lengths that are not a multiple of the block (up to 256 elements) are sorted in a rented buffer of about the same size.
 * `NetworkSort` is about half as fast as the hand-tuned C library [ttsort](https://github.com/sortforge/ttsort), which uses the same class of networks.
+
+* **Suffix arrays** live in memory: besides the text, four arrays of `int` are kept or built. Texts are limited to fewer
+  than $2^{31} - 1$ symbols. There is no compressed index and no approximate search, and `LongestRepeated` returns one
+  longest block even if several have that length.
 
 ## See also
 
