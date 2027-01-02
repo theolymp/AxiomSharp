@@ -22,6 +22,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Logic] `FormulaProof` proves tautologies, contradictions and equivalences with checkable evidence and readable steps; `SatModelList` lists all models with a proof that there are no others.
 - [Logic] SAT proofs: `new SatSolver(recordProof: true)` records an LRAT proof (`Proof`), `LratChecker` verifies it against the caller's clauses, `Core` and `MinimalCore` name failed assumptions; LRAT and DRAT text export.
 - [Logic] SAT with typed clauses: `SatVariable`, `SatLiteral` (`!x`, `x | !y`), the immutable clause set `Cnf` with DIMACS reading (UTF-16 and UTF-8) and writing, and `SatSolver.Search` with a conflict limit, a `CancellationToken` and the status `SatStatus`.
+- [Core] Search by backtracking: `BacktrackingSearch` for own problems with undo (first, next, all, count, uniqueness, node limit and cancellation, no allocation per node in the engine), `BranchAndBoundSearch` with an exact bound, and `Backtracking.Sequences` with a condition.
+- [Combinatorics] `ExactCover` (dancing links) with optional items and fewest options, `PolyominoTiling`, and the search problems `QueensProblem`, `SudokuProblem` and `SubsetSumProblem`.
 
 ### Changed
 
