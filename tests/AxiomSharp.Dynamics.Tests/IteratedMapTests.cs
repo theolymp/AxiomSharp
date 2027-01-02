@@ -285,7 +285,7 @@ public class IteratedMapTests
     }
 
     [Fact]
-    public void TentOrbitIsExactAndOrbitsAreNotClaimed()
+    public void TentOrbitAndItsTwoCycleAreExact()
     {
         var x = Var.New();
         var tent = new IteratedMap((x, 1 - Fn.Abs(2 * x - 1)));
@@ -293,7 +293,10 @@ public class IteratedMapTests
         var orbit = tent.Orbit(4, (x, new Rational(1, 7)));
 
         Assert.Equal([new Rational(1, 7), new Rational(2, 7), new Rational(4, 7), new Rational(6, 7), new Rational(2, 7)], orbit[x].ToArray());
-        Assert.NotEqual(SolutionStatus.Complete, tent.PeriodicOrbits(2).Status);
+        var cycles = tent.PeriodicOrbits(2);
+        Assert.Equal(SolutionStatus.Complete, cycles.Status);
+        Assert.Equal([(Expression)new Rational(2, 5), new Rational(4, 5)],
+            Assert.Single(cycles.Orbits).Points.Select(p => p.Values.Single()));
     }
 
     [Fact]

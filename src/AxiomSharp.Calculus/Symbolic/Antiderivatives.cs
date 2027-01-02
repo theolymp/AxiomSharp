@@ -413,6 +413,10 @@ public static partial class Antiderivatives
             "atan" or "arctan" => u * Expression.Atan(u) - Expression.Ln(one + Expression.Pow(u, 2)) / 2,
             "arsinh" or "asinh" or "arcsinh" => u * new FunctionExpression(KnownFunctions.Asinh, u) - Expression.Sqrt(Expression.Pow(u, 2) + one),
             "artanh" or "atanh" or "arctanh" => u * new FunctionExpression(KnownFunctions.Atanh, u) + Expression.Ln(one - Expression.Pow(u, 2)) / 2,
+            "arcoth" or "acoth" or "arccoth" => u * new FunctionExpression(KnownFunctions.Acoth, u) + Expression.Ln(Expression.Pow(u, 2) - one) / 2,
+            "arsech" or "asech" or "arcsech" => u * new FunctionExpression(KnownFunctions.Asech, u) + Expression.Asin(u),
+            "arcsch" or "acsch" or "arccsch" => u * new FunctionExpression(KnownFunctions.Acsch, u)
+                + new FunctionExpression(KnownFunctions.Asinh, Expression.Abs(u)),
             "sqrt" => C(new Rational(2, 3)) * Expression.Pow(u, C(new Rational(3, 2))),
             "erf" => u * new FunctionExpression(KnownFunctions.Erf, u) + Expression.Exp(-Expression.Pow(u, 2)) / Expression.Sqrt(Expression.Pi),
             _ => null

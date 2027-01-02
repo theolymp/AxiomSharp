@@ -296,11 +296,11 @@ public class PeriodicSetTests
     }
 
     [Fact]
-    public void ABoundOnOneSideOfAZeroIsNotEnough()
+    public void ABoundOnOneSideCutsThePeriodicSet()
     {
-        var error = Assert.Throws<NotSupportedException>(() => ((Fn.Sin(X) > 0) & (X > 0)).Solve(X));
+        var result = ((Fn.Sin(X) > 0) & (X > 0)).Solve(X);
 
-        Assert.Contains("bound x from below and from above", error.Message);
+        Assert.Equal("((2 * k * pi, pi + 2 * k * pi), k ∈ ℤ) ∩ (0, ∞)", result.ToString());
     }
 
     [Fact]

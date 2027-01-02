@@ -289,6 +289,52 @@ For sinusoidal signals the same line takes a complex load $Z = R + jX$ with $R \
 $= Z_0 (Zc + jZ_0 s)/(Z_0 c + jZs)$ with $c = \cos 2\pi\ell$, $s = \sin 2\pi\ell$. A sample is on the
 [antennas page](antennas.md#radio-link-and-matching).
 
+## Three-phase systems
+
+All phasors are RMS values. `ThreePhaseSource.Star` and `.Delta` take one voltage (balanced, phase 1 at angle zero) or
+three; `ThreePhaseLoad.Star` and `.Delta` take one or three impedances, where `ComplexImpedance.Open` is a missing one.
+`Feed` returns phase and line quantities, the neutral current, the shift of the star point and the powers.
+$\sqrt 3$ stays a root and letters stay letters; `Conditions` lists what has to be nonzero.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#ThreePhaseStar)]
+
+`TwoWattmeters` gives the active power of any three-wire load and, for a balanced one, the reactive power. `Compensate`
+sizes the three capacitors for a wanted inductive power factor. `ToStar` and `ToDelta` convert loads, and
+`SymmetricalComponents.Of` splits three phasors into zero, positive and negative sequence with
+$a = -\tfrac12 + j\tfrac{\sqrt3}{2}$.
+
+### Faults
+
+`SequenceNetwork` describes a bus by the prefault voltage and $Z_1, Z_2, Z_0$; `Fault` connects the sequence networks
+as the `FaultKind` demands and returns the currents and voltages of the sequences and phases.
+
+### Clarke and Park
+
+`Clarke.Transform` needs a `ClarkeScaling`: amplitude invariant (factor $2/3$) or power invariant (factor
+$\sqrt{2/3}$, orthogonal). `Park` turns the result by an angle; both have an exact `Inverse`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#BusFaults)]
+
+## Scattering parameters
+
+`Circuit.Scattering` computes $S$ of any number of ports at one frequency from the circuit itself; `ScatteringParameters`
+also converts from and to $Z$, $Y$ and the chain matrix $ABCD$. Every port has a real, positive reference resistance.
+A matrix that does not exist is an answer: the factories return null, the conversions a `PortMatrix` with
+`PortMatrixStatus.DoesNotExist`. `Cascade` joins two-ports, `InputReflection` gives $\Gamma$, standing wave ratio and
+return loss, and `IsReciprocal`, `IsLossless`, `IsPassive` are decided exactly (`PropertyVerdict`). `Stability` gives
+$\Delta$, $K$, both stability circles and the maximum available gain.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#ScatteringOfAPad)]
+
+### Matching and the Smith chart
+
+`Matching.LSections` lists all L-sections with two reactances, `QuarterWave` and `SingleStub` the line solutions; stub
+positions and lengths are in wavelengths. An impossible match carries the reason. The reflection of each solution is
+computed again from its element values, and `ToCircuit` returns the circuit for a check by node analysis. `SmithChart`
+draws its own grid and takes impedances, frequency sweeps, matching paths and stability circles.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#MatchingAnAntenna)]
+
 ## Method, conditions and errors
 
 The equations are those of modified nodal analysis: a current balance at every node and one equation for every element that
@@ -306,6 +352,13 @@ Errors name what is wrong:
   can be singular although the s-domain system is regular (an integrator).
 
 ## Limitations and known issues
+
+- Three-phase systems are one source, one load and one neutral; there is no network of several buses and no line
+  impedance between source and load (add it to the load). Faults are at one bus with given sequence impedances.
+- Scattering parameters are for one frequency and real reference resistances; `IsPassive` uses principal minors and is
+  meant for few ports (at most 8). Letters or non-algebraic values can make a verdict `Undecided`.
+- Matching takes numbers only and lumped L-sections, one quarter-wave line or one stub; no broadband design.
+- The Smith chart is drawn in floating point.
 
 - Every parameter with one physical dimension takes a quantity (`Part.Capacitor(10.Microfarads())`) or a plain number in the
   coherent SI unit. A typed quantity of another kind does not compile; an untyped `Quantity` is refused at run time. HDL

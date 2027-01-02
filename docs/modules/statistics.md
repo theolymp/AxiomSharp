@@ -746,6 +746,54 @@ by an exact linear program before the iteration, and `Fit` throws instead of div
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InformationCodingExamples.cs#PcaLogistic)]
 
+## Measured values and uncertainty
+
+A `Measured` is a best value with its standard uncertainty and, where the uncertainty was estimated from data, its degrees of
+freedom. It comes from repeated readings (`FromReadings`: the mean and the variance of the mean), from a tolerance with a stated
+distribution (`Within` with `ToleranceShape.Rectangular`, `Triangular` or `Normal` and its coverage factor) or from a value and
+its uncertainty (`Of`). Quantities are the main form; plain numbers have no unit. Exact input stays exact: variances are
+rationals, uncertainties are their square roots as expressions.
+
+`formula.Propagate(x.Is(measured), y.Is(quantity), Correlation.Between(...))` applies
+
+$$u^2(f)=\sum_{i,j}c_i\,c_j\,\mathrm{cov}(x_i,x_j),\qquad c_i=\frac{\partial f}{\partial x_i}$$
+
+with exact partial derivatives and returns the value, the result as a new `Measured` and a budget line for every input
+(sensitivity, contribution, share). For a physical formula pass its right-hand side. A measurement is an object: used twice it
+counts once, so `x - x` has uncertainty 0, and results stay correlated with their inputs. The effective degrees of freedom follow
+from the formula of Welch and Satterthwaite, the expanded uncertainty from `CoverageFactor` and `Expanded`.
+
+Where every first derivative vanishes although the formula depends on its inputs ($x^2$ at 0), `Status` is
+`FirstDerivativesVanish` instead of a silent 0; `SecondOrder` adds the terms of the next order and `MonteCarlo(samples, seed)`
+checks any result by simulation (reproducible, floating point).
+
+`ToString` writes `1.234(5)` or `1.234 +/- 0.005` (`UncertaintyNotation`) with two significant digits of the uncertainty unless
+asked otherwise; only the text is rounded.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsMeasurementExamples.cs#MeasuredValues)]
+
+## Curve fitting
+
+`CurveFit.Of(model, x, [a, k.Starting(1)], data)` fits an expression in `x` with parameter variables to `FitData`, optionally
+weighted with the uncertainties of the data. Parameters may carry start values and bounds (`Within`, `AtLeast`, `AtMost`), and
+their units follow from the data and are checked before anything is computed.
+
+A model that is linear in its parameters is recognised from its derivatives and solved by the normal equations in exact
+arithmetic; exact data give exact parameters and the minimum is global:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsMeasurementExamples.cs#LinearCurveFit)]
+
+Other models are solved by the method of Levenberg and Marquardt with the compiled symbolic Jacobian. The results are rounded,
+and a converged fit is a local minimum. Start values are found from a straight line through transformed data for $a\,e^{kx}$,
+$a\,x^{b}$ and $a\,x/(b+x)$; other nonlinear models need them.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsMeasurementExamples.cs#NonlinearCurveFit)]
+
+The result gives the parameters as `Measured` values with covariance and correlation (they feed `Propagate` directly), residuals,
+$\chi^2$ with its probability, $R^2$, AIC and BIC, `Predict`, `PredictObservation` and the confidence `Band`. `Status` says
+whether it converged, ended at a bound, cannot determine some parameters (`Unidentifiable` names them), made no progress, or has
+no degree of freedom left (`ExactlyDetermined`).
+
 ## Exact vs. approximate
 
 * **Exact (`Rational`):** means, variances, covariance, quantiles of data, ranks, binomial/geometric/hypergeometric/uniform probabilities,
@@ -764,6 +812,14 @@ including the variant. Priors and likelihoods of conjugate analyses are a <xref:
 `PriorDescription` and `LikelihoodDescription`; decompositions name a <xref:AxiomSharp.Statistics.DecompositionModel>.
 
 ## Limitations and known issues
+
+- Curve fitting has one independent variable and no uncertainties of `x`; correlations between data points are not used.
+- A nonlinear fit runs in double precision (about 12 correct digits at best, fewer for ill-conditioned data) and finds a local
+  minimum; parameters whose sizes differ by more than the range of `double` cannot be fitted.
+- A parameter on a bound has no uncertainty.
+- Propagation takes derivatives of expressions; a physical formula is passed as its right-hand side. Second-order terms and
+  sampling of correlated inputs assume normal distributions.
+- Degrees of freedom are undefined when correlated inputs have estimated uncertainties.
 
 - Values below $10^{-2000}$ are returned as $0$.
 - Markov chains are finite and solved by exact elimination; the cost grows quickly with the number of states.

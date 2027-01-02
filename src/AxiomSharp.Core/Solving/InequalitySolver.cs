@@ -72,7 +72,9 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     {
         get => !Families.IsDefaultOrEmpty
             ? throw new InvalidOperationException($"There are infinitely many solutions, read {nameof(Families)}: {this}")
-            : Periodic is not null
+            : Mixture is not null
+                ? throw new InvalidOperationException($"The solutions are partly periodic, read {nameof(Mixture)}: {this}")
+                : Periodic is not null
                 ? throw new InvalidOperationException($"The solutions repeat periodically, read {nameof(Periodic)}: {this}")
                 : field;
         init;
@@ -86,14 +88,32 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     public ImmutableArray<Expression> Families { get; init; } = [];
 
     /// <summary>
+    /// The integers that number the members of the <see cref="Families"/> or the repetitions of the periodic part. The
+    /// letter is $k$, or another one if the problem uses $k$ itself. Empty for a finite union of intervals.
+    /// </summary>
+    public ImmutableArray<VariableExpression> Parameters
+    {
+        get => !_parameters.IsDefaultOrEmpty ? _parameters : Periodic is { } periodic ? [periodic.Index] : Mixture is { } mixed ? [mixed.Repeating.Index] : [];
+        init => _parameters = value;
+    }
+
+    private readonly ImmutableArray<VariableExpression> _parameters;
+
+    /// <summary>
     /// The solutions of an inequality that repeat with a period, such as $\sin x \gt \tfrac12$: a union of intervals and all
     /// their shifts. <c>null</c> if the solutions are a finite union of intervals (<see cref="Solution"/>).
     /// </summary>
     public PeriodicIntervalSet? Periodic { get; init; }
 
+    /// <summary>
+    /// A periodic set joined or cut with intervals that do not repeat, as for <c>sin(x) = 0 | x &gt; 3</c>.
+    /// <c>null</c> otherwise.
+    /// </summary>
+    public PeriodicMixture? Mixture { get; init; }
+
     // for callers that can only work with finitely many intervals
-    internal IntervalSet FiniteSolution => Periodic is null ? Solution
-        : throw new NotSupportedException($"There are infinitely many intervals of solutions: {Periodic}");
+    internal IntervalSet FiniteSolution => Periodic is null && Mixture is null ? Solution
+        : throw new NotSupportedException($"There are infinitely many intervals of solutions: {this}");
 
     /// <summary>What the parameter of the <see cref="Families"/> has to fulfil, such as $k \ge 0$.</summary>
     public ImmutableArray<Requirement> Requirements { get; init; } = [];
@@ -106,18 +126,18 @@ public sealed record InequalityResult(IntervalSet Solution, bool IsExact, Inequa
     }
 
     /// <summary>Whether $x$ satisfies the inequality.</summary>
-    public bool Contains(Rational x) => Periodic?.Contains(x) ?? Solution.Contains(x);
+    public bool Contains(Rational x) => Mixture?.Contains(x) ?? Periodic?.Contains(x) ?? Solution.Contains(x);
 
     /// <inheritdoc/>
     public override string ToString()
     {
         if (Families.IsDefaultOrEmpty)
         {
-            return Periodic?.ToString() ?? Solution.ToString();
+            return Mixture?.ToString() ?? Periodic?.ToString() ?? Solution.ToString();
         }
 
         string where = string.Concat(Requirements.Select(q => $", {q.Condition}"));
-        var letters = Families.SelectMany(f => f.GetVariables()).Distinct().Order(StringComparer.Ordinal);
+        var letters = Parameters.Select(p => p.Name).Order(StringComparer.Ordinal);
         return $"{{{string.Join(", ", Families)} : {string.Join(", ", letters)} ∈ ℤ{where}}}";
     }
 }
@@ -218,6 +238,11 @@ public static partial class InequalitySolver
             return result;
         }
 
+        if (result.Mixture is { } mixture)
+        {
+            throw new NotSupportedException($"The solutions cannot be restricted to the domain {d} of {v}: {mixture}");
+        }
+
         if (result.Periodic is not null && d.Range.Intervals.Any(i => i.Lower is null || i.Upper is null))
         {
             throw new NotSupportedException($"The periodic solutions cannot be restricted to the domain {d} of {v}: {result.Periodic}");
@@ -239,6 +264,7 @@ public static partial class InequalitySolver
     {
         ArgumentNullException.ThrowIfNull(inequalities);
         var list = inequalities.ToList();
+        using var index = PeriodIndex.Enter(list.SelectMany(i => new[] { i.Left, i.Right }), null, variable);
         if (list.Count == 0)
         {
             throw new ArgumentException("At least one inequality is required.", nameof(inequalities));
@@ -1009,7 +1035,7 @@ public static partial class InequalitySolver
         // the member of a family b + pk next to the value
         private static Expression? Member(Expression family, Rational value)
         {
-            const string k = FunctionInversion.PeriodParameter;
+            string k = FunctionInversion.PeriodParameter;
             if (!family.GetVariables().Contains(k))
             {
                 return null;

@@ -160,9 +160,15 @@ public class MinimaxProofTests
         var line = Interpolation.MinimaxPolynomial(X, X, 1, 2, degree: 1);
         Assert.NotNull(line.ProveError());
 
-        // the gamma function has no interval arithmetic; 1/x is unbounded on [-1, 1]
+        // the complementary error function has no interval arithmetic; 1/x is unbounded on [-1, 1]
+        var unknown = Interpolation.MinimaxPolynomial(Expression.Function("erfc", X), X, 1, 2, degree: 1);
+        Assert.Null(unknown.ProveError());
+
+        // gamma has one: its best line on [1, 2] misses by half the depth of the dip below 1, which is (1 - 0.885603...)/2
         var gamma = Interpolation.MinimaxPolynomial(Expression.Function("gamma", X), X, 1, 2, degree: 1);
-        Assert.Null(gamma.ProveError());
+        var bound = gamma.ProveError();
+        Assert.NotNull(bound);
+        Assert.InRange(bound.Value.ToDouble(), 0.0571, 0.0580);
 
         // 1/(x - 1/3) has its pole between the samples, so an approximation is returned although none is good
         var pole = Interpolation.MinimaxPolynomial(1 / (X - new Rational(1, 3)), X, 0, 1, degree: 1);

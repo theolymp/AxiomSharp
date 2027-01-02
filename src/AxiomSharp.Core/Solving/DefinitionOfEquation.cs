@@ -24,6 +24,18 @@ internal static class DefinitionOfEquation
     /// <summary>Whether <paramref name="node"/> no longer occurs in <paramref name="e"/>.</summary>
     public static bool Lost(Expression e, Expression node) => !e.Equals(node) && e.GetChildren().All(c => Lost(c, node));
 
+    // the simplified equation still needs the same condition, as tan(x) does in place of tan(-x): cos(-x) is cos(x)
+    public static bool Keeps(Expression simplified, Part part)
+    {
+        if (part.Node.Simplify() is not NegateExpression)
+        {
+            return false;
+        }
+
+        var left = part.Condition.Left.Simplify();
+        return Parts(simplified, real: false).Any(p => p.Condition.Kind == part.Condition.Kind && p.Condition.Left.Simplify().Equals(left));
+    }
+
     private static void Collect(Expression e, bool real, List<Part> into)
     {
         var zero = Expression.Constant(Rational.Zero);

@@ -148,8 +148,7 @@ of 5 µs to better than 2 µs, and so do the runs with 10 µs and 5 µs.
 * Epidemics: well mixed populations, no age classes, no noise, no fitting to data; no case data is shipped. $R_0$ has a closed
   form when the new infections have rank one or when at most two infected compartments feed each other; otherwise it is not
   computed. With letters, independent strains that cannot be compared have no single `Value` (see `Blocks`). The final size
-  exists for SIR and SEIR without births and deaths; the time of the peak has no closed form. `Verify` on a predator and prey
-  with letters shows a vanishing rate but reports `Undecided`.
+  exists for SIR and SEIR without births and deaths; the time of the peak has no closed form.
 
 * Sequences: standard genetic code only, no ambiguity letters, no start codon search. Alignment is pairwise; time and memory
   grow with the product of the lengths.

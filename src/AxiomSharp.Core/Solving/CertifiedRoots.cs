@@ -946,7 +946,13 @@ public static class CertifiedRoots
                     }
                     continue;
                 }
-                // the domain begins or ends at c: no points on one side, strictly monotone on the other
+                // the domain begins or ends at c: strictly monotone where it is defined, so c is the only root
+                if (Trend(_g, wide) is 1 or -1)
+                {
+                    return Accept(1);
+                }
+
+                // no points on one side, strictly monotone on the other
                 if (c is not ConstantExpression { Value: var v } || Bounds.Around(v) is not { Width: 0 } point)
                 {
                     continue;
@@ -967,6 +973,46 @@ public static class CertifiedRoots
                     => IntervalJet.Of(_g, x, side, 1) is { Smooth: true } s && s[1].Sign != 0 || Outside(_g, side, c, direction);
             }
             return false;
+        }
+
+        // 1 (-1) if e is strictly increasing (decreasing) at the points of the box where it is defined, 0 if it is free of
+        // x, null if neither is proved. A composition of monotone functions is monotone on its domain, whatever the shape
+        // of the domain, and so is a sum of terms of one direction: the derivative may be unbounded at an end of the domain.
+        private int? Trend(Expression e, Bounds box)
+        {
+            if (!e.GetVariables().Contains(x))
+            {
+                return 0;
+            }
+
+            if (IntervalJet.Of(e, x, box, 1) is { Smooth: true } j && j[1].Sign != 0)
+            {
+                return j[1].Sign;
+            }
+
+            return e switch
+            {
+                VariableExpression => 1,
+                NegateExpression n => -Trend(n.Operand, box),
+                AddExpression s => Both(Trend(s.Left, box), Trend(s.Right, box)),
+                SubtractExpression s => Both(Trend(s.Left, box), -Trend(s.Right, box)),
+                MultiplyExpression { Left: ConstantExpression { IsApproximate: false } k } m => k.Value.IsZero ? null : k.Value.Numerator.Sign * Trend(m.Right, box),
+                MultiplyExpression { Right: ConstantExpression { IsApproximate: false } k } m => k.Value.IsZero ? null : k.Value.Numerator.Sign * Trend(m.Left, box),
+                DivideExpression { Right: ConstantExpression { IsApproximate: false } k } d => k.Value.IsZero ? null : k.Value.Numerator.Sign * Trend(d.Left, box),
+                PowerExpression { Exponent: ConstantExpression { IsApproximate: false, Value: { IsInteger: false, Denominator.IsEven: true } k } } p
+                    => k.Numerator.Sign * Trend(p.Base, box),
+                FunctionExpression
+                {
+                    FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" or KnownFunctions.Log10 or KnownFunctions.Log2
+                        or KnownFunctions.Exp or KnownFunctions.Acosh or "acosh" or "arccosh" or KnownFunctions.Asin or "asin"
+                        or KnownFunctions.Atan or "atan" or KnownFunctions.Asinh or "asinh" or KnownFunctions.Atanh or "atanh"
+                } f => Trend(f.Argument, box),
+                FunctionExpression { FunctionName: KnownFunctions.Asech or "asech" or "arcsech" or KnownFunctions.Acos or "acos" } f
+                    => -Trend(f.Argument, box),
+                _ => null
+            };
+
+            static int? Both(int? l, int? r) => l == 0 ? r : r == 0 || l == r ? l : null;
         }
 
         // an argument of a root or logarithm that is 0 at c and negative on this side of it

@@ -140,6 +140,7 @@ public sealed class Problem
     /// <exception cref="ArgumentOutOfRangeException">The work limit is not positive.</exception>
     public ProblemSolution Solve(SolverOptions options, CancellationToken cancellationToken)
     {
+        using var index = PeriodIndex.Enter([.. _equations, _objective?.Function, .. _unknowns], _guards.Select(g => g.Condition));
         var budget = WorkBudget.For(options, cancellationToken);
         Check?.Invoke(_equations, [.. _guards.Select(g => g.Condition)], _objective?.Function);
         // without a budget of its own a solve inside another one keeps counting against the outer one
@@ -435,7 +436,7 @@ public sealed class Problem
     // x = x0 + 2k pi: one point for every integer k
     private SolutionPoint Periodic(VariableExpression unknown, Expression value, bool isExact)
     {
-        const string name = FunctionInversion.PeriodParameter;
+        string name = FunctionInversion.PeriodParameter;
         if (!IsPeriodic(value))
         {
             return new([unknown], [value], isExact);

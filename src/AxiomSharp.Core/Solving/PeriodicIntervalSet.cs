@@ -15,10 +15,18 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
 {
     private const int MaxRepetitions = 10_000;
 
+    private readonly string _index = FunctionInversion.PeriodParameter;
+
     private PeriodicIntervalSet(Expression period, IntervalSet cells) => (Period, Cells) = (period, cells);
 
     /// <summary>The smallest period $T \gt 0$ (for the empty set and $\mathbb{R}$ the period they were given with).</summary>
     public Expression Period { get; }
+
+    /// <summary>
+    /// The integer that numbers the repetitions in <see cref="ToString"/> and <see cref="ToLatex"/>: $k$, or another letter
+    /// if the solved problem uses $k$ itself.
+    /// </summary>
+    public VariableExpression Index => new(_index);
 
     /// <summary>The part of the set in $[0, T)$.</summary>
     public IntervalSet Cells { get; }
@@ -127,12 +135,12 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
     /// <summary>Text such as <c>(π/6 + 2πk, 5π/6 + 2πk), k ∈ ℤ</c>.</summary>
     public override string ToString()
         => IsEmpty || IsAll ? Cells.IsEmpty ? "∅" : IntervalSet.All.ToString()
-            : $"{string.Join(" ∪ ", Members(latex: false))}, {FunctionInversion.PeriodParameter} ∈ ℤ";
+            : $"{string.Join(" ∪ ", Members(latex: false))}, {_index} ∈ ℤ";
 
     /// <summary>LaTeX of the intervals with the integer parameter $k$.</summary>
     public string ToLatex()
         => IsEmpty ? "\\emptyset" : IsAll ? IntervalSet.All.ToLatex()
-            : $"{string.Join(" \\cup ", Members(latex: true))},\\ {FunctionInversion.PeriodParameter} \\in \\mathbb{{Z}}";
+            : $"{string.Join(" \\cup ", Members(latex: true))},\\ {_index} \\in \\mathbb{{Z}}";
 
     /// <inheritdoc/>
     public bool Equals(PeriodicIntervalSet? other)
@@ -158,7 +166,7 @@ public sealed class PeriodicIntervalSet : IEquatable<PeriodicIntervalSet>, IMath
             cells.RemoveAt(cells.Count - 1);
         }
 
-        var shift = Period * Expression.Variable(FunctionInversion.PeriodParameter);
+        var shift = Period * Expression.Variable(_index);
         return cells.Select(i =>
         {
             string End(Expression e) => latex ? (e + shift).Simplify().ToLatex() : (e + shift).Simplify().ToString()!;

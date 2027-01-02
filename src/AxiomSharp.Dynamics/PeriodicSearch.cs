@@ -27,6 +27,8 @@ public sealed partial class IteratedMap
     /// <remarks>
     /// One state and rational numbers as coefficients: complete, every point is exact (a fraction, square roots or
     /// <c>RootOf</c>). One state with letters: solved for period 1 and where the reduced equation has degree at most 2.
+    /// A map built from $|u|$ with rational numbers, such as the tent map $1 - 2|x|$, is affine on finitely many intervals
+    /// with rational ends: on each one $f^n(x) = x$ is a linear equation, so the search is complete with fractions as points.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="period"/> is smaller than 1.</exception>
     /// <exception cref="NotSupportedException">The degree of $f^n$ would exceed 64.</exception>
@@ -36,7 +38,7 @@ public sealed partial class IteratedMap
         using (Steps.Suppress())
         {
             var iterates = Iterates(period);
-            if (Dimension != 1 || !Scalar(iterates, found))
+            if (Dimension != 1 || (!Scalar(iterates, found) && !PiecewiseAffine(period, found, iterates)))
             {
                 System(iterates, found);
             }

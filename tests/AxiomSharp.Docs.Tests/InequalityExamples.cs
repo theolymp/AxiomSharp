@@ -210,6 +210,39 @@ public class InequalityExamples
     }
 
     [Fact]
+    public void PeriodicMixtures()
+    {
+        #region PeriodicMixtures
+        var x = Var.New();
+
+        var tail = (Fn.Sin(x).EqualTo(0) | (x > 3)).Solve(x);
+        // ({k * pi}, k ∈ ℤ) ∪ (3, ∞)
+        var zeros = (Fn.Sin(x).EqualTo(0) & (x > 3) & (x < 10)).Solve(x);
+        // {pi} ∪ {2 * pi} ∪ {3 * pi}: within bounds the set is finite
+        #endregion
+
+        Assert.Equal("({k * pi}, k ∈ ℤ) ∪ (3, ∞)", tail.ToString());
+        Assert.True(tail.Contains(4));
+        Assert.Equal("{pi} ∪ {2 * pi} ∪ {3 * pi}", zeros.ToString());
+    }
+
+    [Fact]
+    public void GammaInequality()
+    {
+        AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
+        #region GammaInequality
+        var x = Var.New();
+
+        var above = ((Fn.Gamma(x) > 2) & (x > new Rational(1, 10)) & (x < 5)).Solve(x);
+        // (1/10, 0.4428...) and (3, 5) with approximate ends: IsExact is false
+        #endregion
+
+        Assert.True(above.Contains(new Rational(2, 5)));
+        Assert.False(above.Contains(new Rational(1, 2)));
+        Assert.True(above.Contains(new Rational(7, 2)));
+    }
+
+    [Fact]
     public void LimitsAndJumps()
     {
         #region LimitsAndJumps

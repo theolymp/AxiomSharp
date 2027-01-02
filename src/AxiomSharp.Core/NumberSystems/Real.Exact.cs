@@ -538,14 +538,15 @@ public abstract partial class Real
 
         Real alpha = FromTerms(a), beta = FromTerms(b);
         var square = AddExact(MulExact(alpha, alpha), MulExact(MulExact(beta, beta), Of(new Rational(-p))));
-        if (square is not (RationalReal or SurdReal) || square.Sign < 0 || DenestSquareRoot(square, depth + 1) is not { } delta)
+        if (square is not (RationalReal or SurdReal) || square.Sign < 0 || DenestSquareRoot(square, depth + 1) is not { } delta || delta is not (RationalReal or SurdReal))
         {
             return null;
         }
 
         var half = Of(new Rational(1, 2));
         var (u, v) = (MulExact(AddExact(alpha, delta), half), MulExact(AddExact(alpha, Negate(delta)), half));
-        if (u.Sign < 0 || v.Sign < 0 || DenestSquareRoot(u, depth + 1) is not { } r1 || DenestSquareRoot(v, depth + 1) is not { } r2)
+        if (u.Sign < 0 || v.Sign < 0 || DenestSquareRoot(u, depth + 1) is not { } r1 || DenestSquareRoot(v, depth + 1) is not { } r2
+            || r1 is not (RationalReal or SurdReal) || r2 is not (RationalReal or SurdReal))
         {
             return null;
         }

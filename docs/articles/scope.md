@@ -155,6 +155,8 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Principal components, logistic regression | ✅ | [Statistics](../modules/statistics.md): components of exact data, logistic fits to any number of digits with exact detection of separable data |
 | Estimation, confidence intervals | ✅ | [Statistics](../modules/statistics.md): `ConfidenceIntervals` (mean, proportion, variance); closed-form maximum likelihood estimators |
 | Hypothesis tests (t, $\chi^2$, ANOVA, non-parametric) | ✅ | [Statistics](../modules/statistics.md): `StatisticalTests`, `AdvancedHypothesisTesting` with p-values, critical values and steps; Shapiro–Wilk, sign test, Pearson/Spearman correlation tests (exact Spearman for $n \le 16$, Edgeworth beyond), Kruskal–Wallis with tie correction |
+| Measurement uncertainty | ✅ | [Statistics](../modules/statistics.md): `Measured` with units, propagation by exact derivatives with correlations and budget, second order, Monte Carlo |
+| Curve fitting | ✅ | [Statistics](../modules/statistics.md): `CurveFit` (linear models exact, Levenberg–Marquardt otherwise), parameters with covariance, bands, $\chi^2$, AIC/BIC; one independent variable |
 | Regression | ✅ | [Statistics](../modules/statistics.md): `Regression` (simple, polynomial, multiple; exact normal equations) |
 | Bayesian inference, time series | ✅ | [Statistics](../modules/statistics.md): `BayesianInference`, `TimeSeriesAnalysis` (ARIMA by conditional least squares or exact maximum likelihood, forecasts with prediction intervals, exact stationarity test) |
 
@@ -239,6 +241,8 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Static timing analysis, false paths, register timing | ✅ | [Circuits](../modules/circuits.md#timing-analysis): `AnalyzeTiming`, `TrueDelay`, `AnalyzeClock`; no multicycle paths |
 | Export to hardware and simulation tools: Verilog, VHDL, test benches, fixed-point filters, SPICE, Verilog-A | ✅ | [Circuits](../modules/circuits.md#verilog-and-vhdl), [Signal processing](../modules/signal-processing.md#fixed-point-filters); gate level and linear elements only, no VHDL-AMS |
 | Threshold times, Elmore delay, ideal transmission lines | ✅ | [Circuits](../modules/circuits.md#where-delay-comes-from): `TimeToReach`, `RcTree`, `TransmissionLine`; no lossy lines or crosstalk |
+| Three-phase systems: star and delta, neutral, symmetrical components, power and compensation, bus faults, Clarke and Park | ✅ | [Circuits](../modules/circuits.md#three-phase-systems): `ThreePhaseSource`, `SequenceNetwork`, `Clarke`; steady state, lumped loads, no network of several buses |
+| Scattering parameters, matching, amplifier stability, Smith chart | ✅ | [Circuits](../modules/circuits.md#scattering-parameters): `ScatteringParameters`, `Matching`, `SmithChart`; real reference resistances, one frequency at a time |
 
 ## Colour
 

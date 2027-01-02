@@ -40,10 +40,30 @@ public partial class EquationSolver
     {
         private readonly string? _description;
 
+        /// <summary>
+        /// The integers that number the members of periodic solutions, such as $k$ in $\frac\pi4 + k\pi$: each stands for
+        /// every integer that meets the <see cref="Requirements"/>. The letter is $k$, or another one if the equation
+        /// uses $k$ itself. Empty for finitely many solutions.
+        /// </summary>
+        public ImmutableArray<VariableExpression> Parameters =>
+        [
+            .. (Conditions ?? ImmutableDictionary<string, Expression>.Empty)
+                .Where(c => c.Value is FunctionExpression { FunctionName: "integer", Argument: VariableExpression v } && v.Name == c.Key)
+                .Select(c => (VariableExpression)((FunctionExpression)c.Value).Argument),
+        ];
+
+        /// <summary>
+        /// <c>true</c> if it is proven that there is no solution. An empty <see cref="Solutions"/> without this proves
+        /// nothing: no method decided the equation, the search was not complete, or the roots have no closed form
+        /// (<see cref="SolutionMethod.RootsIsolated"/>). <see cref="ToString"/> writes such a list as <c>[?]</c>.
+        /// </summary>
+        public bool HasNoSolution => Solutions.IsDefaultOrEmpty && (IsExact || IsComplete) && Method != SolutionMethod.Identity;
+
         /// <summary>The solutions with the method and what they need, e.g. <c>[1, 2] (Quadratic formula)</c>.</summary>
         public override string ToString()
         {
-            var shown = string.Join(", ", Solutions.IsDefault ? [] : Solutions.Take(8));
+            var shown = Solutions.IsDefaultOrEmpty && !HasNoSolution && Method != SolutionMethod.Identity ? "?"
+                : string.Join(", ", Solutions.IsDefault ? [] : Solutions.Take(8));
             var more = Solutions is { IsDefault: false, Length: > 8 } ? $", ... ({Solutions.Length} in total)" : string.Empty;
             var needs = Requirements.IsDefaultOrEmpty ? string.Empty : " if " + string.Join(", ", Requirements);
             return $"[{shown}{more}] ({Description}{(IsExact ? string.Empty : ", approximate")}){needs}";
@@ -141,6 +161,7 @@ public partial class EquationSolver
 
     private async Task<SolutionResult> SolveAsync(Expression equation, string variable, SolutionGoal goal, CancellationToken cancellationToken, Symbol? symbol)
     {
+        using var index = PeriodIndex.Enter([equation], null, variable);
         if (Approximation.In(equation))
         {
             return Approximated(await SolveAsync(Approximation.Strip(equation), variable, goal, cancellationToken, symbol).ConfigureAwait(false));
@@ -153,6 +174,12 @@ public partial class EquationSolver
         }
 
         equation = LogarithmBases.Natural(equation, variable);
+        // several functions of which some are cot, sec or csc: sin and cos, which have the same domain, say the same
+        if (FunctionInversion.KernelKind(equation, variable) is null)
+        {
+            equation = WithSineAndCosine(equation, variable);
+        }
+
         var symbols = equation.GetSymbols();
         symbol ??= SymbolIsolation.Meant(symbols, variable).Symbol;
         SolutionResult result;
@@ -180,6 +207,27 @@ public partial class EquationSolver
 
         async Task<SolutionResult> Solved(Expression e)
             => ExcludePoles(e, variable, await SolveCoreAsync(e, variable, goal, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static Expression WithSineAndCosine(Expression e, string variable)
+    {
+        var children = e.GetChildren();
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
+        var mapped = children.Select(c => WithSineAndCosine(c, variable)).ToList();
+        var rebuilt = mapped.SequenceEqual(children) ? e : e.WithChildren(mapped);
+        return rebuilt is FunctionExpression { Argument: var u } f && u.GetVariables().Contains(variable)
+            ? f.FunctionName switch
+            {
+                KnownFunctions.Cot => Fn.Cos(u) / Fn.Sin(u),
+                KnownFunctions.Sec => 1 / Fn.Cos(u),
+                KnownFunctions.Csc => 1 / Fn.Sin(u),
+                _ => rebuilt,
+            }
+            : rebuilt;
     }
 
     // what no method decided may still be a step, absolute value or reciprocal wave equation, as conditions solve it
@@ -753,6 +801,8 @@ public partial class EquationSolver
             {
                 Solutions = [],
                 Method = SolutionMethod.RootsIsolated,
+                Description = isolated.IsComplete ? "Roots exist but have no closed form and are not listed"
+                    : "Roots exist but have no closed form and are not listed, and there may be more",
                 IsExact = false,
                 IsComplete = false,
                 TransformationSteps = isolated.TransformationSteps.Add("The roots exist but have no closed form; SolutionGoal.NumericalSolution gives their values"),
@@ -918,6 +968,7 @@ public partial class EquationSolver
     /// </summary>
     public SolutionResult SolveSystem(Expression[] equations, VariableList variables)
     {
+        using var index = PeriodIndex.Enter([.. equations, .. variables]);
         var result = SymbolIsolation.Distinct(equations, [.. variables], (e, v) => SolveSystemByName(e, [.. v.Select(u => u.Name)]), static (r, back) => r with
         {
             Solutions = [.. r.Solutions.Select(back)],
@@ -933,6 +984,7 @@ public partial class EquationSolver
     /// </summary>
     public SolutionResult SolveSystem(Expression[] equations, string[] variables)
     {
+        using var index = PeriodIndex.Enter(equations, null, variables);
         var result = SolveSystemByName(equations, variables);
         var symbols = equations.SelectMany(e => e.GetSymbols()).Distinct().ToList();
         return DomainFilter.ApplyToTuple(equations, [.. variables.Select(n => SymbolIsolation.Meant(symbols, n).Symbol)], result);
@@ -1459,6 +1511,7 @@ internal static class SolutionMethods
 
     public static EquationSolver.SolutionResult Polynomial(Expression equation, string variable)
     {
+        using var index = PeriodIndex.Enter([equation], null, variable);
         var outcome = PolynomialSolver.Solve(equation, variable);
         return outcome is null
             ? new EquationSolver.SolutionResult([], SolutionMethod.NotAPolynomial, false, [])
@@ -1467,6 +1520,7 @@ internal static class SolutionMethods
 
     public static EquationSolver.SolutionResult Inversion(Expression equation, string variable)
     {
+        using var index = PeriodIndex.Enter([equation], null, variable);
         var outcome = FunctionInversion.Solve(equation, variable);
         if (outcome is null)
         {
@@ -1482,11 +1536,49 @@ internal static class SolutionMethods
         var conditions = outcome.Periodic
             ? ImmutableDictionary<string, Expression>.Empty.Add(k, new FunctionExpression("integer", Expression.Variable(k)))
             : null;
-        var result = new EquationSolver.SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps, conditions);
+        var (roots, owners) = outcome.Periodic && !outcome.Restricted && !outcome.Requirements.Any(q => Mentions(q.Condition))
+            && !outcome.Owners.Values.Any(own => own.Any(q => Mentions(q.Condition)))
+            ? Increasing(outcome.Roots, outcome.Owners)
+            : (outcome.Roots, outcome.Owners);
+        var result = new EquationSolver.SolutionResult(roots, outcome.Method, outcome.IsExact, outcome.Steps, conditions);
         ImmutableArray<Requirement> requirements = outcome.Restricted
             ? [new Requirement(Expression.Variable(k) >= Expression.Constant(Rational.Zero), "the variable is real"), .. outcome.Requirements]
             : outcome.Requirements;
-        return requirements.IsEmpty ? result : result with { Requirements = requirements, SolutionRequirements = outcome.Owners };
+        return requirements.IsEmpty ? result : result with { Requirements = requirements, SolutionRequirements = owners };
+
+        static bool Mentions(Condition condition) => condition is not Condition.Relation r
+            || r.Left.GetVariables().Contains(FunctionInversion.PeriodParameter) || r.Right.GetVariables().Contains(FunctionInversion.PeriodParameter);
+    }
+
+    // k runs through all integers, so a family that falls with k is the same set with -k in the place of k
+    private static (ImmutableArray<Expression>, ImmutableDictionary<Expression, ImmutableArray<Requirement>>) Increasing(
+        ImmutableArray<Expression> roots, ImmutableDictionary<Expression, ImmutableArray<Requirement>> owners)
+    {
+        var k = FunctionInversion.PeriodParameter;
+        var turned = ImmutableArray.CreateBuilder<Expression>(roots.Length);
+        foreach (var root in roots)
+        {
+            var next = root;
+            if (root.GetVariables().Contains(k))
+            {
+                var slope = (At(Rational.One) - At(Rational.Zero)).Expand().Simplify();
+                if (slope.GetVariables().IsEmpty && EquationSolver.SignOfConstant(slope) == -1
+                    && (root - At(Rational.Zero) - slope * Expression.Variable(k)).Expand().Simplify().IsZero)
+                {
+                    next = root.Substitute(k, -Expression.Variable(k)).Simplify();
+                    if (owners.TryGetValue(root, out var own))
+                    {
+                        owners = owners.Remove(root).SetItem(next, own);
+                    }
+                }
+            }
+
+            turned.Add(next);
+
+            Expression At(Rational value) => root.Substitute(k, Expression.Constant(value)).Simplify();
+        }
+
+        return (turned.MoveToImmutable(), owners);
     }
 }
 

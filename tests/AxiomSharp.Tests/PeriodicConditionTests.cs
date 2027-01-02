@@ -62,7 +62,73 @@ public class PeriodicConditionTests
     {
         var x = Var.New();
         Assert.Throws<NotSupportedException>(() => (x * Fn.Sin(x) > new Rational(1, 2)).Solve(x));
-        Assert.Throws<NotSupportedException>(() => ((Fn.Sin(x) > new Rational(1, 2)) & (x > 0)).Solve(x));
+        Assert.NotNull(((Fn.Sin(x) > new Rational(1, 2)) & (x > 0)).Solve(x).Mixture);
+    }
+
+    // A point of the union is listed on its own exactly when the equation does not hold there. Which points solve it is
+    // computed independently: |f(m pi/12) - v| in double precision (the values differ by more than 0.01 or agree).
+    [Fact]
+    public void UnionsNameNoPointTwice()
+    {
+        var x = Var.New();
+        var random = new Random(113);
+        var equations = new (Expression F, Rational Value)[]
+        {
+            (Fn.Sin(x), 0), (Fn.Sin(x), new(1, 2)), (Fn.Sin(x), -1), (Fn.Cos(x), 0), (Fn.Cos(x), new(-1, 2)),
+            (Fn.Tan(x), 1), (Fn.Tan(x), 0), (Fn.Cos(2 * x), 1), (Fn.Sin(3 * x), 0),
+        };
+        for (int i = 0; i < 200; i++)
+        {
+            var (f, value) = equations[random.Next(equations.Length)];
+            var multiple = new Rational(random.Next(-6, 7) * (random.Next(2) == 0 ? 6 : random.Next(1, 9)), 12);
+            var point = (multiple * Expression.Pi).Simplify();
+            var result = random.Next(2) == 0
+                ? (f.EqualTo(value) | x.EqualTo(point)).Solve(x)
+                : (x.EqualTo(point) | f.EqualTo(value)).Solve(x);
+
+            bool solves = Math.Abs(f.Evaluate((x.Name, point.Evaluate(30))).ToDouble() - value.ToDouble()) < 1e-9;
+            int points = result.Families.Count(family => !family.GetVariables().Any());
+            Assert.Equal(solves ? 0 : 1, points);
+        }
+    }
+
+    [Fact]
+    public void PointsOfInverseValuesAreRecognised()
+    {
+        var x = Var.New();
+        var result = (Fn.Sin(x).EqualTo(new Rational(1, 3)) | x.EqualTo(Fn.Asin(new Rational(1, 3)))
+            | x.EqualTo(Expression.Pi - Fn.Asin(new Rational(1, 3)))).Solve(x);
+        Assert.Equal(2, result.Families.Length);
+    }
+
+    // tan, sin and cos of p x + q with either sign of p: each family fulfils the equation and grows with k
+    [Fact]
+    public void FamiliesRunUpwards()
+    {
+        var x = Var.New();
+        var random = new Random(1133);
+        for (int i = 0; i < 200; i++)
+        {
+            var slope = (random.Next(2) == 0 ? -1 : 1) * new Rational(random.Next(1, 6), random.Next(1, 4));
+            var shift = new Rational(random.Next(-9, 10), 7);
+            var argument = (slope * x) + shift;
+            var (f, value) = random.Next(3) switch
+            {
+                0 => (Fn.Tan(argument), new Rational(random.Next(-3, 4))),
+                1 => (Fn.Sin(argument), new Rational(random.Next(-3, 4), 4)),
+                _ => (Fn.Cos(argument), new Rational(random.Next(-3, 4), 4)),
+            };
+
+            var result = f.EqualTo(value).Solve(x);
+            Assert.NotEmpty(result.Families);
+            foreach (var family in result.Families)
+            {
+                var k = Assert.Single(family.GetVariables());
+                var at = new[] { -2, 0, 3 }.Select(n => family.Substitute(k, n).Evaluate(30)).ToList();
+                Assert.True(at[0] < at[1] && at[1] < at[2], $"{f} = {value}: {family} does not grow");
+                Assert.All(at, point => Assert.Equal(value.ToDouble(), f.Evaluate((x.Name, point)).ToDouble(), 1e-12));
+            }
+        }
     }
 }
 

@@ -90,8 +90,8 @@ public class ClosedWaveTests
         Assert.Equal("{1 / (k * pi), 1 / (1/2 * pi + 2 * m * pi), 1 / (-1/2 * pi + 2 * m * pi) : k, m ∈ ℤ, k ≠ 0}",
             (Fn.Sin(1 / x).EqualTo(0) | Fn.Cos(1 / x).EqualTo(0)).Solve(x).ToString());
         Assert.Equal("{1 / (k * pi), 0 : k ∈ ℤ, k ≠ 0}", (Fn.Sin(1 / x).EqualTo(0) | x.EqualTo(0)).Solve(x).ToString());
-        // a family together with a half-line has no form yet
-        Assert.Throws<NotSupportedException>(() => (Fn.Sin(x).EqualTo(0) | x > 5).Solve(x));
+        // a family together with a half-line keeps both: the zeros k pi up to 5 = 1.59... pi stand beside the half-line
+        Assert.Equal("({k * pi}, k ∈ ℤ) ∪ (5, ∞)", (Fn.Sin(x).EqualTo(0) | x > 5).Solve(x).ToString());
     }
 
     [Fact]

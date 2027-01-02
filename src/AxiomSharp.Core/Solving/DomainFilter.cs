@@ -160,7 +160,7 @@ internal static class DomainFilter
         foreach (var part in DefinitionOfEquation.Parts(equation, SystemDispatch.IsReal(s, equation)))
         {
             // with letters, the methods that keep a part invert it and so stay in its domain
-            if (!numeric && !DefinitionOfEquation.Lost(simplified, part.Node))
+            if (!numeric && (!DefinitionOfEquation.Lost(simplified, part.Node) || DefinitionOfEquation.Keeps(simplified, part)))
             {
                 continue;
             }

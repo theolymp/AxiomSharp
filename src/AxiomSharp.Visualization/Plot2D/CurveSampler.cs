@@ -35,7 +35,9 @@ public enum CurveEvaluation
 
     /// <summary>
     /// Every value is computed by Core's exact evaluator at the exact rational value of the parameter, with the digits of
-    /// the <see cref="EvaluationContext"/>. Much slower.
+    /// the <see cref="EvaluationContext"/>. Much slower. The work per point is bounded: where an exponential, a power,
+    /// <c>sinh</c> or <c>cosh</c> would exceed about $e^{5000}$, or the argument of <c>gamma</c> or <c>factorial</c> 1000,
+    /// as for $e^{1/\tan x}$ next to 0, the curve has a gap.
     /// </summary>
     Exact,
 }
@@ -190,10 +192,16 @@ public static class CurveSampler
     private static Func<double, double> Exact(Expression e, VariableExpression v, EvaluationContext? context)
     {
         var exact = e.Compile(context ?? EvaluationContext.Empty, v.Name);   // reports an unbound variable
+        var tooLarge = TooLarge(e, v, context);
         return t =>
         {
             try
             {
+                if (tooLarge?.Invoke(PlotGeometry.ExactRational(t)) == true)
+                {
+                    return double.NaN;   // the exact value would be astronomically large: a gap, not a guess
+                }
+
                 var value = exact.Invoke(PlotGeometry.ExactRational(t)).ToDouble();
                 return double.IsFinite(value) ? value : double.NaN;
             }
@@ -202,6 +210,44 @@ public static class CurveSampler
                 return double.NaN;   // outside the domain (division by zero, logarithm of a negative number, ...)
             }
         };
+    }
+
+    // e^5000 has some 7200 bits, milliseconds per value; no double comes near it
+    private const int MaxLogarithm = 5000, MaxFactorial = 1000;
+
+    // whether computing e at the point means a number beyond these bounds; inner parts are asked first, so that every
+    // value computed here is itself within them. Null if e has no such part.
+    private static Func<Rational, bool>? TooLarge(Expression e, VariableExpression v, EvaluationContext? context)
+    {
+        var checks = e.GetChildren().Select(c => TooLarge(c, v, context)).OfType<Func<Rational, bool>>().ToList();
+
+        Func<Rational, double> Value(Expression part)
+        {
+            var compiled = part.Compile(context ?? EvaluationContext.Empty, v.Name);
+            return t => Math.Abs(compiled.Invoke(t).ToDouble());
+        }
+
+        switch (e)
+        {
+            case FunctionExpression { FunctionName: "exp" } f:
+                var exponent = f.Argument.Compile(context ?? EvaluationContext.Empty, v.Name);
+                checks.Add(t => exponent.Invoke(t).ToDouble() > MaxLogarithm);
+                break;
+            case FunctionExpression { FunctionName: "sinh" or "cosh" } f:
+                var size = Value(f.Argument);
+                checks.Add(t => size(t) > MaxLogarithm);
+                break;
+            case FunctionExpression { FunctionName: "gamma" or "factorial" } f:
+                var n = Value(f.Argument);
+                checks.Add(t => n(t) > MaxFactorial);
+                break;
+            case PowerExpression p:
+                var (b, x) = (Value(p.Base), Value(p.Exponent));
+                checks.Add(t => b(t) is > 0 and var size && x(t) * Math.Abs(Math.Log(size)) > MaxLogarithm);
+                break;
+        }
+
+        return checks.Count == 0 ? null : t => checks.Any(check => check(t));
     }
 
     private static SampledCurve Sample(Func<double, PlotPoint> curve, double t0, double t1, SamplingOptions o)

@@ -215,6 +215,22 @@ public class DynamicsExamples
     }
 
     [Fact]
+    public void TentOrbits()
+    {
+        #region TentOrbits
+        var x = Var.New();
+        var tent = new IteratedMap((x, 2 - 2 * Fn.Abs(x - 1)));
+
+        var cycles = tent.PeriodicOrbits(3);   // complete: two cycles of fractions
+        #endregion
+
+        Assert.Equal(SolutionStatus.Complete, cycles.Status);
+        var points = cycles.Orbits.Select(o => o.Points.Select(p => p.Values.Single().ToString()).Order().ToArray()).ToList();
+        Assert.Equal(2, points.Count);
+        Assert.All(points, p => Assert.Equal(3, p.Length));
+    }
+
+    [Fact]
     public void TypeRegions()
     {
         #region TypeRegions

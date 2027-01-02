@@ -23,7 +23,7 @@ graph TD
     Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology & Physics
     Logic --> Optimization & SignalProcessing
     SignalProcessing --> Control
-    Control & Logic --> Circuits
+    Control & Logic & Visualization --> Circuits
     Circuits & Units --> Antennas
     Calculus & LinearAlgebra & Units & AdvancedFunctions --> Optics
     Calculus & LinearAlgebra & Units & Physics --> Chemistry

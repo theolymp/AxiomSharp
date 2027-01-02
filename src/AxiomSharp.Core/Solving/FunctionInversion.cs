@@ -23,7 +23,7 @@ namespace AxiomSharp.Core.Solving;
 internal static partial class FunctionInversion
 {
     /// <summary>The integer parameter of periodic solutions.</summary>
-    public const string PeriodParameter = "k";
+    public static string PeriodParameter => PeriodIndex.Name;
 
     internal sealed record Outcome(ImmutableArray<Expression> Roots, SolutionMethod Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic)
     {
@@ -67,7 +67,7 @@ internal static partial class FunctionInversion
     private static Requirement NonNegativeIndex()
         => new(Expression.Variable(PeriodParameter) >= Expression.Constant(Rational.Zero), "the variable is real");
 
-    private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan"];
+    private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan", "cot", "sec", "csc"];
 
     private static SolutionMethod InverseMethod(FunctionKernel? kind) => kind switch
     {
@@ -91,7 +91,11 @@ internal static partial class FunctionInversion
             FunctionExpression { FunctionName: KnownFunctions.Exp } => FunctionKernel.Exponential,
             PowerExpression p when p.Exponent.GetVariables().Contains(variable) => FunctionKernel.Exponential,
             FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } => FunctionKernel.Logarithmic,
-            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } => FunctionKernel.Trigonometric,
+            FunctionExpression
+            {
+                FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan
+                or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc
+            } => FunctionKernel.Trigonometric,
             PowerExpression => FunctionKernel.Power,
             FunctionExpression g when ArcName(g.FunctionName) is not null => FunctionKernel.ArcOrArea,
             _ => null,
@@ -272,7 +276,7 @@ internal static partial class FunctionInversion
                 break;
             case FunctionExpression { FunctionName: KnownFunctions.Sin, Argument: var g }:
                 if (numeric is { } cs && Rational.Abs(cs) > 1) { add($"|sin u| <= 1: sin u = {c} has no solution", null, "range"); break; }
-                add($"sin u = {c}: u = arcsin({c}) + 2k pi or u = pi - arcsin({c}) + 2k pi", null, "arcsine");
+                add($"sin u = {c}: u = arcsin({c}) + 2{PeriodParameter} pi or u = pi - arcsin({c}) + 2{PeriodParameter} pi", null, "arcsine");
                 periodic = true;
                 RequireUnitInterval(c, "sine", requirements);
                 var asin = Expression.Function("arcsin", c);
@@ -285,7 +289,7 @@ internal static partial class FunctionInversion
                 break;
             case FunctionExpression { FunctionName: KnownFunctions.Cos, Argument: var g }:
                 if (numeric is { } cc && Rational.Abs(cc) > 1) { add($"|cos u| <= 1: cos u = {c} has no solution", null, "range"); break; }
-                add($"cos u = {c}: u = ± arccos({c}) + 2k pi", null, "arccosine");
+                add($"cos u = {c}: u = ± arccos({c}) + 2{PeriodParameter} pi", null, "arccosine");
                 periodic = true;
                 RequireUnitInterval(c, "cosine", requirements);
                 var acos = Expression.Function("arccos", c);
@@ -297,10 +301,27 @@ internal static partial class FunctionInversion
 
                 break;
             case FunctionExpression { FunctionName: KnownFunctions.Tan, Argument: var g }:
-                add($"tan u = {c}: u = arctan({c}) + k pi", null, "arctangent");
+                add($"tan u = {c}: u = arctan({c}) + {PeriodParameter} pi", null, "arctangent");
                 periodic = true;
                 result.Add((g, Expression.Function("arctan", c) + k * pi));
                 break;
+            case FunctionExpression { FunctionName: KnownFunctions.Cot, Argument: var g }:
+                // cot u = c and tan u = 1/c agree for c != 0, and cot u = 0 is cos u = 0; with letters pi/2 - arctan(c) holds for all c
+                add($"cot u = {c}: u = arccot({c}) + {PeriodParameter} pi", null, "arccotangent");
+                periodic = true;
+                result.Add((g, (c.Simplify().IsZero ? pi / 2
+                    : c.GetVariables().IsEmpty ? Expression.Function("arctan", (1 / c).Simplify())
+                    : pi / 2 - Expression.Function("arctan", c)) + k * pi));
+                break;
+            case FunctionExpression { FunctionName: KnownFunctions.Sec or KnownFunctions.Csc, Argument: var g } reciprocal:
+                if (c.Simplify().IsZero) { add($"1/u is never 0: no solution", null, "range"); break; }
+                if (HasParameter(c))
+                {
+                    requirements.Add(new Requirement(new Condition.Relation(c, RelationKind.NotEqual, Expression.Constant(Rational.Zero)), "it is a reciprocal"));
+                }
+
+                return Invert(Expression.Function(reciprocal.FunctionName == KnownFunctions.Sec ? KnownFunctions.Cos : KnownFunctions.Sin, g),
+                    (1 / c).Simplify(), variable, add, requirements, ref periodic);
             case PowerExpression { Base: var a, Exponent: var g } when g.GetVariables().Contains(variable):
                 {
                     var av = TryNumber(a);

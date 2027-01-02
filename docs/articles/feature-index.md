@@ -646,6 +646,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Confidence intervals (mean, known sigma) | t- and z-based intervals | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.Mean` |
 | Wilson score and Wald intervals | Confidence intervals for a proportion | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.ProportionWilson` |
 | Confidence interval for the variance | Chi-squared based interval | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.Variance` |
+| Measured values and propagation of uncertainty | Value, standard uncertainty and degrees of freedom with units; exact derivatives, correlations, budget, Monte Carlo | [Measured values](../modules/statistics.md#measured-values-and-uncertainty) · `Measured`, `Propagate` |
+| Curve fitting with parameter uncertainties | Linear models exact, nonlinear by Levenberg-Marquardt; bounds, weights, prediction band | [Curve fitting](../modules/statistics.md#curve-fitting) · `CurveFit.Of`, `FitData` |
 | Least-squares regression (simple, polynomial, multiple) | Exact normal equations, R-squared, standard errors, t statistics, p-values | [Regression](../modules/statistics.md#regression) · `Regression.Multiple` |
 | Bayesian conjugate analysis (Beta-Binomial, Gamma-Poisson, Normal-Normal) | Exact posterior parameters, means, variances | [Bayesian inference](../modules/statistics.md#bayesian-inference) · `BayesianInference` |
 | Bayes factors, posterior model probabilities, credible intervals | Compare models; equal-tailed posterior intervals | [Bayesian inference](../modules/statistics.md#bayesian-inference) · `BayesianInference` |
@@ -1142,6 +1144,12 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Register timing | Setup, hold, clock to output, skew, smallest period, highest frequency | [Circuits](../modules/circuits.md#timing-analysis) · `AnalyzeClock`, `Register` |
 | Threshold times and Elmore delay | $RC \ln 2$ and rise time exactly; Elmore estimate of RC trees (nodes, resistances and capacitances as objects and quantities) and the computed crossing time | [Circuits](../modules/circuits.md#where-delay-comes-from) · `TimeToReach`, `RiseTime`, `RcTree` |
 | Transmission lines | Ideal lines: reflections, bounce table, staircases, terminations, complex loads, standing wave ratio, input impedance | [Circuits](../modules/circuits.md#transmission-lines) · `TransmissionLine`, `LineEnd` |
+| Three-phase systems | Star and delta sources and loads, neutral, star point shift, power, two wattmeters, compensation capacitors | [Circuits](../modules/circuits.md#three-phase-systems) · `ThreePhaseSource`, `ThreePhaseLoad` |
+| Symmetrical components | Zero, positive and negative sequence and back, degree of unbalance | [Circuits](../modules/circuits.md#three-phase-systems) · `SymmetricalComponents` |
+| Bus faults | Three-phase, line to line, line to ground, double line to ground from sequence impedances | [Circuits](../modules/circuits.md#faults) · `SequenceNetwork`, `FaultKind` |
+| Clarke and Park transforms | Amplitude or power invariant, exact inverse | [Circuits](../modules/circuits.md#clarke-and-park) · `Clarke`, `ClarkeScaling` |
+| Scattering parameters | From circuits and Z, Y, ABCD and back, cascade, reflection figures, reciprocal, lossless, passive, stability and gain | [Circuits](../modules/circuits.md#scattering-parameters) · `ScatteringParameters` |
+| Impedance matching and Smith chart | L-sections, quarter-wave transformer, single stub; chart with paths | [Circuits](../modules/circuits.md#matching-and-the-smith-chart) · `Matching`, `SmithChart` |
 
 ## Colour
 
@@ -1239,7 +1247,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | First integrals | Exact check, stability by a strict extremum, Hamiltonian of a plane system, divergence and nullclines | [Dynamical systems](../modules/dynamics.md#first-integrals-and-hamiltonian-systems) · `FirstIntegralCheck`, `HamiltonianCheck` |
 | Type by parameter regions | Conditions on the parameters for each type of a fixed point | [Dynamical systems](../modules/dynamics.md#type-by-the-values-of-the-parameters) · `TypeRegion` |
 | Bifurcations | Fold, transcritical, pitchfork and Hopf with transversality and first Lyapunov coefficient | [Dynamical systems](../modules/dynamics.md#bifurcations) · `BifurcationSet` |
-| Periodic orbits of maps | Fixed points and orbits of minimal period, multiplier and stability | [Dynamical systems](../modules/dynamics.md#iterated-maps) · `IteratedMap` |
+| Periodic orbits of maps | Fixed points and orbits of minimal period, multiplier and stability; complete for rational maps and maps with `abs` | [Dynamical systems](../modules/dynamics.md#iterated-maps) · `IteratedMap` |
 | Period doubling | Exact parameter values with transversality and sub- or supercritical type | [Dynamical systems](../modules/dynamics.md#iterated-maps) · `PeriodDoublingSet` |
 | Orbits of maps | Exact orbits, compiled orbits, cobweb data | [Dynamical systems](../modules/dynamics.md#orbits) · `MapOrbit<T>` |
 

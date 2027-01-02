@@ -1256,8 +1256,11 @@ public partial class StudentTDistribution : ContinuousDistribution
     {
         int d = DigitsOf(context);
         int w = d + 6;
-        var constant = SpecialFunctions.Gamma((Nu + Rational.One) / 2, w)
-                       / (StatSteps.Sqrt(Nu * RationalMath.Pi(w), w) * SpecialFunctions.Gamma(Nu / 2, w));
+        // Gamma(nu/2) alone has about nu log10(nu) / 2 digits, the ratio is about sqrt(nu/2): take it from the logarithms
+        var ratio = Nu > new Rational(200)
+            ? RationalMath.Exp(SpecialFunctions.LnGamma((Nu + Rational.One) / 2, w + 4) - SpecialFunctions.LnGamma(Nu / 2, w + 4), w)
+            : SpecialFunctions.Gamma((Nu + Rational.One) / 2, w) / SpecialFunctions.Gamma(Nu / 2, w);
+        var constant = ratio / StatSteps.Sqrt(Nu * RationalMath.Pi(w), w);
         var square = Rational.One + x * x / Nu;
         var exponent = (Nu + Rational.One) / 2;
         // the power is about 10^-zeros: as many more places, so that the far tail is not rounded to 0
@@ -1267,7 +1270,11 @@ public partial class StudentTDistribution : ContinuousDistribution
             return Rational.Zero;
         }
 
-        var power = RationalMath.Pow(square, -exponent, w + (int)zeros);
+        // a whole exponent would be raised exactly, with nu times the digits of the base: from 100 on by the logarithm
+        int places = w + (int)zeros;
+        var power = exponent > new Rational(100)
+            ? SpecialFunctions.ExpRelative(-exponent * RationalMath.Ln(square, places + 6 + SpecialFunctions.LeadingZeros(Rational.One / exponent)), places)
+            : RationalMath.Pow(square, -exponent, places);
         return RationalMath.RoundRelative(constant * power, d);
     }
 

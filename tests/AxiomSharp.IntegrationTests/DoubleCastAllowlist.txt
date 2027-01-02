@@ -15,3 +15,4 @@ AxiomSharp.Core/Solving/CertifiedEigenvalues.cs | if (found == count && best.All
 AxiomSharp.Core/Solving/CertifiedEigenvalues.cs | bool Narrow(IReadOnlyList<EigenvalueEnclosure> found) => found.All(e => (e.Upper - e.Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(e.Eigenvalue.ToDouble()))); | the requested tolerance is a double; the enclosures stay rigorous
 AxiomSharp.Core/NumberSystems/RationalMath.PolyLog.Rational.cs | var work = digits + (int)(squarings | sizes the working precision, with 10 and more digits to spare
 AxiomSharp.Core/NumberSystems/RationalMath.PolyLog.Rational.cs | var n = (int)Math.Ceiling(((work + 2) | chooses the Chebyshev degree, with two digits and one degree to spare for the error bound
+AxiomSharp.Visualization/Plot2D/CurveSampler.cs | exponent.Invoke(t).ToDouble() > MaxLogarithm | work bound of a curve point: a rounded exponent only decides between a value and a gap

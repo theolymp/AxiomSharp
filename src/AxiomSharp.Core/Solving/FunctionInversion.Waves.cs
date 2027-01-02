@@ -59,7 +59,7 @@ internal static partial class FunctionInversion
                 b2 += pi;
             }
 
-            Add($"cos({p}) = cos({Argument(a2, b2)}), so the arguments agree or are opposite up to 2k pi", null, "equal cosines");
+            Add($"cos({p}) = cos({Argument(a2, b2)}), so the arguments agree or are opposite up to 2{PeriodParameter} pi", null, "equal cosines");
             branches.Add((Sign: 1, Offset: zero));
             branches.Add((Sign: -1, Offset: zero));
         }
@@ -81,7 +81,7 @@ internal static partial class FunctionInversion
                 (a2, b2) = (-a2, -b2);
             }
 
-            Add($"sin({Argument(a1, b1)}) = sin({Argument(a2, b2)}), so the arguments agree or add up to pi, up to 2k pi",
+            Add($"sin({Argument(a1, b1)}) = sin({Argument(a2, b2)}), so the arguments agree or add up to pi, up to 2{PeriodParameter} pi",
                 null, "equal sines");
             branches.Add((Sign: 1, Offset: zero));
             branches.Add((Sign: -1, Offset: pi));

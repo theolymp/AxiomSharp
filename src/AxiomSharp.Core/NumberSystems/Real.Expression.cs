@@ -120,6 +120,11 @@ public abstract partial class Real
             "arsinh" or "asinh" or "arcsinh" => Asinh(x),
             "arcosh" or "acosh" or "arccosh" => Acosh(x),
             "artanh" or "atanh" or "arctanh" => Atanh(x),
+            "arcoth" or "acoth" or "arccoth" => Atanh(One / x),
+            "arsech" or "asech" or "arcsech" => Acosh(One / x),
+            "arcsch" or "acsch" or "arccsch" => Asinh(One / x),
+            "asec" or "arcsec" => Acos(One / x),
+            "acsc" or "arccsc" => Asin(One / x),
             _ => throw new NotSupportedException($"The function '{name}' has no exact real form."),
         };
     }

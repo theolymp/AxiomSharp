@@ -1,3 +1,4 @@
+using AxiomSharp.Calculus;
 using AxiomSharp.Dynamics;
 using AxiomSharp.Units.Quantities;
 
@@ -143,7 +144,11 @@ public sealed class PredatorPrey
             (predator, delta * prey * predator - gamma * predator));
         Invariant = delta * prey - gamma * Fn.Ln(prey) + beta * predator - alpha * Fn.Ln(predator);
         Equilibrium = (BiologyMath.Normal(gamma / delta), BiologyMath.Normal(alpha / beta));
+        _constantRates = !new[] { alpha, beta, delta, gamma }.SelectMany(r => r.GetVariables())
+            .Any(name => name == prey.Name || name == predator.Name);
     }
+
+    private readonly bool _constantRates;
 
     /// <summary>The prey.</summary>
     public VariableExpression Prey { get; }
@@ -160,6 +165,17 @@ public sealed class PredatorPrey
     /// <summary>The state in which both numbers stay, $(\gamma/\delta, \alpha/\beta)$.</summary>
     public (Expression Prey, Expression Predator) Equilibrium { get; }
 
-    /// <summary>Differentiates <see cref="Invariant"/> along the flow.</summary>
-    public FirstIntegralCheck Verify() => Equations.Check(Invariant);
+    /// <summary>
+    /// Differentiates <see cref="Invariant"/> along the flow. The four rates are positive by the model: then
+    /// $\partial V/\partial x = \delta - \gamma/x$ vanishes at $x = \gamma/\delta$ only, so $V$ depends on the prey and is a
+    /// first integral whenever its derivative along the flow is 0, also with letters for the rates.
+    /// </summary>
+    public FirstIntegralCheck Verify()
+    {
+        var check = Equations.Check(Invariant);
+        const string Reason = "its derivative along the flow is 0, and with positive rates it depends on the prey and the predator";
+        return check is { Verdict: FlowVerdict.Undecided, Rate: ConstantExpression { Value.IsZero: true } } && _constantRates
+            ? new(FlowVerdict.Holds, check.Rate, new FirstIntegral(Invariant, Reason), Reason)
+            : check;
+    }
 }

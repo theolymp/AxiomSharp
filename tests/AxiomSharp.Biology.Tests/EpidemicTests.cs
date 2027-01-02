@@ -167,6 +167,9 @@ public class EpidemicTests
         Assert.Equal(FlowVerdict.Holds, model.Verify().Verdict);
         Assert.Equal(((Expression)new Rational(4, 3), (Expression)new Rational(1, 2)), model.Equilibrium);
         var (a, b, c, d) = (Var.New(), Var.New(), Var.New(), Var.New());
-        Assert.Equal((Expression)0, new PredatorPrey(x, y, a, b, c, d).Verify().Rate); // with letters the flow check cannot decide more
+        var letters = new PredatorPrey(x, y, a, b, c, d).Verify();
+        Assert.Equal((Expression)0, letters.Rate);
+        Assert.Equal(FlowVerdict.Holds, letters.Verdict);                                // dV/dx = c - d/x with c, d > 0
+        Assert.NotNull(letters.Integral);
     }
 }

@@ -253,6 +253,7 @@ public abstract record Condition : IMathFormattable
     public InequalityResult Solve(Expression variableExpression)
     {
         var variable = Expression.Var(variableExpression);
+        using var index = PeriodIndex.Enter([variable], [this]);
         switch (this)
         {
             case Relation { Kind: RelationKind.Equal } eq:
@@ -285,6 +286,7 @@ public abstract record Condition : IMathFormattable
                         {
                             Description = r.Description,
                             Families = real,
+                            Parameters = r.Parameters,
                             Requirements = r.Requirements,
                         };
                     }
@@ -311,7 +313,17 @@ public abstract record Condition : IMathFormattable
                 var all = new List<Inequality>();
                 if (Flatten(this))
                 {
-                    return InequalitySolver.SolveSystem(all, variable);
+                    try { return InequalitySolver.SolveSystem(all, variable); }
+                    catch (NotSupportedException) when (Periodic(this, variable))
+                    {
+                        // sin x > 1/2 and x > 0: the side that repeats and the bounds, each on its own
+                        if (PeriodicConditions.Combine(this, variable, mixed: true) is { } cut)
+                        {
+                            return cut;
+                        }
+
+                        throw;
+                    }
                 }
 
                 // periodic parts have no intervals: combined at once, so that no side is solved a second time
@@ -322,7 +334,7 @@ public abstract record Condition : IMathFormattable
 
                 return ToIntervals(variable) is { } set
                     ? new InequalityResult(set, true, InequalityMethod.ConditionCombination, [])
-                    : PeriodicConditions.Combine(this, variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.");
+                    : PeriodicConditions.Combine(this, variable, mixed: true) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.");
 
                 bool Flatten(Condition c)
                 {
@@ -459,7 +471,7 @@ public abstract record Condition : IMathFormattable
                     if (sol.Method == SolutionMethod.Identity)
                     {
                         var everywhere = InequalitySolver.Solve(Left, InequalityKind.GreaterOrEqual, Right, Binding.NameOf(variable));
-                        return everywhere.Periodic is null ? everywhere.Solution : null;
+                        return everywhere.Periodic is null && everywhere.Mixture is null ? everywhere.Solution : null;
                     }
 
                     if (!sol.IsComplete && !SystemDispatch.IsDecided(Left - Right, variable.Name))
@@ -475,7 +487,7 @@ public abstract record Condition : IMathFormattable
             using (Steps.Suppress())
             {
                 var solved = InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable));
-                return solved.Periodic is null ? solved.Solution : null;
+                return solved.Periodic is null && solved.Mixture is null ? solved.Solution : null;
             }
         }
     }

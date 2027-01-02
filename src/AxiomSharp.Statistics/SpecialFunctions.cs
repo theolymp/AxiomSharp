@@ -396,7 +396,8 @@ public static class SpecialFunctions
 
         // the complement 1 - I_{1-x}(b, a) below is about b for a tiny b: as many more places as b has leading zeros
         bool direct = x < (a + Rational.One) / (a + b + new Rational(2));
-        int d = digits + 8 + (direct ? 0 : LeadingZeros(b));
+        // a and b multiply the errors of the logarithms: as many more places as they have digits
+        int d = digits + 8 + (direct ? 0 : LeadingZeros(b)) + LeadingZeros(Rational.One / (a + b));
         var q = Rational.One - x;
         var logFront = LnGamma(a + b, d + 4) - LnGamma(a, d + 4) - LnGamma(b, d + 4)
                        + a * RationalMath.Ln(x, d + 4) + b * RationalMath.Ln(q, d + 4);

@@ -919,6 +919,22 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
                     var factor = new Bounds(2, 2) * Bounds.Pi.Monotone(v => Bounds.RootAt(v, 2)).Reciprocal()!.Value;
                     return Integrated(u.C[0].Monotone(Bounds.ErfAt), u, Product(Constant(factor, order), bell), true);
                 }
+            case "gamma":
+                {
+                    // Gamma' = Gamma psi u'; higher derivatives are not enclosed
+                    if (IntervalGamma.Of(u.C[0]) is not { } g)
+                    {
+                        return Rough(Bounds.All, order, false);
+                    }
+
+                    var jet = Rough(g.Gamma, order, u.Smooth);
+                    if (order > 0)
+                    {
+                        jet.C[1] = g.Gamma * g.Digamma * u.C[1];
+                    }
+
+                    return jet;
+                }
             default: throw new UnknownFunctionException(written);
         }
     }

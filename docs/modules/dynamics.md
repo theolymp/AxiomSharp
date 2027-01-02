@@ -104,6 +104,10 @@ whose smallest period is $n$: points of smaller period are removed from $f^n(x) 
 because at a bifurcation value the reduced equation can still contain them. The multiplier is $(f^n)'$, the product of
 $f'$ over the orbit: $|\lambda| < 1$ attracts, $|\lambda| > 1$ repels, $|\lambda| = 1$ is `Undecided`.
 
+A map built from $|u|$ with rational numbers is affine between its kinks, so every periodic point is a fraction:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/DynamicsExamples.cs#TentOrbits)]
+
 `PeriodDoublings(r, n)` looks for parameter values where $\lambda = -1$. It reports one only as proved if $\lambda$
 crosses $-1$ there ($d\lambda/dr \neq 0$) and, for $g = f^n$,
 
@@ -182,7 +186,10 @@ Iterated maps:
   at most. With letters, period 1 uses the fixed point search and longer periods are solved only if the reduced equation
   is at most quadratic; otherwise the status is not `Complete` and `Equation` states what is left.
 - The degree of the $n$-th iterate of a polynomial or rational map is limited to 64 (`NotSupportedException`).
-- Right-hand sides with `abs`, `sin` and the like (the tent map) have exact orbits, but no complete periodic orbits.
+- Maps of one state built from `abs` with numbers (the tent map) have complete periodic orbits up to 4096 affine pieces
+  of the iterate; a whole interval of periodic points is not listed (status `Partial` or `Unknown`). Right-hand sides with
+  `sin`, `cos` and the like, whose periodic points have no closed form, and `abs` with letters have exact orbits, but no
+  complete periodic orbits.
 - Maps with several states use the equation search on the iterate without removing the points of smaller period first;
   with letters this often gives no result (the Hénon map with letters has no 2-cycle). Stability is decided for one and
   two states.

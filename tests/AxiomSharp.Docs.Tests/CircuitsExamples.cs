@@ -460,4 +460,89 @@ public class CircuitsExamples
         Assert.Contains("r1 vin vout 1500\nc1 vout 0 0.000001\n", netlist);
         Assert.Contains("laplace_nd(V(in), '{2000.0}, '{2000.0, 3.0})", model);
     }
+
+    [Fact]
+    public void ThreePhaseStar()
+    {
+        #region ThreePhaseStar
+        var supply = ThreePhaseSource.Delta(400.Volts());
+        var solved = supply.Feed(ThreePhaseLoad.Star(ComplexImpedance.Of(8, 6)));
+
+        var active = solved.TotalPower.Active;        // 12800 W
+        var reactive = solved.TotalPower.Reactive;    // 9600 var
+        var meters = solved.TwoWattmeters();          // their sum is 12800 W
+        var bank = solved.Compensate(50.Hertz(), new Rational(95, 100), PhaseConnection.Delta);
+        #endregion
+
+        Assert.Equal((Expression)12800, active);
+        Assert.Equal((Expression)9600, reactive);
+        Assert.Equal((Expression)12800, meters.Total);
+        Assert.Equal(CompensationStatus.Found, bank.Status);
+
+        // C = (9600 - 12800 tan(acos 0.95)) / (3 * 2 pi 50 * 400^2)
+        var expected = (9600 - (12800 * Math.Tan(Math.Acos(0.95)))) / (3 * 100 * Math.PI * 160000);
+        Assert.Equal(expected, Real.FromExpression(bank.Capacitance!).ToDouble(), 1e-12);
+    }
+
+    [Fact]
+    public void BusFaults()
+    {
+        #region BusFaults
+        var j = (int x) => ComplexImpedance.Of(0, x);
+        var bus = new SequenceNetwork(100.Volts(), j(2), j(2), j(1));
+
+        var ground = bus.Fault(FaultKind.LineToGround).GroundCurrent;   // -60j A
+        var three = bus.Fault(FaultKind.ThreePhase).Currents[0];        // -50j A
+        var turned = Clarke.Transform(10, -5, -5, ClarkeScaling.AmplitudeInvariant);   // alpha = 10
+        #endregion
+
+        Assert.Equal((Expression)(-60), ground.Imaginary);
+        Assert.Equal((Expression)(-50), three.Imaginary);
+        Assert.Equal((Expression)10, turned.Alpha);
+    }
+
+    [Fact]
+    public void ScatteringOfAPad()
+    {
+        #region ScatteringOfAPad
+        CircuitNode a = new("a"), m = new("m"), b = new("b");
+        Circuit pad =
+        [
+            new Resistor("r1", a, m, new Rational(50, 3)),
+            new Resistor("r2", m, Ground, new Rational(200, 3)),
+            new Resistor("r3", m, b, new Rational(50, 3)),
+        ];
+        var s = pad.Scattering(50.Hertz(), 50.Ohms(), (a, Ground), (b, Ground));
+
+        var transmitted = s.S21.Real;      // 1/2: a 6 dB pad
+        var loss = s.InsertionLoss;        // 20 log10 2
+        var passive = s.IsPassive;         // Yes
+        var z = s.ToImpedance()[0, 1];     // 200/3
+        #endregion
+
+        Assert.Equal((Expression)new Rational(1, 2), transmitted);
+        Assert.Equal(20 * Math.Log10(2), Real.FromExpression(loss!).ToDouble(), 1e-9);
+        Assert.Equal(PropertyVerdict.Yes, passive);
+        Assert.Equal((Expression)new Rational(200, 3), z.Real);
+    }
+
+    [Fact]
+    public void MatchingAnAntenna()
+    {
+        #region MatchingAnAntenna
+        var load = ComplexImpedance.Of(10, 0);
+        var match = Matching.LSections(2 * Fn.Pi * 1000000, load, 50.Ohms());
+        var first = match.Solutions[0];
+        var remaining = first.Reflection.SquaredMagnitude;   // 0, from the element values
+        var stub = Matching.SingleStub(load, 50.Ohms(), StubEnd.Open).Solutions[0];
+
+        var chart = new SmithChart(50.Ohms()).AddMatching(first, "L-section");
+        string svg = chart.ToSvg();
+        #endregion
+
+        Assert.Equal(MatchingStatus.Found, match.Status);
+        Assert.Equal((Expression)0, remaining);
+        Assert.Equal((Expression)0, stub.Reflection.SquaredMagnitude);
+        Assert.Contains("L-section", svg, StringComparison.Ordinal);
+    }
 }

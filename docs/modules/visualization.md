@@ -300,7 +300,10 @@ without an exact evaluation. Where the bound is too large and an exponential of 
 also gives an undefined value, because the exact number would have tens of thousands of digits.
 
 `CurveEvaluation.Exact` evaluates every sample at the exact rational value $m \cdot 2^{e}$ of the abscissa with the digits
-of the `EvaluationContext`. Measured on one machine (.NET 10, 400 points, Release, median of 9):
+of the `EvaluationContext`. The work per point is bounded: where an exponential, a power, `sinh` or `cosh` would exceed
+about $e^{5000}$, or the argument of `gamma` or `factorial` 1000, the curve has a gap (also where such a number would
+cancel again, as in $e^{10^4}/e^{10^4}$); $e^{1/\tan x}$ next to 0 is such a place. Other functions are not bounded, user
+functions among them. Measured on one machine (.NET 10, 400 points, Release, median of 9):
 
 | $f$ | Exact | Compiled |
 |---|---|---|

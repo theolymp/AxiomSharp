@@ -859,7 +859,9 @@ a^{g} = c &\iff g = \frac{\ln c}{\ln a} \quad (a > 0,\ a \ne 1,\ c > 0), & g^{p/
 \end{aligned}
 $$
 
-Periodic solutions contain the variable `k`; `Conditions["k"]` is then `integer(k)`. Roots $t_i$ outside the range of $F$
+Periodic solutions contain an integer, normally $k$. If the problem uses $k$ itself, say as a wavenumber or a spring
+constant, the first free letter of $n, m, j, l$ takes its place, so $\sin(x - k) = 0$ has the members $k + n\pi$.
+`SolutionResult.Parameters` names it, and `Conditions` holds `integer` of it under that name. Roots $t_i$ outside the range of $F$
 (e.g. $e^x = -1$, $\sin x = 2$) give no solution; for $g^{2m/q} = c$ both $\pm c^{q/(2m)}$ are returned. The same algorithms
 are available as the solution methods `LinearSolutionMethod`, `QuadraticSolutionMethod`, `PolynomialSolutionMethod`
 (`CanSolve` checks the degree) and `ExponentialSolutionMethod`, `LogarithmicSolutionMethod`, `TrigonometricSolutionMethod`
@@ -988,6 +990,11 @@ $\ln x + x = 3$ gives $W(e^3)$. Where no closed form exists but the real roots c
 the method is `Roots isolated, no closed form`: no values are listed, the steps give the intervals, and
 `SolutionGoal.NumericalSolution` returns the approximations. `No solution found` means undecided, not that there is none.
 
+**An empty list.** It means that there is no solution only if `SolutionResult.HasNoSolution` is true, as for
+$\sec x = 0$. Otherwise the text form writes `[?]`: no method decided, the search was not complete, or the roots have no
+closed form, as for $\Gamma(x) = 2$. Reciprocal waves are solved exactly: $\cot u = c$ gives
+$u = \frac\pi2 - \arctan c + k\pi$, and $\sec$ and $\csc$ are the reciprocals of $\cos$ and $\sin$.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmPlusLinear)]
 
 **Sums of logarithms of numbers.** `Simplify` decides whether $\sum r_i \ln q_i$ (rational $r_i$, rational $q_i > 0$, also
@@ -1093,7 +1100,11 @@ finitely many intervals.
 
 Bounds such as $0 < x < 10$ together with a periodic inequality give finitely many intervals, and a bound may lie on a zero:
 $\sin x > 0$ there is $(0, \pi) \cup (2\pi, 3\pi)$. A bounded domain of the variable serves as such a bound. A bound on one side
-only is refused.
+only, or an interval that does not repeat beside an alternative, gives a mixed result: `InequalityResult.Mixture` is a
+`PeriodicMixture` of the periodic set `Repeating` and the finitely many intervals `Rest`, joined or intersected (`IsUnion`).
+`Contains` decides points; `Solution` throws, since no list of finitely many intervals exists.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicMixtures)]
 
 Without bounds, if every inequality is $a\,F(px+q) + b \mathrel{R} 0$ with one trigonometric $F$, rational $a$ and a constant $b$ that
 $F$ crosses, no root is searched: the ends are $\arcsin$, $\arccos$, $\arctan$ or $\operatorname{arccot}$ of the threshold and
@@ -1415,13 +1426,23 @@ $\operatorname{arccsc}$, $\operatorname{arccot}$ and the cube root are handled i
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#AreaFunctionInequalities)]
 
+$\operatorname{arcoth}$, $\operatorname{arsech}$, $\operatorname{arcsch}$, $\operatorname{arcsec}$ and $\operatorname{arccsc}$ are read by
+`Expression.Parse`, compile to floating point and convert to `Real` as $g(1/x)$; the first three have antiderivatives, such as
+$\int \operatorname{arcsch} x\,dx = x \operatorname{arcsch} x + \operatorname{arsinh} |x|$.
+
 A bounded or half-bounded domain belongs to the answer, so no bounding inequality has to be added. At an end of the domain
 where the slope is unbounded no enclosure can prove a zero, so the equivalent equation in the argument is solved instead:
 $\operatorname{arcosh} u = 0$, $\operatorname{arsech} u = 0$ and $\arccos u = 0$ exactly if $u = 1$, $\arccos u = \pi$ if
 $u = -1$, and $\arcsin u = \pm\tfrac{\pi}{2}$ if $u = \pm 1$. Likewise $\operatorname{arcsch} u = c$ exactly if
-$u = \operatorname{csch} c$ for $c \ne 0$, and never for $c = 0$.
+$u = \operatorname{csch} c$ for $c \ne 0$, and never for $c = 0$. A sum of increasing terms (or of decreasing ones) has at
+most one zero, so a common zero of its terms is the only one: $\operatorname{arcosh} x + \sqrt{x - 1} > 0$ holds on $(1, \infty)$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#DomainEndInequalities)]
+
+Between its poles $\ln|\Gamma|$ is convex, which gives proven enclosures of $\Gamma$, so roots and inequalities with
+`gamma` are certified on bounded ranges that keep away from the poles (register AdvancedFunctions to evaluate it):
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#GammaInequality)]
 
 An arc or area function compared with a number is undone by its inverse after checking that the number lies in the range,
 so the ends are closed forms. Where no closed form is known, a root is proved to exist in an interval and written with `≈`;
@@ -1510,14 +1531,16 @@ multidimensional point sets, not scalar `Domain`s.
 * **Periodic conditions.** An equation with infinitely many solutions, such as $\sin x = \tfrac12$, gives families with an
   integer parameter in `InequalityResult.Families` (with their `Requirements`); `Solution` and `Contains` then throw.
   Inequalities with infinitely many sign changes that do not [repeat with a period](#periodic-inequalities), such as
-  $x \sin x > \tfrac12$, $\sin x^2 > 0$ or $\sin x > \tfrac12$ together with $x > 0$, throw `NotSupportedException`.
+  $x \sin x > \tfrac12$ or $\sin x^2 > 0$, throw `NotSupportedException`.
 * **Periodic sets.** The arguments must be $px+q$ with all $p$ rational, or all $p$ rational multiples of $\pi$, and the common
   period at most 64 of the shortest ones. The work is bounded by the degree in the sine and cosine of the period: above 64
   (`cos(x)^100`) the inequality is refused, and above 8 in one factor (`sin x + sin 10x`) the ends are not searched for
   closed forms. Alternatives (`|`) of equations with families are joined with other families and with finitely many
-  points; requirements of the parameter of one side get a letter of their own. Not solved: alternatives of periodic
-  inequalities without a common period or with a finite set or an interval, and of families with an interval; solve each
-  side on its own. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
+  points; requirements of the parameter of one side get a letter of their own. A single point that a family contains is
+  not named again; where this cannot be proved (an inverse value inside an expression the simplifier does not reduce)
+  the point stays listed. Not solved: alternatives of periodic
+  inequalities without a common period, and families with requirements (such as $\sin x^2 = 0$) together with an interval;
+  solve each side on its own. A mixed result is not combined further with another periodic set of a different kind. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
   to the smallest period are then not reliable.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicEquation)]
@@ -1527,10 +1550,13 @@ Alternatives of such equations and single points give one list of families and p
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicUnions)]
 
 - [`SolverOptions.WorkLimit`](../articles/solving.md#options-for-production-code) counts the work of the built-in exact and numerical methods; it does not interrupt registered methods, custom optimizers or one single large arithmetic operation. A reached limit can lose solutions that were found before it.
-* **Inequalities with functions.** A zero at an end of the domain with an unbounded slope is proved only where the inverse
-  function stands alone, possibly times a constant and plus a constant; in a sum or product of several functions, such as
-  $\arccos x + \operatorname{arcosh}(x + 2) - 2 > 0$, a zero at such an end throws `NotSupportedException`. `gamma` has no interval arithmetic (no enclosure with a proven error
-  bound yet) and throws `UnknownFunctionException`.
+* **Inequalities with functions.** A zero at an end of the domain with an unbounded slope is proved where the inverse
+  function stands alone, possibly times a constant and plus a constant, or where the expression is strictly monotone there:
+  a sum of terms of one direction such as $\operatorname{arcosh} x + \sqrt{x - 1}$. A sum of terms of opposite directions, or
+  a product of several functions, with a zero at such an end throws `NotSupportedException`. `gamma` is enclosed for arguments from $-150$ to $10^{12}$ with one derivative only; a range that reaches
+  a pole, such as $x > 0$, is refused, and a multiple
+  zero of an expression with `gamma` is not proved; other special functions have no interval arithmetic and throw
+  `UnknownFunctionException`.
 * **Step functions.** A box around a jump of `sign`, `floor`, `ceil`, `round`, `frac` or `heaviside` across zero is never
   decided: the certified search reports "and possibly others" and an inequality throws `NotSupportedException`, also where
   the answer is obvious, as for $\lfloor x \rfloor > 2$. The same holds for a jump at an end of the searched range.

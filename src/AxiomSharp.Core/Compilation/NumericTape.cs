@@ -432,6 +432,15 @@ internal sealed class NumericTape
         }
 
         bool numeric = _hasNumeric(name);
+        if (builtIn && !numeric && OfReciprocal(name) is { } of)
+        {
+            // arcoth x = artanh(1/x) and its relatives: the reciprocal first, then the function itself
+            var reciprocal = argument.Exact is { } value && !value.IsZero && Fold(() => Real.One / value, 1 / argument.Approximate, argument.Depth + 1) is { } inverted
+                ? inverted
+                : Emit(Op.Reciprocal, Use(argument));
+            return Function(new FunctionExpression(of, f.Argument), reciprocal);
+        }
+
         if (builtIn && !numeric && Operation(name) is { } op)
         {
             if (argument.Exact is { } x && op != Op.Kronecker && Math.Abs(argument.Approximate) <= (op is Op.Sin or Op.Cos or Op.Tan ? 1e30 : 10_000)
@@ -458,6 +467,17 @@ internal sealed class NumericTape
 
         return Emit(Op.Call, Use(argument), index);
     }
+
+    // the function g with f(x) = g(1/x)
+    private static string? OfReciprocal(string name) => name switch
+    {
+        "arcoth" or "acoth" or "arccoth" => "artanh",
+        "arsech" or "asech" or "arcsech" => "arcosh",
+        "arcsch" or "acsch" or "arccsch" => "arsinh",
+        "asec" or "arcsec" => "arccos",
+        "acsc" or "arccsc" => "arcsin",
+        _ => null,
+    };
 
     private static Op? Operation(string name) => name switch
     {
