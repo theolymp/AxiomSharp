@@ -19,32 +19,10 @@ public static partial class ComplexAnalysis
         private static Rational Abs2(ComplexOf<Rational> z) => z.Re * z.Re + z.Im * z.Im;
 
         internal static ComplexOf<Rational> Exp(ComplexOf<Rational> z, int digits)
-        {
-            var e = RationalMath.Exp(z.Re, digits);
-            if (z.Im.IsZero)
-            {
-                return new ComplexOf<Rational>(e);
-            }
-
-            var (s, c) = RationalMath.SinCos(z.Im, digits);
-            return Round(new ComplexOf<Rational>(e * c, e * s), digits);
-        }
+            => z.Im.IsZero ? new ComplexOf<Rational>(RationalMath.Exp(z.Re, digits)) : ComplexOfRational.Exponential(z, digits);
 
         internal static ComplexOf<Rational> Log(ComplexOf<Rational> z, int digits)
-        {
-            if (z.IsZero)
-            {
-                throw new ArgumentException("log 0 is undefined.");
-            }
-
-            return Round(new ComplexOf<Rational>(RationalMath.Ln(Abs2(z), digits) / 2, RationalMath.Atan2(z.Im, z.Re, digits)), digits);
-        }
-
-        private static ComplexOf<Rational> Sin(ComplexOf<Rational> z, int digits)
-        {
-            var (s, c) = RationalMath.SinCos(z.Re, digits);
-            return Round(new ComplexOf<Rational>(s * RationalMath.Cosh(z.Im, digits), c * RationalMath.Sinh(z.Im, digits)), digits);
-        }
+            => z.IsZero ? throw new ArgumentException("log 0 is undefined.") : ComplexOf<Rational>.Log(z, digits);
 
         /// <summary>
         /// $\Gamma(z)$ for complex $z \notin \{0, -1, -2, \dots\}$: Stirling's series
@@ -65,7 +43,7 @@ public static partial class ComplexAnalysis
             {
                 var pi = RationalMath.Pi(w);
                 var g1 = Gamma(ComplexOf<Rational>.One - z, EvaluationContext.Empty.WithDigits(w));
-                return Round(new ComplexOf<Rational>(pi) / (Sin(new ComplexOf<Rational>(pi) * z, w) * g1), d);
+                return Round(new ComplexOf<Rational>(pi) / (ComplexOf<Rational>.Sin(new ComplexOf<Rational>(pi) * z, w) * g1), d);
             }
             int n = Math.Max(0, (int)Math.Ceiling(d + 10 - z.Re.ToDouble()));
             var zz = z + n;
@@ -117,7 +95,7 @@ public static partial class ComplexAnalysis
                 var one = ComplexOf<Rational>.One - s;
                 var pi = RationalMath.Pi(w);
                 var factor = Exp(s * Log(new ComplexOf<Rational>(2), w), w) * Exp((s - ComplexOf<Rational>.One) * new ComplexOf<Rational>(RationalMath.Ln(pi, w)), w)
-                             * Sin(new ComplexOf<Rational>(pi / 2) * s, w);
+                             * ComplexOf<Rational>.Sin(new ComplexOf<Rational>(pi / 2) * s, w);
                 return Round(factor * Gamma(one, wctx) * RiemannZeta(one, wctx), d);
             }
             double t = Math.Abs(s.Im.ToDouble());

@@ -71,10 +71,12 @@ public class EvaluationExamples
 
         Rational value = f.Evaluate(x.Is(100));                   // 30 digits of 1/e
         double tiny = Fn.Exp(-x).EvaluateDouble(x.Is(100));       // 3.72E-44, not 0
+        Rational same = f.Compile(x).Invoke(100);                 // the compiled form keeps the promise
         #endregion
 
         Assert.True(Rational.Abs(value - RationalMath.Exp(-1, 60)) < new Rational(1, BigInteger.Pow(10, 30)));
         Assert.Equal(Math.Exp(-100), tiny, 1e-58);
+        Assert.True(Rational.Abs(same - value) < new Rational(2, BigInteger.Pow(10, 30)));
     }
 
     [Fact]

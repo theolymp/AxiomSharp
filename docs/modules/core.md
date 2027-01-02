@@ -284,7 +284,7 @@ always a valid fraction:
 `Rational.Log`, `Exp`, `Sin`, `Cos`, `Tan` and the extension `Sqrt` call `RationalMath` with its default accuracy of
 $30$ decimal digits (`RationalMath.DefaultDigits`): exact at the trivial points (and `Sqrt` for squares of rationals),
 otherwise a rational approximation. Use `RationalMath` (`Ln`, `Exp`, `Sin`, `Atan2`, `Sqrt`, `Pi`, ...) to choose the
-accuracy. Expression trees and `ComplexOf<Rational>` use `RationalMath` with `EvaluationContext.Digits`.
+accuracy. Expression trees use `EvaluationContext.Digits`; the complex methods take `digits`, and each part of a result is within $10^{-\text{digits}}$.
 
 The accuracy of roots is absolute (error below $10^{-\text{digits}}$), except for roots below $10^{-5}$: there the digits count
 relative to the size of the root, so that $\sqrt{2\cdot10^{-80}}\approx1.41\cdot10^{-40}$ keeps them instead of becoming $0$.
@@ -362,9 +362,9 @@ Further members: `ComplexOf<Rational>.Zero/One/I`, `Parse`/`TryParse` (`"3-4i"`)
 <xref:AxiomSharp.Core.NumberSystems.ComplexOfRational>), `Magnitude`, `Argument`, `IsImaginary`, `IsOne` and `ToSystemComplex()` /
 `FromSystemComplex(...)` for `System.Numerics.Complex`. The magnitude $|z| = \sqrt{x^2 + y^2}$ is exact when $x^2 + y^2$ is a rational square
 (so $|3 + 4i| = 5$); the argument is $\operatorname{atan2}(y, x)$. Both, and the transcendental functions, are computed
-with `RationalMath`. Each of these functions takes `digits` (1 to 9000, default 30): every part of the result then has an
-absolute error below $10^{-d}$; `z.Abs(digits)` and `z.Arg(digits)` are the forms of `Magnitude` and `Argument`. Guard digits
-are chosen from the size of the value ($|e^{a+ib}| = e^a$) and, for the tangent, from the distance to its poles. Exact are
+from formulas of `RationalMath` functions with [guaranteed accuracy](#guaranteed-accuracy). Each of these functions takes `digits` (1 to 9000, default 30): every part of the result then has an
+absolute error below $10^{-d}$; `z.Abs(digits)` and `z.Arg(digits)` are the forms of `Magnitude` and `Argument`. The working
+precision rises until the bound is met, also near the poles of the tangent; far from the real axis $\tan z$ is $\pm i$. Exact are
 $e^0 = 1$, $\ln 1 = 0$, $\sin 0 = \tan 0 = 0$, $\cos 0 = \cosh 0 = 1$, integer powers with $|w| \le 1000$, square roots which are
 Gaussian rationals and $\arg z = 0$ on the positive axis.
 
@@ -499,7 +499,8 @@ imported, and the original factories (`SetExpression.FiniteSet`, `Matrix.Identit
 
 `Evaluate` returns a value within $10^{-d}$ of the true one ($d$ = 30 unless the context says otherwise), also through a whole
 expression: every step carries a bound of its error, and more working digits are used until the bound is small enough.
-Rational results are exact. `EvaluateDouble` and `Real.ToDouble` keep the *relative* accuracy of a `double`.
+Rational results are exact. `Compile` (exact form) gives the same accuracy; `Compile<T>` computes in the number type `T` and
+promises none. `EvaluateDouble` and `Real.ToDouble` keep the *relative* accuracy of a `double`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#GuaranteedAccuracy)]
 
@@ -1552,7 +1553,7 @@ multidimensional point sets, not scalar `Domain`s.
 
 - [Guaranteed accuracy](#guaranteed-accuracy) is proved for the built-in operators and functions. Registered functions without
   a Lipschitz constant and node types of other modules are compared at two accuracies, which is a check and no proof.
-  `Compile`, `EvaluateStepwise`, quantities with units and complex values do not give the guarantee yet. The bound of the
+  `Compile<T>` gives no guarantee. The bound of the
   Lambert functions rests on the convergence of Newton's method and is checked by tests, not proved.
 - Closed forms are tidied for numbers only: solutions with parameters stay factored, and `1 / (2 / ln(2))` is not turned
   over.

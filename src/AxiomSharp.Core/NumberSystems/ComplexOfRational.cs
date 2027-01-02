@@ -1,5 +1,6 @@
 #nullable enable
 
+using AxiomSharp.Core.Expressions;
 using CQ = AxiomSharp.Core.NumberSystems.ComplexOf<AxiomSharp.Core.NumberSystems.Rational>;
 
 namespace AxiomSharp.Core.NumberSystems;
@@ -37,13 +38,35 @@ public static class ComplexOfRational
     private static long ExpMagnitude(Rational x)
         => x.IsZero ? 0 : Magnitude10(x) <= 4 ? (long)Rational.Ceiling(Rational.Abs(x) * new Rational(4343, 10000)).Numerator + 1 : RationalMath.MaxDigits;
 
-    private static CQ Exponential(CQ z, int digits)
+    // refuses results whose size alone would take more digits than the methods give
+    private static void CheckSize(long magnitude)
     {
-        long m = z.Re.IsPositive ? ExpMagnitude(z.Re) : 0;
-        var e = RationalMath.Exp(z.Re, Working(digits, 0));
-        var w = Working(digits, m);
-        return new(e * RationalMath.Cos(z.Im, w), e * RationalMath.Sin(z.Im, w));
+        if (magnitude > RationalMath.MaxDigits - MaxDigits - 10)
+        {
+            throw new OverflowException("The value is too large to be computed to the requested digits.");
+        }
     }
+
+    // Each part is a formula of constants: its evaluation raises the working precision until the error is below 10^-digits,
+    // whatever is lost by large factors, cancellation or a nearly vanishing denominator.
+    private static Rational Value(Expression e, int digits) => BallEvaluator.Evaluate(e, EvaluationContext.Empty.WithDigits(digits));
+
+    private static Expression C(Rational x) => Expression.Constant(x);
+
+    private static CQ Parts(Expression re, Expression im, int digits) => new(Value(re, digits), Value(im, digits));
+
+    internal static CQ Exponential(CQ z, int digits)
+        => ExponentialOf(C(z.Re), C(z.Im), digits);
+
+    private static CQ ExponentialOf(Expression re, Expression im, int digits)
+    {
+        var e = Fn.Exp(re);
+        return Parts(e * Fn.Cos(im), e * Fn.Sin(im), digits);
+    }
+
+    private static Expression LogModulus(CQ z) => Fn.Ln(C(z.Re * z.Re + z.Im * z.Im)) * C(new Rational(1, 2));
+
+    private static Expression PhaseOf(CQ z) => z.Im.IsZero && z.Re.IsPositive ? C(Rational.Zero) : Fn.Atan2(C(z.Im), C(z.Re));
 
     private static Rational Modulus(CQ z, int digits)
         => RationalMath.Sqrt(z.Re * z.Re + z.Im * z.Im, digits);
@@ -61,47 +84,37 @@ public static class ComplexOfRational
         }
 
         // ln|z| = ln(a^2 + b^2)/2 from the exact square of the modulus
-        return new(RationalMath.Ln(z.Re * z.Re + z.Im * z.Im, digits + 1) / 2, Phase(z, digits));
+        return Parts(LogModulus(z), PhaseOf(z), digits);
     }
 
     // sin(a + ib) = sin a cosh b + i cos a sinh b
     private static CQ Sine(CQ z, int digits)
     {
-        var (w, cosh, sinh) = Hyperbolic(z.Im, digits);
-        return new(RationalMath.Sin(z.Re, w) * cosh, RationalMath.Cos(z.Re, w) * sinh);
+        CheckSize(ExpMagnitude(z.Im));
+        var (a, b) = (C(z.Re), C(z.Im));
+        return Parts(Fn.Sin(a) * Fn.Cosh(b), Fn.Cos(a) * Fn.Sinh(b), digits);
     }
 
     // cos(a + ib) = cos a cosh b - i sin a sinh b
     private static CQ Cosine(CQ z, int digits)
     {
-        var (w, cosh, sinh) = Hyperbolic(z.Im, digits);
-        return new(RationalMath.Cos(z.Re, w) * cosh, -(RationalMath.Sin(z.Re, w) * sinh));
-    }
-
-    private static (int Working, Rational Cosh, Rational Sinh) Hyperbolic(Rational b, int digits)
-    {
-        var w = Working(digits, ExpMagnitude(b));
-        var (up, down) = (RationalMath.Exp(b, w), RationalMath.Exp(-b, w));
-        return (w, (up + down) / 2, (up - down) / 2);
+        CheckSize(ExpMagnitude(z.Im));
+        var (a, b) = (C(z.Re), C(z.Im));
+        return Parts(Fn.Cos(a) * Fn.Cosh(b), -(Fn.Sin(a) * Fn.Sinh(b)), digits);
     }
 
     // tan z = (sin 2a + i sinh 2b)/(cos 2a + cosh 2b); the denominator 2|cos z|^2 is small near the poles
     private static CQ Tangent(CQ z, int digits)
     {
-        var (a, b) = (2 * z.Re, 2 * z.Im);
-        for (long extra = 0; ;)
+        // |tan z -+ i| is about 2 e^(-2|b|), below 10^-(digits + 2) from here on, and ln 10 < 2.31
+        if (Rational.Abs(z.Im) > new Rational((digits + 3) * 231L, 200) + 1)
         {
-            var (w, cosh, sinh) = Hyperbolic(b, Working(digits, extra));
-            var d = RationalMath.Cos(a, w) + cosh;
-            // log10(1/d), if d is told apart from 0 at this precision
-            var small = d.IsPositive && d > Rational.Pow(10, -(w - 3)) ? Magnitude10(1 / d) : w;
-            if (2 * small <= extra)
-            {
-                return new(RationalMath.Sin(a, w) / d, sinh / d);
-            }
-
-            extra = 2 * small + 2;
+            return new(Rational.Zero, z.Im.IsNegative ? -Rational.One : Rational.One);
         }
+
+        var (a, b) = (C(2 * z.Re), C(2 * z.Im));
+        var d = Fn.Cos(a) + Fn.Cosh(b);
+        return Parts(Fn.Sin(a) / d, Fn.Sinh(b) / d, digits);
     }
 
     extension(ComplexOf<Rational> z)
@@ -158,6 +171,7 @@ public static class ComplexOfRational
         public static CQ Exp(CQ z, int digits = RationalMath.DefaultDigits)
         {
             Check(digits);
+            CheckSize(z.Re.IsPositive ? ExpMagnitude(z.Re) : 0);
             return Exponential(z, digits);
         }
 
@@ -208,11 +222,11 @@ public static class ComplexOfRational
                 return w.Re.IsNegative ? CQ.One / result : result;
             }
 
-            // a first value of the exponent gives the size of the result, which scales the error of the logarithm
+            // a first value of the exponent gives the size of the result
             var rough = w * Logarithm(z, 10 + (int)(Magnitude10(w.Re) + Magnitude10(w.Im)));
-            var size = rough.Re.IsPositive ? ExpMagnitude(rough.Re) : 0;
-            var working = Working(digits, size + Magnitude10(w.Re) + Magnitude10(w.Im));
-            return Exponential(w * Logarithm(z, working), digits + 1);
+            CheckSize(rough.Re.IsPositive ? ExpMagnitude(rough.Re) : 0);
+            var (length, angle) = (LogModulus(z), PhaseOf(z));
+            return ExponentialOf(C(w.Re) * length - C(w.Im) * angle, C(w.Re) * angle + C(w.Im) * length, digits);
         }
 
         /// <summary>Principal complex square root, exact if it is a Gaussian rational ($\sqrt{3 + 4i} = 2 + i$).</summary>
@@ -225,14 +239,13 @@ public static class ComplexOfRational
             }
 
             // u^2 - v^2 = a and 2uv = b; exact whenever the root is a Gaussian rational
-            var w = Working(digits, (Magnitude10(z.Re) + Magnitude10(z.Im) + 1) / 2);
-            var s = RationalMath.Sqrt((Modulus(z, w) + Rational.Abs(z.Re)) / 2, w);
-            if (z.Re >= 0)
-            {
-                return new(s, z.Im / (2 * s));
-            }
-
-            return new(Rational.Abs(z.Im) / (2 * s), z.Im < 0 ? -s : s);
+            var half = C(new Rational(1, 2));
+            var modulus = Fn.Sqrt(C(z.Re * z.Re + z.Im * z.Im));
+            var u = Fn.Sqrt((modulus + C(Rational.Abs(z.Re))) * half);
+            var v = C(Rational.Abs(z.Im)) * half / u;
+            return z.Re >= 0
+                ? Parts(u, z.Im.IsNegative ? -v : v, digits)
+                : Parts(v, z.Im < 0 ? -u : u, digits);
         }
 
         /// <summary>$\sin z = (e^{iz} - e^{-iz})/(2i)$.</summary>

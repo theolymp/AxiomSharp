@@ -262,7 +262,8 @@ More methods (series, boundary value problems, partial differential equations) a
 ## Solving with units
 
 With the [Units](../modules/units.md) module (`using AxiomSharp.Units.Solving;`) values carry their unit. The equations are checked before anything is
-computed, so a length plus a time is an error and not a number:
+computed, so a length plus a time is an error and not a number. Irrational values have 30 correct digits relative to their size,
+so the answer is the same whether it is asked for in metres, nanometres or kilometres:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitSolverExamples.cs#ValuesWithUnits)]
 

@@ -150,7 +150,7 @@ internal static class Approximation
 
         try
         {
-            return ConstantExpression.Approximately(e.Evaluate(30));
+            return ConstantExpression.Approximately(BallEvaluator.EvaluateRelative(e, EvaluationContext.Empty, 30));
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
         {

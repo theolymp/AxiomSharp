@@ -388,7 +388,8 @@ public abstract partial record Expression
     /// Compiles the expression into a function of the given variables in this order, so it can be called
     /// positionally without names or dictionaries: <c>var f = expr.Compile(x, y); f.Invoke(2, 3)</c>.
     /// Free variables that are not parameters must be supplied through an overload with a context.
-    /// It computes with exact fractions, which is much slower than a fixed number type: where rounded results are enough,
+    /// It computes with exact fractions and has the accuracy of <c>Evaluate</c>, which is much slower than a fixed number type:
+    /// where rounded results are enough,
     /// use <c>Compile&lt;double&gt;</c> (see <see cref="Compile{T}(Expression[])"/>).
     /// </summary>
     public CompiledExpression Compile(params Expression[] parameters)
@@ -409,8 +410,9 @@ public abstract partial record Expression
 
     /// <summary>
     /// Compiles into a fast function of the type <typeparamref name="T"/>: <c>var f = expr.Compile&lt;double&gt;(x);</c>.
-    /// Constants are rounded once; all further arithmetic is that of <typeparamref name="T"/>, so results are rounded
-    /// values and special cases give infinities or NaN. Exact results come from <see cref="Compile(Expression[])"/>.
+    /// Constants are rounded once; all further arithmetic is that of <typeparamref name="T"/> (plain IEEE for
+    /// <see cref="double"/> and <see cref="float"/>), so results are rounded values without a guaranteed accuracy, errors can
+    /// grow from step to step and special cases give infinities or NaN. Exact results come from <see cref="Compile(Expression[])"/>.
     /// </summary>
     /// <typeparam name="T"><see cref="double"/>, <see cref="float"/>, <see cref="Half"/> or <see cref="decimal"/>.</typeparam>
     public CompiledFunction<T> Compile<T>(params Expression[] parameters)
@@ -455,6 +457,10 @@ public abstract partial record Expression
     /// carried out per step (innermost first, left to right). Also records into an active
     /// <see cref="Steps"/> recording.
     /// </summary>
+    /// <remarks>
+    /// The value of a step is <c>Evaluate</c> of the part of the formula it stands for, so the last value has the accuracy of
+    /// <see cref="EvaluationContext.Digits"/>; the values shown between are rounded and need not combine to it digit by digit.
+    /// </remarks>
     public Solution<Rational> EvaluateStepwise(params ReadOnlySpan<Binding> bindings)
         => EvaluateStepwise(EvaluationContext.Of(bindings));
 
@@ -496,10 +502,12 @@ public abstract partial record Expression
             Record(new DerivationStep($"Substitute {text}", current));
         }
 
+        // each value comes from the part of the substituted expression it stands for, so rounding does not add up
+        var substituted = current;
         bool approximate = false;
         while (current is not ConstantExpression)
         {
-            var (next, reduced, value, isApprox) = ReduceInnermost(current, context);
+            var (next, reduced, value, isApprox) = ReduceInnermost(current, substituted, context);
             approximate |= isApprox;
             current = next;
             Record(new DerivationStep($"Compute {reduced.ToLatex()} = {LatexFormatter.Format(value)}", current,
@@ -509,10 +517,13 @@ public abstract partial record Expression
         return new Solution<Rational>(((ConstantExpression)current).Value, derivation);
     }
 
-    // Finds the leftmost innermost node whose children are all constants, evaluates it and returns the new tree.
-    private static (Expression Result, Expression Reduced, Rational Value, bool Approximate) ReduceInnermost(Expression e, EvaluationContext context)
+    // Finds the leftmost innermost node whose children are all constants, evaluates the part of the substituted expression
+    // at the same place and returns the new tree.
+    private static (Expression Result, Expression Reduced, Rational Value, bool Approximate) ReduceInnermost(Expression e,
+        Expression original, EvaluationContext context)
     {
         var children = e.GetChildren();
+        var originals = original.GetChildren();
         for (int i = 0; i < children.Count; i++)
         {
             if (children[i] is ConstantExpression)
@@ -520,15 +531,18 @@ public abstract partial record Expression
                 continue;
             }
 
-            var (child, reduced, value, approx) = ReduceInnermost(children[i], context);
+            var (child, reduced, value, approx) = ReduceInnermost(children[i], originals[i], context);
             var copy = children.ToArray();
             copy[i] = child;
             return (e.WithChildren(copy), reduced, value, approx);
         }
 
-        var result = e.Evaluate(context);
-        bool approximate = e is FunctionExpression || (e is PowerExpression { Right: ConstantExpression { Value.IsInteger: false } });
-        approximate &= !result.Denominator.IsOne && result.Denominator.GetBitLength() > 64 && result.Denominator.IsPowerOfTwo;
+        var result = original.Evaluate(context);
+        bool rounded = e is FunctionExpression || (e is PowerExpression { Right: ConstantExpression { Value.IsInteger: false } });
+        bool approximate = rounded && !result.Denominator.IsOne && result.Denominator.GetBitLength() > 64
+            && result.Denominator.IsPowerOfTwo;
+        // a value below the accuracy is shown as 0
+        approximate |= result.IsZero && !original.EvaluateBall(new BallState(context, context.Digits, context.Digits)).IsExact;
         return (new ConstantExpression(result), e, result, approximate);
     }
 
@@ -575,10 +589,12 @@ public sealed class VariableSet(IReadOnlyList<VariableExpression> variables) : I
 /// Rational a = f.Invoke(2, 3);          // 7
 /// Func&lt;Rational, Rational, Rational&gt; g = f.ToFunc2();
 /// </code>
-/// Core node types are compiled to closures; other node types are evaluated through their
-/// <see cref="Expression.Evaluate(IReadOnlyDictionary{string, Rational})"/> with the bound parameters.
+/// A call gives the value of <see cref="Expression.Evaluate(IReadOnlyDictionary{string, Rational})"/> with the same accuracy:
+/// rational operations are exact; where functions, roots or π take part, every step carries a bound of its error, and the call
+/// continues with more working digits when the bound is too large (<see cref="AccuracyException"/> if it cannot be met).
+/// Core node types are compiled to closures; other node types are evaluated through the expression.
 /// </remarks>
-public sealed class CompiledExpression
+public sealed partial class CompiledExpression
 {
     private readonly Func<Rational[], Rational> _body;
     private readonly EvaluationContext _context;
@@ -635,7 +651,7 @@ public sealed class CompiledExpression
         }
 
         _sharing = sharing ?? Sharing.Of([expression], _context);
-        _body = Build(expression, index);
+        _body = ExactOnly(expression, index) ? Build(expression, index) : Guaranteed(expression, index);
     }
 
     /// <summary>
@@ -765,30 +781,6 @@ public sealed class CompiledExpression
         return once;
     }
 
-    // Values by argument, up to a bound that keeps the memory of a long run small.
-    private static Func<Rational[], Rational> Cached(Func<Rational, Rational> function, Func<Rational[], Rational> argument)
-    {
-        const int Capacity = 4096;
-        var values = new ConcurrentDictionary<Rational, Rational>();
-        int count = 0;
-        return a =>
-        {
-            var x = argument(a);
-            if (values.TryGetValue(x, out var known))
-            {
-                return known;
-            }
-
-            var value = function(x);
-            if (Volatile.Read(ref count) < Capacity && values.TryAdd(x, value))
-            {
-                Interlocked.Increment(ref count);
-            }
-
-            return value;
-        };
-    }
-
     private sealed record Memo(Rational[] Arguments, Rational Value);
 
     // The last value together with the argument array it belongs to (one reference, so concurrent calls cannot mix them up).
@@ -882,40 +874,9 @@ public sealed class CompiledExpression
             var o = Build(((NegateExpression)e).Operand, index);
             return a => -o(a);
         }
-        if (t == typeof(PowerExpression))
-        {
-            var p = (PowerExpression)e;
-            var b = Build(p.Left, index);
-            if (p.Right is ConstantExpression { Value.IsInteger: true } k && k.Value.Numerator >= int.MinValue && k.Value.Numerator <= int.MaxValue)
-            {
-                int n = (int)k.Value.Numerator;
-                return a => Rational.Pow(b(a), n);
-            }
-            var x = Build(p.Right, index);
-            int digits = ctx.Digits;
-            return a => RationalMath.Pow(b(a), x(a), digits);
-        }
-        if (t == typeof(FunctionExpression) && !EvaluationContext.IsLambert(((FunctionExpression)e).FunctionName))
-        {
-            var f = (FunctionExpression)e;
-            var arg = Build(f.Argument, index);
-            var name = f.FunctionName;
-            return _cacheFunctions && ctx.IsBuiltIn(name)
-                ? Cached(x => ctx.CallFunction(name, x), arg)
-                : a => ctx.CallFunction(name, arg(a));
-        }
-
-        // Unknown node type: evaluate through the normal API with the parameters bound by name.
-        var names = index.OrderBy(p => p.Value).Select(p => p.Key).ToArray();
-        return a =>
-        {
-            var c = ctx;
-            for (int i = 0; i < names.Length; i++)
-            {
-                c = c.With(names[i], a[i]);
-            }
-
-            return e.Evaluate(c);
-        };
+        var p = (PowerExpression)e;
+        var @base = Build(p.Left, index);
+        int n = (int)((ConstantExpression)p.Right).Value.Numerator;
+        return a => Rational.Pow(@base(a), n);
     }
 }

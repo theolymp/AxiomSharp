@@ -60,7 +60,8 @@ public static class VariableUnits
 
         /// <summary>
         /// The value with its unit: <c>(m * v * v / 2).Evaluate(m.Is(2.Kilograms()), v.Is(3.MetersPerSecond()))</c> is 9 J. The same holds for a
-        /// derivative: <c>s.Differentiate(t).Evaluate(...)</c>. Irrational results are accurate to the default digits.
+        /// derivative: <c>s.Differentiate(t).Evaluate(...)</c>. Irrational results have the default number
+        /// of correct digits whatever their size: an error below $10^{-30}$ and below $10^{-30}$ times the value.
         /// </summary>
         /// <exception cref="DimensionalAnalysisException">The units do not fit together.</exception>
         public Quantity Evaluate(params Given[] given)
@@ -77,7 +78,7 @@ public static class VariableUnits
             }
 
             var dimensions = new UnitInference(values).DimensionsOf(expression)!.Value;
-            return Quantity.FromSI(UnitSolver.Insert(expression, values).Evaluate(), dimensions);
+            return Quantity.FromSI(UnitSolver.Value(UnitSolver.Insert(expression, values)), dimensions);
         }
 
         /// <summary>The declared unit of this variable, or <c>null</c>.</summary>
@@ -261,6 +262,9 @@ public static class UnitSolver
         };
     }
 
+    // The number of a quantity: accurate relative to its size, so the digits do not depend on the unit it is expressed in.
+    internal static Rational Value(Expression e) => BallEvaluator.EvaluateRelative(e, EvaluationContext.Empty);
+
     private static Expression SIValue(Expression number, PhysicalUnit unit) => ((number + unit.Offset) * unit.FactorExpression).Simplify();
 }
 
@@ -292,7 +296,7 @@ public sealed class QuantitySolution
     public IReadOnlyList<Quantity> All(VariableExpression unknown)
         => Numbers.Points.FirstOrDefault(p => p[unknown].GetSymbols().Count > 0) is { } open
             ? throw new InvalidOperationException($"{unknown} = {open[unknown]} contains letters: use Exact({unknown}) or add conditions.")
-            : [.. Numbers.Points.Select(p => new Quantity(p[unknown].Evaluate(), UnitOf(unknown)))];
+            : [.. Numbers.Points.Select(p => new Quantity(UnitSolver.Value(p[unknown]), UnitOf(unknown)))];
 
     /// <summary>
     /// The exact values of an unknown in its declared unit or in SI units, for example $\sqrt 2\ \mathrm{m}$. Letters without a value stand for
@@ -302,7 +306,7 @@ public sealed class QuantitySolution
         => [.. Numbers.Points.Select(p => new Quantity<Expression>(p[unknown], UnitOf(unknown)))];
 
     /// <summary>The smallest or largest value, in SI units; <c>null</c> without an objective or without an optimum.</summary>
-    public Quantity? Value => Numbers.Value is { } v && _goal is { } d ? Quantity.FromSI(v.Evaluate(), d) : null;
+    public Quantity? Value => Numbers.Value is { } v && _goal is { } d ? Quantity.FromSI(UnitSolver.Value(v), d) : null;
 
     private PhysicalUnit UnitOf(VariableExpression unknown) => _units.TryGetValue(unknown.Symbol, out var unit) ? unit
         : throw new ArgumentException($"{unknown} is not an unknown of the problem.", nameof(unknown));

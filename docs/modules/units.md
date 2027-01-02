@@ -741,6 +741,9 @@ torque is not an energy, `Hz` is not an angular frequency, a scale temperature i
 
 ## Limitations and known issues
 
+- `UnitSolver` values are accurate relative to their size. A value below $10^{-1000}$ in SI units that is not told apart from 0
+  with more than 2000 digits counts as 0; so an identity that the library does not recognize still gives $0$. Conversions between units that change the power of $\pi$ are
+  still rounded to a fixed number of digits.
 - A `Quantity` marked `IsApproximate` prints decimals after `≈`. The mark survives unit conversion, sums, products and
   powers, into a typed quantity (`Si<TKind>`) and into a formula solved with it; formulas that read `Value` and build a new
   quantity do not carry it.

@@ -60,8 +60,8 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     /// is a check, not a proof.
     /// </para>
     /// <para>
-    /// <c>Compile</c>, <c>EvaluateStepwise</c>, quantities with units and complex values do not give this guarantee: they compute
-    /// each step with the accuracy of the context (or of the number type) and errors can grow from step to step.
+    /// <c>Compile</c> and the last value of <c>EvaluateStepwise</c> keep the same promise. <c>Compile&lt;T&gt;</c> computes in the
+    /// number type <c>T</c> and promises no accuracy.
     /// </para>
     /// </remarks>
     public int Digits { get; }

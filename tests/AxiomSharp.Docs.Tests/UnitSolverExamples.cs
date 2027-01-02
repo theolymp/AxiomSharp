@@ -22,10 +22,14 @@ public class UnitSolverExamples
 
         var early = Solver.Solve([(s, v * t)], [s], v.Is(72.KilometersPerHour()), t.Is(Quantity.Parse("90 min")));
         var distance = early[s];                                  // 108000 m
+
+        var (p, q) = (Var.New(), Var.New());                                                     // 1E-70 m, not 0
+        var tiny = (p * Fn.Sin(p / q)).Evaluate(p.Is(Quantity.Parse("1e-26 nm")), q.Is(1.Meters()));
         #endregion
 
         Assert.Equal("1800 s", time.ToString());
         Assert.Equal("108000 m", distance.ToString());
+        Assert.Equal(1e-70, tiny.ToSI().Value.ToDouble(), 1e-82);
     }
 
     [Fact]

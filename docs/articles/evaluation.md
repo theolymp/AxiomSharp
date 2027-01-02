@@ -68,6 +68,9 @@ unless the expression calls a function added by the caller. This form computes w
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#Stepwise)]
 
+The value of each step is computed from the part of the formula it stands for, so the last one is the value of `Evaluate`,
+with its guaranteed accuracy. Values shown between are rounded (`IsApproximate`).
+
 The steps render as plain text (`ToString()`), Markdown (`ToMarkdown()`), a LaTeX `aligned` block (`ToLatex()`), a numbered list in Typst
 (`ToTypst()`) or an aligned MathML table (`ToMathMl()`).
 

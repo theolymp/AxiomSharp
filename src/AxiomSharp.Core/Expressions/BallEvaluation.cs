@@ -103,6 +103,63 @@ internal static class BallEvaluator
         return ball.Error <= target ? ball.Value : Refine(e, state, ball, target).Value;
     }
 
+    /// <summary>
+    /// The value with an error below 10^-digits and below 10^-digits times its size, so a tiny value keeps its digits;
+    /// 0 where it is proved, where the value is below 10^-1000 and not told apart from 0 with more than 2000 digits
+    /// (an identity the library does not recognise), or as the value of a function without a proved bound.
+    /// </summary>
+    public static Rational EvaluateRelative(Expression e, IReadOnlyDictionary<string, Rational> variables,
+        int digits = RationalMath.DefaultDigits)
+    {
+        variables = EvaluationContext.For(variables).WithWorkingDigits(digits);
+        var state = new BallState(variables, digits, digits);
+        var target = Target(digits);
+        var ball = e.EvaluateBall(state);
+        if (IsRelative(ball))
+        {
+            return ball.Value;
+        }
+
+        if (ball.IsProved && ProvesEqual(e, Rational.Zero, state))
+        {
+            return Rational.Zero;
+        }
+
+        int limit = Math.Max(SignDigits, 2 * digits + 2000);
+        for (int work = digits, round = 0; ; round++)
+        {
+            var wanted = ball.IsUnknown || ball.Value.IsZero
+                ? 2.0 * work
+                : work + Math.Ceiling((ball.Error - target - Math.Min(0, Ball.Lower(ball.Value))) / BitsPerDigit) + 5;
+            work = (int)Math.Clamp(wanted, work + 1, limit);
+            ball = Widened(e, state.At(work));
+            if (IsRelative(ball))
+            {
+                return ball.Value;
+            }
+
+            // a function without a proved bound gets no more digits than its absolute accuracy is worth
+            if (!ball.IsUnknown && (ball.IsOpaque || !ball.IsProved) && ball.Error <= target + 10 && (round >= 3 || work >= limit))
+            {
+                return ball.Value;
+            }
+
+            if (work >= limit)
+            {
+                // the value is not larger than about its error here, otherwise it would have been accepted above
+                if (!ball.IsUnknown && ball.Error <= Target(1000 + digits))
+                {
+                    return Rational.Zero;
+                }
+
+                throw new AccuracyException($"{Name(e)} is not told apart from 0 with {work} digits.");
+            }
+        }
+
+        bool IsRelative(Ball b)
+            => b.IsExact || (!b.Value.IsZero && b.Error <= target + Math.Min(0, Ball.Lower(b.Value)));
+    }
+
     /// <summary>The nearest double up to about one unit in the last place; 0 below the smallest double.</summary>
     public static double EvaluateDouble(Expression e, IReadOnlyDictionary<string, Rational> variables)
     {
@@ -360,7 +417,11 @@ internal static class BallEvaluator
     // The divisor of a quotient, which is evaluated first and must be told apart from 0.
     public static Ball Divisor(Expression divisor, in BallState state)
     {
-        var b = Child(divisor, state);
+        return Checked(divisor, Child(divisor, state), state);
+    }
+
+    public static Ball Checked(Expression divisor, in Ball b, in BallState state)
+    {
         var nearZero = !b.IsExact && (b.IsUnknown || b.Value.IsZero || Ball.Lower(b.Value) < b.Error + 1);
         if (nearZero && !b.IsOpaque)
         {
@@ -407,6 +468,11 @@ internal static class BallEvaluator
     {
         var b = Child(@base, state);
         var y = Child(exponent, state);
+        return Power(@base, b, y, state);
+    }
+
+    public static Ball Power(Expression @base, in Ball b, in Ball y, in BallState state)
+    {
         var flags = b.Flags | y.Flags;
         if (b.IsUnknown || y.IsUnknown)
         {

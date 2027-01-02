@@ -4,7 +4,7 @@ Two forms of `Compile` turn an expression into a function of positional argument
 
 | You need | Use | Arithmetic |
 |---|---|---|
-| exact results, proofs, further symbolic work | `expr.Compile(x, y)` | exact fractions, irrational values to the requested digits |
+| exact results, proofs, further symbolic work | `expr.Compile(x, y)` | exact fractions; irrational values with the guaranteed accuracy of `Evaluate` |
 | speed where rounded results are enough | `expr.Compile<double>(x, y)` (`float`, `Half`) | that of the type |
 | decimal results for arithmetic, such as amounts of money | `expr.Compile<decimal>(x, y)` | 28 to 29 significant digits |
 
