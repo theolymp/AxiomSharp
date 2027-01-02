@@ -37,6 +37,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Core] Two waves of equal amplitude and slope with letters, such as `sin(x+k) - cos(x-k) = 0`, are solved with a
   `Requirements` entry for the values of the letters at which every x is a solution.
 - [Core] Mixtures of periodic sets and intervals are intersected when the intervals cover the parts that differ.
+- [Circuits] Per-unit bases with exact conversion and transformers (`PerUnitBase`), load flow by Newton's method with the
+  exact two-bus case (`LoadFlow`).
+- [Circuits] DC motor with static friction, resisting or driving loads (`LoadKind`) and a start in phases with exact breakaway (`DcMotor`) and induction machine (`InductionMachine`).
+- [Circuits] Buck, boost and buck-boost converters with periodic steady state (`SwitchedConverter`) and PWM spectra.
 
 ### Changed
 
@@ -48,10 +52,26 @@ with a pre-release suffix while the API is still settling. Every change that rea
   instead of a search over sets of approximate roots: the characteristic polynomial of a path with 30 vertices takes
   milliseconds instead of more than a minute, and factors of high degree are no longer left unproven.
 - [AlgebraicStructures] `RationalPolynomials.Factor` shares this routine.
+- [Core] What cannot be decided is no longer claimed: `Condition.Decide` gives `null`, `Condition.Holds` throws
+  `AccuracyException`, a solver keeps the condition as a requirement or falls back to another method.
+- [Core] An evaluation that cannot reach its accuracy throws `AccuracyException` (an `ArithmeticException`). Registered
+  functions and `FunctionRegistry.Register`/`EvaluationContext.WithFunction` accept a Lipschitz constant for a proved bound.
 
 ### Fixed
 
 - [Core] Solution families with letters are written as plain sums, `k + 2 * n * pi` instead of `-(-k - 2 * n * pi)`.
+- [Core] A small value no longer counts as 0: `exp(-1000) > 0` is decided, `Condition.Holds`, roots, domain and guard
+  checks and inequalities use one sign test (proved positive, zero, negative, or undecided).
+- [Calculus] Identity tests and signs of sequences treat `exp(-200) sin x` as not identically 0.
+- [Core] `Evaluate` keeps its accuracy through whole expressions: `exp(-100)*exp(99)` gave 0, `exp(-60)*exp(59)` 0.3733.
+  Every step carries an error bound and the working digits grow until it is small enough; `EvaluateDouble` and
+  `Real.ToDouble` keep relative accuracy.
+- [Core] Values next to poles are accurate: `tan`, `cot`, `sec`, `csc`, `coth` and `csch` add working digits where the
+  inner value is tiny (`csc(1e-20)` was wrong in the last ten digits), and `arsinh` of a large negative number no longer
+  cancels. Every kernel of `RationalMath` states its error bound.
+- [Physics] [Visualization] Mohr's circles keep the axis numbers clear of the principal stresses; the edges of a drawn code
+  tree no longer cross the numbers in its nodes.
+- [Core] `tanh` and `coth` of a large argument answer at once: `tanh(39186) > 0` took several seconds.
 
 ## [0.1.0-alpha.48] - 2027-01-02
 
