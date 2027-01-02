@@ -7,6 +7,52 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Statistics] Source coding (`DiscreteSource<T>`: r-ary Huffman, Shannon-Fano-Elias, arithmetic coding, unique
+  decodability) and dictionary compression (`Lz77`, `Lz78`, `Lzw`).
+- [Statistics] Modulation: exact constellations with error rates, link budget, Gaussian channel capacity, raised cosine
+  pulse and eye diagram. Statistics now uses Physics.
+- [AlgebraicStructures] Convolutional codes with exact transfer function and Viterbi decoding; LDPC codes with bit
+  flipping and sum-product decoding.
+- [Visualization] `CommunicationPlots`: code tree, trellis, noisy constellation, error rate curves, eye diagram.
+  Visualization now uses AlgebraicStructures.
+- [Core] Letters in the shift of trigonometric equations and inequalities (`ShiftedPeriodicSet`), nested mixtures of
+  periodic sets and intervals, and `gamma(x+h) = c` with exact integer roots.
+- [Core] Quotients of logarithms of powers of one base are simplified to rational numbers.
+- [AdvancedFunctions] Fast `double` algorithms for Bessel functions of integer order, gamma, lnGamma, erf and erfc,
+  also in `Compile<double>`.
+- [Optics] `ThinFilm.Reflectance` and `Transmittance` over spans of wavelengths.
+- [Earth] `GeographicPosition.DistancesTo` for many points in `double`.
+- [Physics] `MechanicalSimulator<T>.Fork()` for further runs without compiling again.
+- [Physics] Decay chains with exact amounts over time, equilibrium and dating (`Nuclide`, `DecayChain`); special relativity
+  (`FourMomentum`, `LorentzTransformation`, `Worldline`, two-body decay and threshold energy); stress and strain
+  (`StressTensor`, Mohr circle, von Mises and Tresca, strain rosettes, `IsotropicMaterial`); SVG drawings.
+- [Chemistry] Hueckel method (`PiSystem`), isotope patterns (`IsotopePattern`), exact point groups (`PointGroup`) and
+  crystals with structure factors and powder patterns (`CrystalLattice`, `Crystal`).
+- [Biology] X-linked crosses, pedigree probabilities (`PedigreeAnalysis`), chi-square test of offspring counts and Punnett
+  squares.
+- [Core] `gamma(x+h) = c` on `x + h > 0` is also solved for `c < 1` (two certified roots or a proven empty set), and
+  `gamma(g) = 0` is proven to have no solution.
+- [Core] Two waves of equal amplitude and slope with letters, such as `sin(x+k) - cos(x-k) = 0`, are solved with a
+  `Requirements` entry for the values of the letters at which every x is a solution.
+- [Core] Mixtures of periodic sets and intervals are intersected when the intervals cover the parts that differ.
+
+### Changed
+
+- [AdvancedFunctions] The `double` Bessel functions of integer order no longer run the exact series; they are much faster
+  and have an absolute instead of a correctly rounded accuracy near zeros.
+- [Core] Solutions with a letter as slope are written as `(2*n*pi - m)/k`, without doubled signs.
+- [Core] The refusal of inequalities with letters in trigonometric arguments names the reason.
+- [Core] Factorisation over Q works modulo primes with Hensel lifting and recombination (degree sets, lattice reduction)
+  instead of a search over sets of approximate roots: the characteristic polynomial of a path with 30 vertices takes
+  milliseconds instead of more than a minute, and factors of high degree are no longer left unproven.
+- [AlgebraicStructures] `RationalPolynomials.Factor` shares this routine.
+
+### Fixed
+
+- [Core] Solution families with letters are written as plain sums, `k + 2 * n * pi` instead of `-(-k - 2 * n * pi)`.
+
 ## [0.1.0-alpha.48] - 2027-01-02
 
 ### Added
