@@ -13,16 +13,31 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Core] Comparisons without variables are settled by the proven range of `tanh`, `erf`, `erfc`, `exp`, `arctan`,
   logistic quotients and by `exp(x)` against `ln c` before any digits are computed: `tanh(39186) > 1` is false instead of
   undecided, and towers of exponentials answer in milliseconds instead of seconds.
+- [Visualization] `SvgPlot.Colors` (`SvgColors`): dark, page-following and transparent SVG plots.
+- [Optimization] `ScheduleChartOptions`: width and text size of Gantt charts.
+- [Logic] State diagrams mark states and transitions (`StateDiagramOptions`, `DiagramStep` for a step of a run) and can be laid
+  out for a narrow display.
 
 ### Changed
 
 - [Core] `ParametricPeriodicSet` joins neighbouring cases that one formula describes and writes intervals that move with the second shift by that shift; the sets are unchanged.
+- SVG drawings of all modules shrink with a narrower container (`max-width:100%`) instead of being cut off.
+- [Circuits] Switched converters: the steady state reuses the flows it has computed and finds the end of conduction and the
+  extremes with fewer evaluations; the drawings of current and voltage are sampled in `double`. Results agree within the requested digits,
+  discontinuous conduction is about four times faster. A steady state allocates
+  between a sixth and a half of the memory it did, a drawing 12 to 17 kB instead of 3 to 5 MB.
+- [Units] Results of inductance, conductance, inductance per length and capacitance per length carry `H`, `S`, `H/m` and `F/m`
+  instead of base units.
+- [Circuits] `ConverterAnalysis`, `InductionPoint` and `BreakdownPoint` print their values with units, long exact values rounded
+  to four digits and marked with ≈; the properties stay exact.
 
 ### Fixed
 
 - [Core] `Rational.Parse`/`TryParse` with `NumberStyles` read decimals, exponents and group separators of the culture
   exactly; `"1.443"` and `"1e-25"` were refused. Without a style they read the literals their documentation promised.
 - [Core] [Units] Exponents of parsed numbers are bounded, so a short text cannot allocate gigabytes.
+- [Core] Rounded forms of values outside the range of `double` (approximate constants, their LaTeX, roots in solver steps,
+  `"G6"` of a `Rational`) showed `∞` or 0.
 
 ## [0.1.0-alpha.51] - 2027-01-02
 
