@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.51] - 2027-01-02
+
 ### Added
 
 - [Logic] State machines (Moore and Mealy) over objects or enums: simulation, minimisation, equivalence with a shortest
@@ -2207,7 +2209,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.50...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.51...HEAD
+[0.1.0-alpha.51]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.50...v0.1.0-alpha.51
 [0.1.0-alpha.50]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.49...v0.1.0-alpha.50
 [0.1.0-alpha.49]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.48...v0.1.0-alpha.49
 [0.1.0-alpha.48]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.47...v0.1.0-alpha.48
