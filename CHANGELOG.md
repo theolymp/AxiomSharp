@@ -21,6 +21,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Units] `PhysicalUnit.Known` lists the units of a dimension and marks conversions with pi.
 - [Core] `.Exact` on whole and decimal numbers: `0.Exact.Meters()` is an exact length.
 - [Finance] `Money` formats with `N` (digit groups) and `F` according to a culture.
+- [Core] Periodic inequalities with parameters, described by cases as a `ParametricPeriodicSet`: a shift next to a bound,
+  two different shifts and a letter in front of the variable, such as `sin(k x) > 0`.
+- [FunctionalAnalysis] Affine arithmetic: `AffineForm` with shared `NoiseSymbol` objects, and `AffineArithmetic.Bound` for
+  expressions over boxes, intersected with interval arithmetic.
+- [Algorithms] Suffix arrays (`SuffixArray`): linear induced sorting, common prefixes, pattern search, number of distinct
+  substrings, longest repeated and common substring; Burrows-Wheeler transform and its inverse.
+
+### Fixed
+
+- [Core] A family of roots divided by a negated letter is written with the sign in the numerator.
+- [Core] Periods without a rational quotient are named as the reason of a refusal.
 
 ## [0.1.0-alpha.50] - 2027-01-02
 
