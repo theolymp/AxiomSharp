@@ -7,6 +7,21 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Logic] State machines (Moore and Mealy) over objects or enums: simulation, minimisation, equivalence with a shortest
+  distinguishing input word, binary, Gray and one-hot encodings, next-state, flip-flop and output equations with unused
+  codes, state diagram as SVG.
+- [Logic] Reduced ordered binary decision diagrams (`Bdd`, `BddSpace`): operations, exact model count, equivalence,
+  quantification, variable order and sifting, conversion from and to formulas, drawing.
+- [Circuits] Synthesis of state machines into gates and D, T or JK registers with Verilog and VHDL export.
+- [Circuits] Stuck-at faults of gate networks: test patterns by SAT, proof of redundancy, small test sets with coverage.
+- [Optimization] Scheduling with quantities: periodic tasks (rate monotonic, deadline monotonic, earliest deadline first),
+  response-time analysis, Gantt charts, critical path with slack, Johnson's rule. Optimization now references Units.
+- [Units] `PhysicalUnit.Known` lists the units of a dimension and marks conversions with pi.
+- [Core] `.Exact` on whole and decimal numbers: `0.Exact.Meters()` is an exact length.
+- [Finance] `Money` formats with `N` (digit groups) and `F` according to a culture.
+
 ## [0.1.0-alpha.50] - 2027-01-02
 
 ### Fixed
