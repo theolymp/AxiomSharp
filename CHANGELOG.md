@@ -9,6 +9,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- [Optimization] Start points as bindings (`NewtonsMethod(f, [x.Is(1), y.Is(1)])`) for the unconstrained and constrained
+  methods, and `SimulatedAnnealing` with explicit variables.
 - [Physics] Typed `SolveAll` gives exact roots beyond degree two (radicals, or algebraic numbers for rational coefficients), and says why where it cannot.
 - [Core] Comparisons without variables are settled by the proven range of `tanh`, `erf`, `erfc`, `exp`, `arctan`,
   logistic quotients and by `exp(x)` against `ln c` before any digits are computed: `tanh(39186) > 1` is false instead of
@@ -17,6 +19,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Optimization] `ScheduleChartOptions`: width and text size of Gantt charts.
 - [Logic] State diagrams mark states and transitions (`StateDiagramOptions`, `DiagramStep` for a step of a run) and can be laid
   out for a narrow display.
+- [Logic] `FormulaProof` proves tautologies, contradictions and equivalences with checkable evidence and readable steps; `SatModelList` lists all models with a proof that there are no others.
+- [Logic] SAT proofs: `new SatSolver(recordProof: true)` records an LRAT proof (`Proof`), `LratChecker` verifies it against the caller's clauses, `Core` and `MinimalCore` name failed assumptions; LRAT and DRAT text export.
+- [Logic] SAT with typed clauses: `SatVariable`, `SatLiteral` (`!x`, `x | !y`), the immutable clause set `Cnf` with DIMACS reading (UTF-16 and UTF-8) and writing, and `SatSolver.Search` with a conflict limit, a `CancellationToken` and the status `SatStatus`.
 
 ### Changed
 
@@ -30,14 +35,27 @@ with a pre-release suffix while the API is still settling. Every change that rea
   instead of base units.
 - [Circuits] `ConverterAnalysis`, `InductionPoint` and `BreakdownPoint` print their values with units, long exact values rounded
   to four digits and marked with ≈; the properties stay exact.
+- [Logic] `SatSolver` keeps clauses in one flat buffer: the search takes less time (from a tenth less to a quarter of the time, depending on the problem) and allocates nothing once the
+  buffers have grown. The order of the search is unchanged.
+- [Docs] The README opens with four short samples and pictures drawn by the library; statements in the README and the
+  module pages that no longer matched the code are corrected.
+- [Proofs] `tools/prove` also checks the residue forms of `ModAdd` and `ModSub` for every 64-bit modulus, pixel packing,
+  the CRC register step, the index of transition tables and the register of convolutional codes, with wider bounds for
+  gcd and modular kernels.
+- [Core] `FixedPoint64` multiplies and divides in machine words and `Int128` instead of `BigInteger`: same results and
+  exceptions, no allocation (product of small values 44 ns and 63 bytes before, 7 ns and 0 bytes after).
 
 ### Fixed
 
+- [Optimization] The solvers no longer return the start point as converged when the objective uses other letters than the
+  variables: a `Var.New()` variable named `x0`, `x1`, ... is the default one, every other unbound letter of the objective or a
+  constraint throws an `ArgumentException`.
 - [Core] `Rational.Parse`/`TryParse` with `NumberStyles` read decimals, exponents and group separators of the culture
   exactly; `"1.443"` and `"1e-25"` were refused. Without a style they read the literals their documentation promised.
 - [Core] [Units] Exponents of parsed numbers are bounded, so a short text cannot allocate gigabytes.
 - [Core] Rounded forms of values outside the range of `double` (approximate constants, their LaTeX, roots in solver steps,
   `"G6"` of a `Rational`) showed `∞` or 0.
+- [Logic] `SatSolver.Solve(0)` throws instead of reading outside the assignment.
 
 ## [0.1.0-alpha.51] - 2027-01-02
 
