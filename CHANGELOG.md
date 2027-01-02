@@ -7,6 +7,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Fixed
+
+- [Core] The complex methods on `ComplexOf<Rational>` keep their error below $10^{-\text{digits}}$ in both parts: a hyperbolic
+  tangent or tangent far from the real axis is $1$ or $i$ instead of an `OverflowException`, and the Gamma function of a large
+  complex number has correct digits.
+- [Units] `UnitSolver` values and `Evaluate` with quantities keep their digits whatever the unit: a tiny length is no longer 0
+  or noise. Approximate results of exact formulas keep theirs too. A value below $10^{-1000}$ that is not told apart from 0
+  counts as 0.
+- [Core] The last value of `EvaluateStepwise` is the one of `Evaluate`; a rounded 0 between the steps is no divisor.
+- [Core] The exact `Compile` keeps the accuracy promise of `Evaluate`: `exp(-100)*exp(99)` is no longer 0.
+
 ## [0.1.0-alpha.49] - 2027-01-02
 
 ### Added
