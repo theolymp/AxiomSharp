@@ -7,6 +7,23 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Physics] Typed `SolveAll` gives exact roots beyond degree two (radicals, or algebraic numbers for rational coefficients), and says why where it cannot.
+- [Core] Comparisons without variables are settled by the proven range of `tanh`, `erf`, `erfc`, `exp`, `arctan`,
+  logistic quotients and by `exp(x)` against `ln c` before any digits are computed: `tanh(39186) > 1` is false instead of
+  undecided, and towers of exponentials answer in milliseconds instead of seconds.
+
+### Changed
+
+- [Core] `ParametricPeriodicSet` joins neighbouring cases that one formula describes and writes intervals that move with the second shift by that shift; the sets are unchanged.
+
+### Fixed
+
+- [Core] `Rational.Parse`/`TryParse` with `NumberStyles` read decimals, exponents and group separators of the culture
+  exactly; `"1.443"` and `"1e-25"` were refused. Without a style they read the literals their documentation promised.
+- [Core] [Units] Exponents of parsed numbers are bounded, so a short text cannot allocate gigabytes.
+
 ## [0.1.0-alpha.51] - 2027-01-02
 
 ### Added
