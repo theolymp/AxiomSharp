@@ -46,6 +46,25 @@ with a pre-release suffix while the API is still settling. Every change that rea
   gcd and modular kernels.
 - [Core] `FixedPoint64` multiplies and divides in machine words and `Int128` instead of `BigInteger`: same results and
   exceptions, no allocation (product of small values 44 ns and 63 bytes before, 7 ns and 0 bytes after).
+- [GraphTheory] `MaximalCliques` and `MaximumClique` work on bit sets up to 4096 vertices (random graphs, same results):
+  enumeration 36 to 2.6 ms and 8.8 to 0.4 MB, a maximum clique 14 to 3 ms and 16 to 0.4 MB, a maximum independent set
+  10 to 3.5 ms and 11 to 0.7 MB.
+- [GraphTheory] `ChromaticPolynomial` keeps its states in one buffer: a grid takes 227 instead of 284 MB, a long chain
+  about 80 instead of 120 ms. `GetAdjacencyMatrix` looks up the vertices in a dictionary (800 vertices, dense: 15 to 13 ms).
+- [SignalProcessing] `LeastSquaresLattice` reuses its stage arrays: 20000 samples with 16 taps allocate 0.3 instead of 12 MB.
+- [Audio] `Wav.ReadPcm` sizes the channels from the frame count of a seekable stream: 8 instead of 25 MB for a million
+  stereo frames, about a fifth less time.
+- [Core] Compiled expressions reuse their argument array in `Invoke` and `ToFunc1`/`2`/`3`: no allocation for the
+  arguments (before 96 bytes per call with three of them), about a fifth less time for `x * y + z`.
+- [NumericalAnalysis] The generic `NelderMead` sorts the simplex in place: 5.7 to 1.9 ms and 6.1 to 0.7 MB on a
+  four-dimensional Rosenbrock function (20 searches).
+- [Combinatorics] The generators of permutations, variations and combinations backtrack over positions instead of
+  copying the remaining items: two to four times faster with a quarter of the memory or less.
+- [Combinatorics] `BellNumber` uses Aitken's array: B(150) takes 0.8 instead of 87 ms and 0.9 instead of 163 MB
+  (`DiscreteStructures.BellNumber`: 12 ms before).
+- [Statistics] `Mean`, `Variance`, `InterquartileRange` and `Bootstrap.Resample` no longer copy or wrap lists per call or
+  resample (mean of a list: a few dozen bytes instead of 48 KB). [LinearAlgebra] Numerical `Eigen` no longer copies the
+  matrix for its norm.
 
 ### Fixed
 
@@ -58,6 +77,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Core] Rounded forms of values outside the range of `double` (approximate constants, their LaTeX, roots in solver steps,
   `"G6"` of a `Rational`) showed `∞` or 0.
 - [Logic] `SatSolver.Solve(0)` throws instead of reading outside the assignment.
+- [GraphTheory] Enumerating the result of `MaximalCliques` a second time gives the same cliques.
+- [Combinatorics] `Variations.GenerateWithRepetition` and `Combinations.GenerateWithRepetition` with a negative size
+  select nothing instead of ending in a stack overflow.
 
 ## [0.1.0-alpha.51] - 2027-01-02
 
