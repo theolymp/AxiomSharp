@@ -27,6 +27,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
   expressions over boxes, intersected with interval arithmetic.
 - [Algorithms] Suffix arrays (`SuffixArray`): linear induced sorting, common prefixes, pattern search, number of distinct
   substrings, longest repeated and common substring; Burrows-Wheeler transform and its inverse.
+- [Physics] Potential flow in the plane (`PotentialFlow`, `JoukowskiAerofoil`): elementary flows that add, exact velocity,
+  stream function, pressure coefficient, stagnation points, lift per length, lines of flow as SVG.
+- [Physics] Statistical mechanics: ensembles of levels (`ThermalEnsemble`), Ising chains and lattices counted exactly with a
+  seeded Monte Carlo estimate (`IsingLattice`), ideal Bose and Fermi gases (`QuantumGas`).
+- [Units] Quantity kinds for circulation, force per length, fluid density, heat capacity and number density.
+- [Quantum] Hydrogen-like and oscillator states (`HydrogenState`, `OscillatorState`): exact wave functions and expectation
+  values, nodes, most likely radius, transitions, orbital sections as SVG. Quantum now references Physics and Units.
+- [Circuits] MOSFET and bipolar transistor as parts: operating point with checked region, exact square law, small-signal values
+  and gain.
 
 ### Fixed
 
